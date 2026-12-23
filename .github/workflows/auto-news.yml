@@ -123,7 +123,7 @@ jobs:
           retention-days: 3
 
       - name: Save the run history
-        if: always() && steps.slot.outputs.mode != 'test'
+        if: always()
         run: |
           cd autopilot-data
           git config user.name "auto-news-bot"
@@ -169,13 +169,23 @@ jobs:
         run: |
           python -m factory.autorun setup
           python -m factory.autorun status
-      - name: Remember when it was sent
+      - name: Clean up old history (records older than 30 days were removed above)
+        env:
+          FACTORY_DATA: ${{ runner.temp }}/data
+          AUTOPILOT_DIR: autopilot-data/runs
+        run: python -m factory.autorun prune
+      - name: Save, and keep the history branch small
         run: |
           cd autopilot-data
           [ -d .git ] || exit 0
           git config user.name "auto-news-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # every Sunday the branch is rebuilt as one commit, so old run files do not pile up in git history
+          if [ "$(date -u +%u)" = "7" ]; then
+            git checkout -q --orphan fresh && git add -A && git commit -q -m "History (rebuilt $(date -u +%F))"
+            git push -q -f origin HEAD:autopilot-data && exit 0
+          fi
           git add -A
           git diff --cached --quiet && exit 0
-          git commit -q -m "Status mail sent"
+          git commit -q -m "Status mail and clean-up"
           for i in 1 2 3; do git pull -q --rebase origin autopilot-data; git push -q origin HEAD:autopilot-data && exit 0; sleep 5; done

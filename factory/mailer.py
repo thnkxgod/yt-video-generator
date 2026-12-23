@@ -124,7 +124,8 @@ def _send_errors() -> None:
 def status_text(since: float) -> str:
     from . import autopilot, pipeline  # both import this module
 
-    runs = sorted((r for r in autopilot.history() if r.get("slot_at", 0) >= since and r.get("id") != "status"),
+    runs = sorted((r for r in autopilot.history() if r.get("slot_at", 0) >= since and r.get("id") != "status"
+                   and not r.get("test")),
                   key=lambda r: r["slot_at"])
     up = [r for r in runs if r.get("status") == "uploaded"]
     bad = [r for r in runs if r.get("status") == "failed" or r.get("error")]

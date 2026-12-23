@@ -89,35 +89,39 @@ Sources aur unke matbhed bhi usi file mein likhe hain. Bina video banaye dekhna 
 - Roz 1 achhi video, 10 ek jaisi se behtar hai. YouTube template wale mass-produced videos ko monetize nahi karta.
 - Test mode (OAuth "Testing") mein Google login lagbhag 7 din mein expire ho sakta hai; dobara Connect dabao.
 
-## Auto news on GitHub (free, PC band ho tab bhi)
+## Fully automatic news channel (free, PC ki zaroorat nahi)
 
-GitHub Actions roz 5 news videos banata aur upload karta hai: **5:00, 6:00, 17:00, 18:00 aur 18:35 (India time)**.
-Har run time se ~55 minute pehle shuru hota hai, us waqt ki top news mein se nayi story chunta hai (pichhle 4 din wali
-dobara nahi), video banata hai, aur theek time par YouTube, Facebook aur Instagram par daalta hai. Render Hugging Face
-Space par hota hai; Space na chale to GitHub ki machine khud render karti hai.
+- **GitHub Actions** roz 5 news videos banata aur upload karta hai: **5:00, 6:00, 17:00, 18:00, 18:35 (India time)**.
+  Har run time se ~55 min pehle shuru hota hai, top news mein se AI sabse dekhne layak *nayi* story chunta hai
+  (pichhle 4 din wali nahi), video banata hai (render Hugging Face Space par; wo na chale to GitHub ki machine par),
+  aur theek time par YouTube, Facebook, Instagram par daalta hai.
+- **Email**: har error par turant mail (error log + "please fix it"), aur har 2 din status report.
+- **Dashboard (Render, free)**: health, aaj ke times, har video ke links, errors aur logs, har run ka CPU/RAM/GPU,
+  har step ka time, Hugging Face worker ki halat, aur dashboard ki apni memory. Password se band; kuch store nahi karta.
+- **Apne aap safai**: run machine har baar nayi aur khaali; run records 30 din baad hat jaate hain; `autopilot-data`
+  branch har Sunday ek commit mein simat jaati hai; test videos 3 din, Actions logs 7 din baad mit jaate hain.
 
-Email: har error par turant mail (error log ke saath), aur har 2 din mein status report. Gmail key chahiye.
+### Ek baar ka setup
 
-**Ek baar ka setup (apne PC par):**
+Ye bas ek baar PC par chahiye (keys aur YouTube login lene ke liye). Uske baad PC se sab hata sakte ho.
 
-1. App kholo → Settings → API keys → **Gmail**: apna Gmail address aur uska *App password*
-   (Google Account → Security → 2-Step Verification on → App passwords). **Test** dabao, mail aana chahiye.
-2. YouTube Google Cloud project ka OAuth consent screen **"In production"** karo. "Testing" mein sign-in 7 din mein
-   khatam ho jaata hai, phir upload ruk jaayega.
-3. GitHub CLI se login (`gh auth login`), phir:
+1. App mein Settings → API keys → **Gmail**: Gmail address + *App password*
+   (Google Account → Security → 2-Step Verification → App passwords) → **Test**.
+2. YouTube ke Google Cloud project ki OAuth consent screen **"In production"** karo (Testing mein login 7 din chalta hai).
+3. `gh auth login` (repo wale GitHub account se), phir:
 
    ```powershell
    python tools/github_secrets.py aapka-email@gmail.com
    ```
 
-   Ye aapki settings, keys aur YouTube sign-in ko repo ke encrypted **Secrets** mein daalta hai.
-   Koi key badlo ya YouTube/Facebook/Instagram dobara connect karo to ye command dobara chalao.
-4. `.github/workflows/auto-news.yml` **main** branch par hona chahiye: GitHub scheduled runs sirf main se chalata hai.
-5. Test: GitHub → Actions → **Auto news videos** → Run workflow → mode **test**. Video banegi par upload nahi hogi;
-   run ke neeche "test-video" se download karke dekho.
+4. GitHub → Actions → **Auto news videos** → Run workflow → mode **test** (video banegi, upload nahi; run se download karke dekho).
+5. Dashboard: [render.com](https://render.com) par free account → **New → Blueprint** → ye repo → `DASHBOARD_PASSWORD`
+   bharo (aur behtar: `GITHUB_TOKEN`, ek read-only fine-grained token, taaki GitHub ki limit na lage) → Deploy.
+   Dashboard ka link Render deta hai (`...onrender.com`); free plan par 15 min koi na khole to so jaata hai, pehli
+   baar khulne mein ~1 min lagta hai. Login: koi bhi username, password wahi.
 
-Topic badalna ho (jaise sirf cricket news): repo Settings → Secrets and variables → Actions → **Variables** →
-`AUTO_NEWS_TOPIC`. Time badalne ho to workflow file mein cron aur `case` dono line badlo (cron UTC mein: IST − 5:30).
-Har run ka hisaab `autopilot-data` branch mein `runs/` ke andar rehta hai.
+Keys badlo ya YouTube/Facebook/Instagram dobara connect karo to step 3 dobara chalao (Facebook/Instagram tokens kuch
+mahine mein expire hote hain: error mail aayega).
 
-Dhyan: PC wali app mein "Auto news videos" **Off** rakho, warna dono jagah se video upload hogi.
+Topic badalna (jaise sirf cricket): repo Settings → Secrets and variables → Actions → **Variables** → `AUTO_NEWS_TOPIC`.
+Time badalne: workflow file mein cron aur `case` lines (cron UTC mein: IST − 5:30), aur `render.yaml`/Render mein `AUTO_NEWS_TIMES`.

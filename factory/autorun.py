@@ -4,6 +4,7 @@
     python -m factory.autorun slot 05:00     one news video, uploaded at 05:00 India time
     python -m factory.autorun slot 05:00 test    the same, but the video is only made, not uploaded
     python -m factory.autorun status [now]   the status mail, when it is due (or now)
+    python -m factory.autorun prune          removes run records older than 30 days
     python -m factory.autorun broken URL     mail that a GitHub run failed before the app could report it
 """
 import base64
@@ -62,6 +63,10 @@ def main(args: list) -> int:
                 print("Status mail checked.")
             else:
                 print("Email is not set up; no status mail.")
+            return 0
+        if command == "prune":
+            from . import autopilot
+            print("Old records removed:", autopilot.prune())
             return 0
         if command == "broken":
             url = args[1] if len(args) > 1 else ""
