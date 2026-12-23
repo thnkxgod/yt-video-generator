@@ -21,7 +21,7 @@ TOKEN = os.environ.get("GITHUB_TOKEN", "")
 PASSWORD = os.environ.get("DASHBOARD_PASSWORD", "")
 TIMES = os.environ.get("AUTO_NEWS_TIMES", "05:00,06:00,17:00,18:00,18:35")
 WORKFLOW = "auto-news.yml"
-TTL = 90
+TTL = 180  # GitHub allows 60 reads an hour without a token
 IST = timezone(timedelta(hours=5, minutes=30))
 STARTED = time.time()
 PLATFORMS = {"youtube": "YouTube", "facebook": "Facebook", "instagram": "Instagram"}

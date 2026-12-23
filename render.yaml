@@ -1,6 +1,6 @@
 # Render Blueprint: the read-only dashboard for the auto news videos (free plan).
 # The videos themselves are made by GitHub Actions (.github/workflows/auto-news.yml), not here.
-# Render: New -> Blueprint -> pick this repo -> fill in DASHBOARD_PASSWORD (and optionally GITHUB_TOKEN).
+# Render: New -> Blueprint -> pick this repo -> Apply. The password is made by Render (Environment tab).
 services:
   - type: web
     name: yt-news-dashboard
@@ -17,7 +17,7 @@ services:
         value: thnkxgod/yt-video-generator
       - key: AUTO_NEWS_TIMES
         value: "05:00,06:00,17:00,18:00,18:35"
-      - key: DASHBOARD_PASSWORD
-        sync: false
+      - key: DASHBOARD_PASSWORD   # Render makes a strong one; see it in the service's Environment tab
+        generateValue: true
       - key: GITHUB_TOKEN   # optional: a read-only token raises GitHub's limit from 60 to 5000 requests an hour
         sync: false
