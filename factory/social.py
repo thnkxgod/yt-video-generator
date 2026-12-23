@@ -1,0 +1,449 @@
+"""Instagram Reels and Facebook Page video upload (Meta Graph API)."""
+import contextlib
+import http.server
+import io
+import os
+import re
+import secrets
+import shutil
+import socketserver
+import subprocess
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import requests
+
+from . import keys, logs, motion
+from .youtube import UploadCancelled, _AbortFile
+
+# No version in the address: Meta then uses the version the user's own app was made with.
+GRAPH = "https://graph.facebook.com"
+GRAPH_VIDEO = "https://graph-video.facebook.com"
+AI_NOTE = "Voice and visuals in this video are AI generated."
+IG_MAX_BYTES = 300 * 1024 * 1024
+IG_CHUNK_BYTES = 2 * 1024 * 1024  # 2 MB chunks finish in ~5-10s so slow uplinks never hit Meta's ~40s timeout
+IG_CHUNK_RETRIES = 4
+POLL_SEC, POLL_TRIES = 5, 90  # Instagram is given 7.5 minutes to pull and process a video
+FIELDS = {"facebook": ("FACEBOOK_PAGE_ID", "FACEBOOK_PAGE_TOKEN"),
+          "instagram": ("INSTAGRAM_ACCOUNT_ID", "INSTAGRAM_ACCESS_TOKEN")}
+
+
+def connected(platform: str) -> bool:
+    return bool(keys.first(platform).get(FIELDS[platform][0]))
+
+
+def _account(platform: str) -> tuple:
+    """(id, token) of the Page or Instagram account to post to."""
+    account = keys.first(platform)
+    target, token = (account.get(f, "").strip() for f in FIELDS[platform])
+    if not (target and token):
+        raise RuntimeError(f"{platform.title()} is not connected. Add its ID and token in Settings, under API keys.")
+    return target, token
+
+
+def _send(method: str, url: str, what: str, **options) -> dict:
+    try:
+        res = requests.request(method, url, timeout=options.pop("timeout", 60), **options)
+    except requests.RequestException as exc:  # its text can hold the full address, so only the kind is shown
+        raise RuntimeError(f"{what}: network problem ({type(exc).__name__}).")
+    try:
+        data = res.json()
+    except ValueError:
+        data = {}
+    if not res.ok:
+        error = data.get("error") if isinstance(data.get("error"), dict) else data.get("debug_info") or {}
+        detail = error.get("error_user_msg") or error.get("message") or str(res.status_code)
+        if error.get("error_subcode") == 5258005 or "API access blocked" in str(detail):
+            raise RuntimeError(
+                f"{what}: Meta temporarily blocked API access on your account (subcode 5258005). "
+                "Check your Facebook notifications / Meta Account Quality for any security checkpoint, then retry."
+            )
+        raise RuntimeError(f"{what}: {detail}")
+    return data
+
+
+def caption(title: str, description: str) -> str:
+    return f"{title}\n\n{description}".strip()[:2100] + f"\n\n{AI_NOTE}"
+
+
+def upload_facebook(video: Path, title: str, description: str, publish_at: float = 0.0, cancel_check=None) -> str:
+    """Posts the video on the Page (or schedules it when publish_at is set). Returns its address."""
+    if cancel_check and cancel_check():
+        raise UploadCancelled("Upload cancelled.")
+    page, token = _account("facebook")
+    payload = {"title": title[:100], "description": caption(title, description)}
+    if publish_at:
+        delta = publish_at - time.time()
+        if delta < 600:
+            raise RuntimeError("Facebook scheduled time must be at least 10 minutes in the future.")
+        if delta > 30 * 86400:
+            raise RuntimeError("Facebook scheduled time cannot be more than 30 days in the future.")
+        payload["published"] = "false"
+        payload["scheduled_publish_time"] = str(int(publish_at))
+    with video.open("rb") as fh:
+        data = _send("POST", f"{GRAPH_VIDEO}/{page}/videos", "Facebook refused the upload", timeout=900,
+                     headers={"Authorization": f"Bearer {token}"},
+                     data=payload,
+                     files={"source": (video.name, _AbortFile(fh, cancel_check), "video/mp4")})
+    return f"https://www.facebook.com/{page}/videos/{data['id']}"
+
+
+def _encode_1080p(video: Path, out: Path, crf: int = 18, max_kbps: int = 4500, audio_kbps: int = 192) -> Path:
+    """Re-encode to Instagram's exact 1080p High-profile yuv420p +faststart spec while preserving crisp quality."""
+    ffmpeg = motion._ffmpeg()
+    subprocess.run([
+        ffmpeg, "-y", "-v", "error", "-i", str(video),
+        "-vf", "scale='if(gt(iw,ih),-2,min(1080,iw))':'if(gt(iw,ih),min(1080,ih),-2)'",
+        "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", str(crf),
+        "-maxrate", f"{max_kbps}k", "-bufsize", f"{max_kbps * 2}k",
+        "-pix_fmt", "yuv420p", "-r", "30", "-g", "60",
+        "-c:a", "aac", "-b:a", f"{audio_kbps}k", "-ar", "48000", "-ac", "2",
+        "-movflags", "+faststart", str(out),
+    ], check=True)
+    return out
+
+
+def _is_transient_ig_error(msg: str) -> bool:
+    if "5258005" in msg or "API access blocked" in msg:
+        return False
+    return ("Request processing failed" in msg or "not in the status to upload" in msg
+            or "network problem" in msg or "PartialRequestError" in msg
+            or msg.endswith(("500", "502", "503", "504")))
+
+
+def _rupload_offset(uri: str, token: str):
+    """Ask Meta rupload how many bytes have already landed on its server."""
+    try:
+        res = requests.get(uri, headers={"Authorization": f"OAuth {token}"}, timeout=15)
+        data = res.json() if res.ok else {}
+        if "offset" in data:
+            return int(data["offset"])
+    except (requests.RequestException, ValueError, TypeError):
+        pass
+    return None
+
+
+def _cloudflared_bin() -> str:
+    found = shutil.which("cloudflared")
+    if found:
+        return found
+    for candidate in (
+        r"C:\Program Files (x86)\cloudflared\cloudflared.exe",
+        r"C:\Program Files\cloudflared\cloudflared.exe",
+    ):
+        if Path(candidate).is_file():
+            return candidate
+    return ""
+
+
+class _ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address) -> None:
+        # Ignore client disconnects (e.g. Meta opening a new Range request) without noisy tracebacks.
+        pass
+
+
+def _open_ssh_tunnel(port: int, cancel_check=None):
+    """Open an ephemeral HTTPS tunnel via Windows OpenSSH + serveo.net in ~3 seconds."""
+    ssh = shutil.which("ssh") or r"C:\Windows\System32\OpenSSH\ssh.exe"
+    if not Path(ssh).is_file() and not shutil.which("ssh"):
+        return None, ""
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    proc = subprocess.Popen(
+        [ssh, "-o", "StrictHostKeyChecking=no", "-o", "ExitOnForwardFailure=yes",
+         "-o", "ServerAliveInterval=15", "-o", "ConnectTimeout=10",
+         "-R", f"80:127.0.0.1:{port}", "serveo.net"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=flags,
+    )
+    found = {"url": ""}
+    ready = threading.Event()
+
+    def _read() -> None:
+        if proc.stdout is None:
+            ready.set()
+            return
+        for line in proc.stdout:
+            if not found["url"]:
+                match = re.search(r"https://[A-Za-z0-9.-]+\.serveousercontent\.com", line)
+                if match:
+                    found["url"] = match.group(0)
+                    ready.set()
+        ready.set()
+
+    threading.Thread(target=_read, daemon=True).start()
+    deadline = time.time() + 15
+    while time.time() < deadline and not ready.is_set():
+        if cancel_check and cancel_check():
+            proc.terminate()
+            raise UploadCancelled("Upload cancelled.")
+        ready.wait(0.5)
+    if found["url"]:
+        return proc, found["url"]
+    proc.terminate()
+    return None, ""
+
+
+def _open_cf_tunnel(port: int, cancel_check=None):
+    """Backup ephemeral HTTPS tunnel via cloudflared (only used if Registered tunnel connection completes)."""
+    cf = _cloudflared_bin()
+    if not cf:
+        return None, ""
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    proc = subprocess.Popen(
+        [cf, "tunnel", "--protocol", "http2", "--url", f"http://127.0.0.1:{port}", "--no-autoupdate"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=flags,
+    )
+    found = {"url": ""}
+    ready = threading.Event()
+
+    def _read() -> None:
+        if proc.stdout is None:
+            ready.set()
+            return
+        for line in proc.stdout:
+            if not found["url"]:
+                match = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
+                if match:
+                    found["url"] = match.group(0)
+            if found["url"] and "Registered tunnel connection" in line:
+                ready.set()
+        ready.set()
+
+    threading.Thread(target=_read, daemon=True).start()
+    deadline = time.time() + 22
+    while time.time() < deadline and not ready.is_set():
+        if cancel_check and cancel_check():
+            proc.terminate()
+            raise UploadCancelled("Upload cancelled.")
+        ready.wait(0.5)
+    if found["url"] and ready.is_set():
+        return proc, found["url"]
+    proc.terminate()
+    return None, ""
+
+
+@contextlib.contextmanager
+def _video_tunnel(video: Path, on_progress=None, cancel_check=None):
+    """Temporarily expose a single video over an ephemeral HTTPS URL so Meta pulls original quality."""
+    size = video.stat().st_size
+    secret = secrets.token_urlsafe(24)
+    route = f"/{secret}/video.mp4"
+    lock = threading.Lock()
+    state = {"max_end": 0, "pct_reported": -1, "hits": 0}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args) -> None:
+            pass
+
+        def do_HEAD(self) -> None:
+            self._serve(head=True)
+
+        def do_GET(self) -> None:
+            self._serve(head=False)
+
+        def _serve(self, head: bool) -> None:
+            if self.path.split("?", 1)[0] != route:
+                self.send_error(404)
+                return
+            if not head and not self.headers.get("User-Agent", "").startswith("python-requests"):
+                with lock:
+                    state["hits"] += 1
+            start, end = 0, size - 1
+            status = 200
+            rng = self.headers.get("Range")
+            if rng and rng.startswith("bytes="):
+                spec = rng[6:].split(",", 1)[0].strip()
+                a, _, b = spec.partition("-")
+                if a:
+                    start = max(0, int(a))
+                    end = min(size - 1, int(b)) if b else size - 1
+                elif b:
+                    suffix = int(b)
+                    start = max(0, size - suffix)
+                if start >= size or end < start:
+                    self.send_error(416)
+                    return
+                status = 206
+            length = end - start + 1
+            self.send_response(status)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(length))
+            if status == 206:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.end_headers()
+            if head:
+                return
+            try:
+                with video.open("rb") as fh:
+                    fh.seek(start)
+                    rem = length
+                    pos = start
+                    while rem > 0:
+                        if cancel_check and cancel_check():
+                            return
+                        buf = fh.read(min(65536, rem))
+                        if not buf:
+                            break
+                        self.wfile.write(buf)
+                        pos += len(buf)
+                        rem -= len(buf)
+                        if on_progress and size > 0:
+                            with lock:
+                                if pos > state["max_end"]:
+                                    state["max_end"] = pos
+                                    pct = min(99, pos * 100 // size)
+                                    if pct >= state["pct_reported"] + 5 or pct >= 99:
+                                        state["pct_reported"] = pct
+                                        on_progress(min(0.95, pos / size), f"Instagram downloading video ({pct}%)")
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+
+    srv = _ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    proc = None
+    try:
+        for opener in (_open_ssh_tunnel, _open_cf_tunnel):
+            proc, public_url = opener(port, cancel_check=cancel_check)
+            if public_url:
+                yield f"{public_url}{route}", (lambda: state["hits"])
+                return
+        yield "", (lambda: 0)
+    finally:
+        if proc is not None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=3)
+            except (OSError, subprocess.SubprocessError):
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+        srv.shutdown()
+        srv.server_close()
+
+
+def _upload_ig_chunks(uri: str, token: str, video: Path, cancel_check=None, on_progress=None) -> None:
+    """Upload a video in 2 MB resumable chunks when direct tunnel pull is unavailable."""
+    size = video.stat().st_size
+    offset = 0
+    retries = 0
+    with video.open("rb") as fh:
+        while offset < size:
+            if cancel_check and cancel_check():
+                raise UploadCancelled("Upload cancelled.")
+            fh.seek(offset)
+            chunk = fh.read(IG_CHUNK_BYTES)
+            if not chunk:
+                break
+            try:
+                _send("POST", uri, "Instagram did not receive the video", timeout=120,
+                      data=_AbortFile(io.BytesIO(chunk), cancel_check),
+                      headers={"Authorization": f"OAuth {token}", "offset": str(offset), "file_size": str(size)})
+                offset += len(chunk)
+                retries = 0
+                if on_progress:
+                    on_progress(offset / size, f"Uploading to Instagram ({offset * 100 // size}%)")
+            except UploadCancelled:
+                raise
+            except RuntimeError as exc:
+                if retries >= IG_CHUNK_RETRIES or not _is_transient_ig_error(str(exc)):
+                    raise
+                srv_offset = _rupload_offset(uri, token)
+                # If Meta discarded all progress back to 0, retrying the dead container only loops 97% -> 0%.
+                if offset > 0 and srv_offset == 0:
+                    raise
+                retries += 1
+                time.sleep(2)
+                if srv_offset is not None and 0 <= srv_offset <= size:
+                    offset = srv_offset
+
+
+def _poll_ig_container(auth: dict, box_id: str, cancel_check=None) -> str:
+    for _ in range(POLL_TRIES):
+        if cancel_check and cancel_check():
+            raise UploadCancelled("Upload cancelled.")
+        state = _send("GET", f"{GRAPH}/{box_id}", "Instagram could not be asked about the video",
+                      headers=auth, params={"fields": "status_code,status"})
+        if state.get("status_code") == "FINISHED":
+            return box_id
+        if state.get("status_code") in ("ERROR", "EXPIRED"):
+            raise RuntimeError(f"Instagram could not process the video: {state.get('status', '')}")
+        for _ in range(POLL_SEC):
+            if cancel_check and cancel_check():
+                raise UploadCancelled("Upload cancelled.")
+            time.sleep(1)
+    raise RuntimeError("Instagram is still processing the video after seven minutes. Try again later.")
+
+
+def _create_and_poll_ig(user: str, token: str, video: Path, text: str, cancel_check=None, on_progress=None) -> str:
+    if cancel_check and cancel_check():
+        raise UploadCancelled("Upload cancelled.")
+    auth = {"Authorization": f"Bearer {token}"}
+    with _video_tunnel(video, on_progress=on_progress, cancel_check=cancel_check) as (video_url, hits):
+        if video_url:
+            for attempt in range(2):
+                try:
+                    if on_progress:
+                        on_progress(0.05, "Connecting Instagram to download original video")
+                    box = _send("POST", f"{GRAPH}/{user}/media", "Instagram refused the upload", headers=auth,
+                                data={"media_type": "REELS", "video_url": video_url, "caption": text})
+                    return _poll_ig_container(auth, box["id"], cancel_check=cancel_check)
+                except UploadCancelled:
+                    raise
+                except RuntimeError as exc:
+                    if not (_is_transient_ig_error(str(exc)) or "could not process the video" in str(exc)):
+                        raise
+                    if attempt == 0 and hits() == 0:
+                        time.sleep(10)  # trycloudflare DNS had not propagated to Meta yet; retry once
+                        continue
+                    logs.add("upload instagram", f"Direct URL pull failed, trying resumable upload: {exc}", level="warning")
+                    break
+
+    if on_progress:
+        on_progress(0.0, "Uploading to Instagram")
+    box = _send("POST", f"{GRAPH}/{user}/media", "Instagram refused the upload", headers=auth,
+                data={"media_type": "REELS", "upload_type": "resumable", "caption": text})
+    _upload_ig_chunks(box["uri"], token, video, cancel_check=cancel_check, on_progress=on_progress)
+    if on_progress:
+        on_progress(1.0, "Waiting for Instagram to process video")
+    return _poll_ig_container(auth, box["id"], cancel_check=cancel_check)
+
+
+def upload_instagram(video: Path, title: str, description: str, cancel_check=None, on_progress=None) -> str:
+    """Publishes the video as a Reel in untouched original 1080p quality (with crisp 1080p yuv420p fallback)."""
+    user, token = _account("instagram")
+    if video.stat().st_size > IG_MAX_BYTES:
+        raise RuntimeError(f"This video is {video.stat().st_size // 2 ** 20} MB; Instagram takes at most 300 MB.")
+    auth = {"Authorization": f"Bearer {token}"}
+    text = caption(title, description)
+    box_id = ""
+    with tempfile.TemporaryDirectory(prefix="ig_upload_") as td:
+        try:
+            box_id = _create_and_poll_ig(user, token, video, text, cancel_check=cancel_check, on_progress=on_progress)
+        except UploadCancelled:
+            raise
+        except RuntimeError as exc:
+            msg = str(exc)
+            retriable = _is_transient_ig_error(msg) or "could not process the video" in msg
+            if not retriable:
+                raise
+            if on_progress:
+                on_progress(0.0, "Optimizing video format for Instagram (1080p HD)")
+            try:
+                candidate = _encode_1080p(video, Path(td) / "reel_1080p.mp4", crf=18, max_kbps=4500, audio_kbps=192)
+            except (OSError, RuntimeError, subprocess.SubprocessError):
+                raise exc
+            time.sleep(2)
+            box_id = _create_and_poll_ig(user, token, candidate, text, cancel_check=cancel_check, on_progress=on_progress)
+    posted = _send("POST", f"{GRAPH}/{user}/media_publish", "Instagram did not publish the video", headers=auth,
+                   data={"creation_id": box_id})
+    try:
+        return _send("GET", f"{GRAPH}/{posted['id']}", "Instagram link", headers=auth,
+                     params={"fields": "permalink"})["permalink"]
+    except (RuntimeError, KeyError):  # it is published; only the link is missing
+        return "https://www.instagram.com/"

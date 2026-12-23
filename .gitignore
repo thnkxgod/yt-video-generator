@@ -1,0 +1,11 @@
+node_modules/
+.remotion/
+data/
+saved/
+music/*/*
+!music/*/.gitkeep
+voices/
+models/
+__pycache__/
+.env
+.venv/

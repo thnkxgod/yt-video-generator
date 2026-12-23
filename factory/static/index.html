@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YT Video Generator</title>
+<style>
+  :root { --bg:#0d0d12; --card:#17171f; --line:#2a2a36; --text:#f4f4f6; --mute:#9a9aab; --accent:#ffd60a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,'Nirmala UI',sans-serif; }
+  .app { display:flex; min-height:100vh; }
+  nav { width:150px; flex:none; border-right:1px solid var(--line); padding:20px 10px; position:sticky; top:0; height:100vh; }
+  nav h1 { margin:0 0 14px; padding:0 0 14px 2px; border-bottom:1px solid var(--line); font-size:13.5px; line-height:20px; white-space:nowrap; }
+  nav button { display:block; width:100%; text-align:left; background:none; color:var(--mute); margin-bottom:4px; }
+  nav button.on { background:var(--accent); color:#111; }
+  main { flex:1; min-width:0; max-width:860px; margin:auto; padding:24px 16px 80px; }
+  #logs { white-space:pre-wrap; overflow-wrap:anywhere; background:#08080b; border:1px solid var(--line); border-radius:8px; padding:12px; font:12px/1.6 Consolas,'Nirmala UI',monospace; height:70vh; overflow:auto; margin:0; }
+  button.danger { background:#d93636; color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  dialog { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:20px; max-width:380px; }
+  dialog::backdrop { background:#000a; }
+  dialog label { font-size:13px; color:var(--text); display:flex; gap:8px; align-items:center; margin-top:12px; }
+  dialog input { width:auto; }
+  .tile.picked { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px; cursor:pointer; color:var(--text); text-align:left; font:13px/1.4 system-ui,'Nirmala UI',sans-serif; }
+  .tile .pic { width:100%; aspect-ratio:9/16; object-fit:cover; border-radius:8px; background:#000; display:block; margin-bottom:6px; }
+  @media (max-width:480px) { .app { display:block; } nav { width:auto; height:auto; position:static; display:flex; gap:4px; padding:8px; } nav h1 { display:none; } }
+  h1 { font-size:22px; margin:0 0 16px; } h3 { margin:0 0 6px; font-size:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  input,select,textarea { width:100%; background:#0f0f15; color:var(--text); border:1px solid var(--line); border-radius:9px; padding:10px; font:inherit; }
+  button,a.btn { background:var(--accent); color:#111; border:0; border-radius:9px; padding:10px 16px; font:600 14px system-ui; cursor:pointer; text-decoration:none; display:inline-block; }
+  button.alt { background:#2a2a36; color:var(--text); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
+  label { display:block; font-size:12px; color:var(--mute); margin-bottom:3px; }
+  .mute { color:var(--mute); font-size:13px; } .warn { color:#ffb020; font-size:13px; } .bad { color:#ff6b6b; }
+  .progress { display:flex; justify-content:space-between; gap:10px; } .bar { height:6px; background:var(--line); border-radius:9px; overflow:hidden; margin:8px 0; } .bar i { display:block; height:100%; background:var(--accent); }
+  .review { display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; } video { width:260px; max-width:100%; border-radius:12px; background:#000; }
+  .review > div { flex:1; min-width:250px; } .thumb { width:90px; border-radius:8px; }
+  summary { cursor:pointer; font-weight:600; }
+  .shots { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; margin-top:14px; }
+  .shots img, .shots video { width:100%; aspect-ratio:var(--ratio, 9/16); object-fit:cover; border-radius:10px; }
+  .shots textarea { font-size:12px; margin:6px 0; }
+  .svc { border-top:1px solid var(--line); padding:10px 0; }
+  .svc summary { display:flex; justify-content:space-between; gap:10px; }
+  fieldset { border:1px solid var(--line); border-radius:12px; padding:12px 14px 14px; margin:14px 0 0; min-width:0; }
+  legend { font-weight:600; padding:0 6px; }
+  [hidden] { display:none !important; }
+  .key input { flex:1; width:auto; min-width:160px; padding:5px 8px; font-size:13px; }
+  .key { flex-wrap:wrap; display:flex; gap:10px; align-items:center; margin-top:6px; font-size:13px; }
+  .key code { background:#0f0f15; padding:4px 8px; border-radius:6px; }
+  .key button { padding:4px 10px; font-size:12px; }
+  .check { display:flex; gap:8px; align-items:center; cursor:pointer; }
+  .check input { width:auto; margin:0; }
+  .badge { display:inline-block; border-radius:999px; padding:2px 10px; font-size:12px; border:1px solid var(--line); color:var(--mute); margin-top:6px; }
+  .badge.on { background:var(--accent); border-color:var(--accent); color:#111; font-weight:600; }
+  .helpers { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
+  button.chip { background:transparent; color:var(--text); border:1px solid var(--line); border-radius:999px; padding:5px 12px; font:13px system-ui,'Nirmala UI',sans-serif; }
+  button.chip:hover:not(:disabled) { border-color:var(--accent); }
+  .speed { display:flex; gap:10px; align-items:center; }
+  input[type=range] { padding:0; border:0; background:none; accent-color:var(--accent); height:42px; }
+  .speed output { min-width:44px; text-align:right; font-variant-numeric:tabular-nums; }
+  audio { height:40px; max-width:100%; }
+  .idea { cursor:pointer; padding:8px 0; border-top:1px solid var(--line); }
+  .upload .post { display:grid; grid-template-columns:86px 1fr auto; gap:8px 10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line); }
+  .upload .post button { padding:6px 14px; font-size:13px; }
+  .upload .post select { width:auto; padding:4px 8px; font-size:13px; }
+  .upload .post a { color:var(--accent); }
+  .times { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:12px; }
+  .times > div { display:grid; grid-template-columns:160px 1fr; gap:2px 10px; padding:7px 0; border-top:1px solid var(--line); margin-top:7px; }
+  .times .mute { grid-column:2; font-size:12px; } .times > .mute { padding:0; border:0; }
+  .times .open { color:var(--accent); }
+  .upload .post .bad { grid-column:1 / -1; font-size:12px; overflow-wrap:anywhere; }
+  .newsList { display:grid; gap:8px; margin-top:8px; }
+  button.newsItem { display:flex; gap:10px; align-items:center; width:100%; text-align:left; background:transparent; color:var(--text);
+    border:1px solid var(--line); border-radius:10px; padding:8px; font:14px system-ui,'Nirmala UI',sans-serif; }
+  button.newsItem:hover { border-color:var(--accent); }
+  button.newsItem[aria-pressed="true"] { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent) inset; }
+  .newsItem img, .newsItem .noPhoto { display:block; width:96px; height:54px; object-fit:cover; border-radius:6px; flex:none; background:var(--line); }
+  .newsItem b { display:block; font-weight:600; line-height:1.3; }
+</style>
+</head>
+<body>
+<div class="app">
+<nav>
+  <h1>YT Video Generator</h1>
+  <button type="button" data-tab="create">Creation</button>
+  <button type="button" data-tab="videos">Videos</button>
+  <button type="button" data-tab="music">Music</button>
+  <button type="button" data-tab="settings">Settings</button>
+  <button type="button" data-tab="logs">Logs</button>
+</nav>
+<main>
+  <p id="error" class="bad" role="alert"></p>
+
+  <div id="tab-create">
+
+  <section class="card">
+    <label for="topic">Topic</label>
+    <input id="topic" maxlength="300" placeholder="e.g. Why did poison come out of the ocean churning?">
+    <div class="helpers" id="hindiTools" role="group" aria-label="Write the topic in Hindi" hidden>
+      <span class="mute">Write in Hindi:</span>
+      <button type="button" class="chip" data-mode="translate">English → हिन्दी</button>
+      <button type="button" class="chip" data-mode="roman">Roman → हिन्दी</button>
+      <button type="button" class="chip" id="undoHindi" hidden>↩ Undo</button>
+      <span class="mute" id="hindiNote" aria-live="polite"></span>
+    </div>
+    <label class="check" style="margin-top:10px"><input type="checkbox" id="newsMode" aria-describedby="newsHelp"> News mode: search the latest news on this topic</label>
+    <div class="mute" id="newsHelp">The script tells what the news of the last few days says, and real photos from those news stories are used where they fit. The news sites are listed in the description. News photos belong to their owners: check them before you upload.</div>
+    <div id="newsPicker" hidden>
+      <div class="row" style="margin-top:8px; align-items:center">
+        <button type="button" class="alt" id="loadNews">Show top 6 news</button>
+        <span class="mute" id="newsNote" aria-live="polite">With a topic typed above, the news on that topic. With the box empty, today's top stories.</span>
+      </div>
+      <div class="newsList" id="newsList" role="group" aria-label="Pick a news story for the video"></div>
+    </div>
+    <label for="instructions" style="margin-top:10px">Script instructions (optional)</label>
+    <textarea id="instructions" rows="4" maxlength="6000" aria-describedby="instructionsHelp" placeholder="e.g. Say that men invented radio, planes and phones. End by saying men are the protectors of humanity."></textarea>
+    <div class="helpers"><span class="mute" id="instructionsHelp">Points to include, an order, a story, an ending, or your own full script, in any language. Leave empty and AI writes everything.</span>
+      <button type="button" class="chip" id="clearInstructions" hidden>Clear</button></div>
+    <div class="row" style="margin-top:8px">
+      <select id="savedInstructions" style="flex:1;min-width:180px" aria-label="Saved script instructions">
+        <option value="">Saved instructions…</option>
+      </select>
+      <button type="button" class="alt" id="saveInstructionBtn">Save instructions</button>
+      <button type="button" class="alt" id="deleteInstructionBtn" hidden>Delete</button>
+    </div>
+    <div class="row" id="saveInstructionRow" hidden>
+      <input id="instructionPresetName" maxlength="80" placeholder="Preset name (e.g. Suspense Hindi)" style="flex:1;min-width:180px">
+      <button type="button" id="confirmSaveInstruction">Save preset</button>
+      <button type="button" class="alt" id="cancelSaveInstruction">Cancel</button>
+    </div>
+    <label for="length" style="margin-top:10px">Video length</label>
+    <select id="length">
+      <option value="30">30 seconds (short)</option>
+      <option value="45">45 seconds (short)</option>
+      <option value="60">1 minute (short)</option>
+      <option value="120">2 minutes (written in parts)</option>
+      <option value="180">3 minutes (written in parts)</option>
+      <option value="300">5 minutes (long, slow to make)</option>
+      <option value="480">8 minutes (long, very slow to make)</option>
+    </select>
+    <label for="aspect" style="margin-top:10px">Video frame (where will you post it?)</label>
+    <select id="aspect">
+      <option value="9:16">9:16 tall: YouTube Shorts, Instagram Reels / Story, TikTok</option>
+      <option value="16:9">16:9 wide: normal / long YouTube video, Facebook video</option>
+      <option value="1:1">1:1 square: Instagram and Facebook post</option>
+      <option value="4:5">4:5 portrait: Instagram / Facebook feed post</option>
+    </select>
+    <label for="renderMode" style="margin-top:10px">Video render</label>
+    <select id="renderMode">
+      <option value="local">This PC (local)</option>
+      <option value="fast">This PC (fast: CPU + GPU)</option>
+      <option value="huggingface">Hugging Face Space (cloud)</option>
+    </select>
+    <label for="voiceEngine" style="margin-top:10px">Voice</label>
+    <select id="voiceEngine">
+      <option value="supertonic">Supertonic (free, offline)</option>
+      <option value="gemini">Gemini TTS (free tier, natural)</option>
+      <option value="elevenlabs">ElevenLabs (needs key)</option>
+    </select>
+    <label class="check" id="shortCheck" style="margin-top:12px" hidden><input type="checkbox" id="withShort"> Also make a short video for this topic</label>
+    <div id="shortOptions" hidden>
+      <label for="shortLength">Short length</label>
+      <select id="shortLength">
+        <option value="30">30 seconds</option>
+        <option value="45">45 seconds</option>
+        <option value="60">1 minute</option>
+      </select>
+      <p class="mute">Made after the main video: 9:16, its own script, the same pictures, and it ends by pointing to the full video.</p>
+    </div>
+    <div class="row">
+      <button id="make">Make video</button>
+      <span class="mute" id="status"></span>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <input id="ideaPrompt" maxlength="300" placeholder="Suggest topics about… (e.g. space mysteries, psychology, Indian history)" style="flex:1;min-width:220px" aria-label="Topic suggestion prompt">
+      <button type="button" class="alt" id="suggest">Suggest topics</button>
+    </div>
+    <div id="ideas"></div>
+  </section>
+
+  <section class="card">
+    <h3>Running now</h3>
+    <div id="inUse"></div>
+    <button type="button" class="alt" id="changeModels" style="margin-top:10px">Change models</button>
+  </section>
+
+  <div id="current"></div>
+  </div>
+
+  <div id="tab-videos" hidden>
+    <div class="row" style="margin:0 0 12px">
+      <span id="filters"></span>
+      <button type="button" class="alt" id="openFolder">Open saved folder</button>
+    </div>
+    <div class="row" id="selectBar" style="margin:0 0 12px"></div>
+    <div id="opened"></div>
+    <div id="library" class="tiles"></div>
+  </div>
+
+  <div id="tab-music" hidden>
+    <section class="card">
+      <h3>Add music category</h3>
+      <p class="mute">Create your own background music categories and upload multiple tracks per category. When Background music is set to Automatic, AI picks the best category and track for each video's title.</p>
+      <div class="row">
+        <input id="newMusicCategory" maxlength="40" placeholder="New category name (e.g. motivation, horror, lofi)" style="flex:1;min-width:200px">
+        <button type="button" id="addMusicCategory">+ Add category</button>
+      </div>
+    </section>
+    <section class="card">
+      <h3>Upload background music</h3>
+      <div class="grid">
+        <div>
+          <label for="uploadMusicCategory">Category</label>
+          <select id="uploadMusicCategory"></select>
+        </div>
+        <div>
+          <label for="uploadMusicFiles">Audio files (you can select multiple)</label>
+          <input type="file" id="uploadMusicFiles" multiple accept=".mp3,.wav,.m4a,.ogg,.aac,.flac,audio/*">
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" id="uploadMusicBtn">Upload music</button>
+        <span class="mute" id="musicStatus"></span>
+      </div>
+    </section>
+    <div id="musicCategories"></div>
+  </div>
+
+  <div id="tab-logs" hidden>
+    <div class="row" style="margin:0 0 8px">
+      <button type="button" id="copyLogs">Copy</button>
+      <button type="button" class="alt" id="downloadLogs">Download</button>
+      <button type="button" class="alt" id="clearLogs">Clear</button>
+      <span class="mute" id="logNote"></span>
+    </div>
+    <pre id="logs"></pre>
+  </div>
+
+  <div id="tab-settings" hidden>
+
+  <section class="card">
+    <form id="settings">
+      <div id="fields"></div>
+      <div class="row">
+        <button>Save settings</button>
+        <span class="mute" id="saved"></span>
+      </div>
+    </form>
+    <fieldset id="modelBox">
+      <legend>AI models</legend>
+      <p class="mute">Pick the model for each AI, add a new one with its exact ID from the provider's site, or delete one.</p>
+      <div id="models"></div>
+    </fieldset>
+    <fieldset>
+      <legend>API keys</legend>
+      <p class="mute">Add as many keys per service as you like. The top one is used first; if it fails, the next one takes over. Keys are stored only on this computer.</p>
+      <div class="row"><button type="button" class="alt" id="import" hidden>Bring keys from the old app</button></div>
+      <div id="keys"></div>
+    </fieldset>
+  </section>
+  </div>
+</main>
+</div>
+<dialog id="confirmBox">
+  <h3 id="confirmTitle"></h3>
+  <p class="mute">This removes the video from this computer and cannot be undone. Videos already uploaded stay online.</p>
+  <label id="savedChoice"><input type="checkbox" id="savedToo">Also delete the copy in the saved folder</label>
+  <div class="row" style="justify-content:flex-end">
+    <button type="button" class="alt" id="confirmNo">Cancel</button>
+    <button type="button" class="danger" id="confirmYes">Delete</button>
+  </div>
+</dialog>
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const range = (p, n) => Array.from({ length: n }, (_, i) => p + (i + 1));
+// Each entry: [key, label, options, showWhen]. An option is a value or [value, text shown].
+const GROUPS = [
+  ["Video", [
+    ["language", "Video language", [["hi", "Hindi"], ["en", "English"]]],
+    ["channel_prompt", "Channel niche / style"],
+    ["render_mode", "Video render", [["local", "This PC (local)"], ["fast", "This PC (fast: CPU + GPU)"], ["huggingface", "Hugging Face Space (cloud)"]]],
+    ["animations", "Animations (numbers, lists, timelines)", [["on", "On"], ["off", "Off, pictures only"]]],
+    ["motion", "Picture motion (3D depth, takes longer)", [["off", "Off, simple zoom"], ["on", "On"]]],
+    ["music", "Background music", [["auto", "Automatic, matches the topic"], ["devotional", "Devotional"], ["mystery", "Mystery"], ["energetic", "Energetic"], ["calm", "Calm"], ["sad", "Sad"], ["off", "No music"]]],
+  ]],
+  ["Voice", [
+    ["voice_engine", "Voice engine", [["supertonic", "Supertonic (free, offline)"], ["gemini", "Gemini TTS (free tier, natural)"], ["elevenlabs", "ElevenLabs (needs key)"]]],
+    ["supertonic_voice", "Supertonic voice", [...range("M", 5).map(v => [v, v + " (male)"]), ...range("F", 5).map(v => [v, v + " (female)"])], v => v.voice_engine === "supertonic"],
+    ["gemini_voice", "Gemini voice", [
+      ["Kore", "Kore (female, clear)"], ["Aoede", "Aoede (female, warm)"], ["Zephyr", "Zephyr (female, bright)"],
+      ["Leda", "Leda (female, soft)"], ["Sulafat", "Sulafat (female, expressive)"], ["Gacrux", "Gacrux (female, calm)"],
+      ["Puck", "Puck (male, upbeat)"], ["Charon", "Charon (male, deep)"], ["Fenrir", "Fenrir (male, energetic)"],
+      ["Orus", "Orus (male, firm)"], ["Achird", "Achird (male, friendly)"], ["Schedar", "Schedar (male, steady)"],
+    ], v => v.voice_engine === "gemini"],
+    ["elevenlabs_voice", "ElevenLabs voice ID", null, v => v.voice_engine === "elevenlabs"],
+    ["speed_mode", "Voice speed choice", [["manual", "Manual (set it yourself)"], ["auto", "Auto, by the video's topic"]]],
+    ["voice_speed", "Voice speed", "speed", v => v.speed_mode !== "auto"],
+  ]],
+  ["Script and graphics", [
+    ["llm_provider", "Script AI", [["groq", "Groq"], ["gemini", "Gemini"]]],
+    ["visual_mode", "Picture source order", [["free", "Free first (Cloudflare, Pexels, fal)"], ["best", "Best first (fal, paid)"]]],
+  ]],
+  ["Upload and automation", [
+    ["publish_mode", "After the video is made", [["review", "Wait for my review"], ["auto", "Upload automatically"]]],
+    ["privacy", "Default visibility", [["private", "Private"], ["unlisted", "Unlisted"], ["public", "Public"]]],
+    ["daily_auto_videos", "Auto videos per day (0 = off)"],
+    ["daily_auto_hour", "Auto start hour (0-23)", null, v => Number(v.daily_auto_videos) > 0],
+  ]],
+  ["Auto news videos", [
+    ["auto_news", "Make and upload news videos by themselves (on this PC)", [["off", "Off (use GitHub, see README)"], ["on", "On, while this PC and app stay on"]]],
+    ["auto_news_times", "Upload times, India time (comma separated)", null, v => v.auto_news === "on"],
+    ["auto_news_topic", "News topic (empty = top news of the day)", null, v => v.auto_news === "on"],
+    ["auto_news_lead_min", "Start making it this many minutes before", null, v => v.auto_news === "on"],
+    ["auto_news_privacy", "Visibility of auto news videos", [["public", "Public"], ["unlisted", "Unlisted"], ["private", "Private"]], v => v.auto_news === "on"],
+  ]],
+  ["Email alerts", [
+    ["notify_email", "Send alerts and status reports to (needs the Gmail key)"],
+    ["notify_errors", "Mail me every error with its log", [["on", "On"], ["off", "Off"]]],
+    ["status_every_days", "Status report every … days (0 = off)"],
+  ]],
+  ["Paid spend limit", [
+    ["budget_inr", "Maximum spend (₹)"],
+    ["budget_period", "Limit applies", [["total", "In total"], ["month", "Per month"]]],
+  ]],
+];
+let state, built = false, lastJobs = "";
+let tab = ["videos", "music", "settings", "logs"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "create";
+let openedId = "", filter = "all";
+const FILTERS = [
+  ["all", "All", j => j.saved_as || j.status === "uploaded" || j.status === "failed"],
+  ["saved", "Saved", j => j.saved_as],
+  ["uploaded", "Uploaded", j => j.status === "uploaded"],
+  ["failed", "Failed", j => j.status === "failed"],
+];
+let madeId = "";
+const pageOpened = Date.now() / 1000;
+let aspectShown = false;
+const ratio = job => (job.aspect || "9:16").replace(":", " / ");
+const drafts = {};  // half-edited title/description survive a redraw
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Factory": "1" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({ error: "Request failed (" + res.status + ")" }));
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+const run = fn => async (...a) => { $("#error").textContent = ""; try { await fn(...a); } catch (e) { $("#error").textContent = e.message; } };
+
+function buildSettings() {
+  for (const [title, fields] of GROUPS) {
+    const grid = el("div", { className: "grid" });
+    for (const [key, label, options] of fields) {
+      if (options === "speed") { grid.append(speedField(key, label)); continue; }
+      const input = options ? el("select", { name: key }, ...options.map(([value, text]) => el("option", { value, textContent: text }))) : el("input", { name: key });
+      input.value = state.settings[key];
+      grid.append(el("div", { id: "f_" + key }, el("label", { textContent: label }), input));
+    }
+    const box = el("fieldset", {}, el("legend", { textContent: title }), grid);
+    if (title === "Voice") box.append(previewRow());
+    if (title === "Upload and automation") box.append(el("div", { className: "row" }, el("a", { className: "btn", href: "/oauth/start", id: "yt", textContent: "Connect YouTube" })));
+    $("#fields").append(box);
+  }
+  $("#settings").oninput = () => { $("#saved").textContent = "Not saved yet"; showRelevant(); };
+  $("#settings").onchange = e => {
+    if (e.target.tagName !== "SELECT" && e.target.type !== "range") return;
+    run(async () => {
+      await api("/api/settings", Object.fromEntries(new FormData($("#settings"))));
+      await refresh();
+      $("#saved").textContent = "Saved ✓";
+    })();
+  };
+  showRelevant();
+  built = true;
+}
+
+function speedField(key, label) {
+  const input = el("input", { type: "range", name: key, min: "0.8", max: "1.4", step: "0.05", id: "speed" });
+  input.value = state.settings[key];
+  const shown = el("output", { htmlFor: "speed" });
+  const show = () => shown.textContent = Number(input.value).toFixed(2) + "×";
+  input.oninput = show;
+  show();
+  return el("div", { id: "f_" + key }, el("label", { textContent: label + " (slow ↔ fast)", htmlFor: "speed" }), el("div", { className: "speed" }, input, shown));
+}
+
+// Hear the voice with the choices on screen, before saving them.
+function previewRow() {
+  const button = el("button", { type: "button", className: "alt", textContent: "▶ Hear this voice" });
+  const player = el("audio", { controls: true, hidden: true });
+  // no name, so it is never saved with the settings
+  const text = el("textarea", { id: "previewText", rows: 3, maxLength: 1000, placeholder: "Type anything to hear it in the voice chosen above. Leave empty for a sample line." });
+  text.oninput = e => e.stopPropagation();  // typing here does not change any setting
+  button.onclick = run(async () => {
+    button.disabled = true; button.textContent = "Preparing…";
+    try {
+      const res = await fetch("/api/voice-preview", { method: "POST", headers: { "Content-Type": "application/json", "X-Factory": "1" }, body: JSON.stringify({ ...Object.fromEntries(new FormData($("#settings"))), text: text.value }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Preview failed");
+      URL.revokeObjectURL(player.src);
+      player.src = URL.createObjectURL(await res.blob());
+      player.hidden = false;
+      await player.play().catch(() => {});  // if the browser blocks autoplay, the play button is there
+    } finally { button.disabled = false; button.textContent = "▶ Hear this voice"; }
+  });
+  return el("div", { style: "margin-top:12px" }, el("label", { textContent: "Test the voice with your own text", htmlFor: "previewText" }), text,
+    el("div", { className: "row" }, button, player));
+}
+
+// Only the settings that matter for the current choices stay on screen.
+function showRelevant() {
+  const values = Object.fromEntries(new FormData($("#settings")));
+  for (const [, fields] of GROUPS)
+    for (const [key, , , showWhen] of fields) if (showWhen) $("#f_" + key).hidden = !showWhen(values);
+}
+
+let lastKeys = "";
+const testResults = {};  // key id -> {ok, message}, kept while the page is open
+const openServices = new Set();
+function drawKeys() {
+  const snapshot = JSON.stringify(state.keys);
+  if (snapshot === lastKeys) return;  // do not wipe a key while it is being typed
+  lastKeys = snapshot;
+  const change = (action, body) => run(async () => { await api("/api/keys/" + action, body); lastKeys = ""; await refresh(); })();
+  $("#import").hidden = !state.keys.some(s => s.keys.some(k => k.source === "old app"));
+  $("#keys").replaceChildren(...state.keys.map(svc => {
+    const count = svc.keys.length;
+    const box = el("details", { className: "svc", open: openServices.has(svc.service) },
+      el("summary", {}, el("span", { textContent: svc.label }), el("span", { className: "mute", textContent: count ? `${count} key${count > 1 ? "s" : ""}` : "No key" })));
+    box.ontoggle = () => box.open ? openServices.add(svc.service) : openServices.delete(svc.service);
+    svc.keys.forEach((k, i) => {
+      const row = el("div", { className: "key" }, el("span", { textContent: i + 1 + "." }), el("code", { textContent: k.text }),
+        el("span", { className: k.state && k.state !== "ok" ? "bad" : "mute",
+          textContent: [k.source === "saved" ? "" : "from " + k.source, k.state === "ok" ? "✓ working" : k.state].filter(Boolean).join(" · ") }));
+      const email = el("input", { value: k.note, placeholder: "Account email (to remember)", autocomplete: "off" });
+      email.onchange = () => change("note", { service: svc.service, id: k.id, note: email.value });
+      row.append(email);
+      const result = el("div", { style: "width:100%" });
+      const show = r => { result.className = !r ? "mute" : r.ok ? "mute" : "bad"; result.textContent = !r ? "" : (r.ok ? "✓ " : "✗ ") + r.message; };
+      show(testResults[k.id]);
+      const tester = el("button", { type: "button", className: "alt", textContent: "Test" });
+      tester.onclick = run(async () => {
+        tester.disabled = true;
+        result.className = "mute"; result.textContent = "Testing…";
+        try { testResults[k.id] = await api("/api/keys/test", { service: svc.service, id: k.id }); }
+        finally { tester.disabled = false; show(testResults[k.id]); }
+        lastKeys = ""; await refresh();
+      });
+      row.append(tester);
+      if (k.source === "saved") row.append(el("button", { type: "button", className: "alt", textContent: "Remove",
+        onclick: () => confirm("Remove this key?") && change("delete", { service: svc.service, id: k.id }) }));
+      row.append(result);
+      box.append(row);
+    });
+    const inputs = svc.fields.map(f => el("input", {
+      type: f.endsWith("_URL") ? "url" : f.endsWith("_EMAIL") ? "email" : "password",
+      placeholder: f === "CLOUD_HF_TOKEN" ? `${f} (optional)` : f === "SMTP_APP_PASSWORD" ? "Gmail app password (16 letters)" : f,
+      autocomplete: f.endsWith("_URL") || f.endsWith("_EMAIL") ? "off" : "new-password",
+      name: f,
+    }));
+    const note = el("input", { placeholder: "Account email (optional)", autocomplete: "off", name: "note" });
+    const add = el("button", { type: "button", textContent: svc.single && svc.keys.length ? "Replace" : "+ Add" });
+    add.onclick = () => change("add", { service: svc.service, values: Object.fromEntries([...inputs, note].map(i => [i.name, i.value])) });
+    box.append(el("div", { className: "row" }, el("div", { className: "grid", style: "flex:1" }, ...inputs, note), add));
+    return box;
+  }));
+}
+$("#import").onclick = run(async () => { const { added } = await api("/api/keys/import", {}); lastKeys = ""; await refresh(); $("#status").textContent = added + " keys added ✓"; });
+
+let lastModels = "";
+const openModels = new Set();
+function drawModels() {
+  $("#inUse").replaceChildren(...state.in_use.map(([what, text]) =>
+    el("div", { className: "mute" }, el("strong", { textContent: what + ": " }), text)));
+  const snapshot = JSON.stringify(state.models);
+  if (snapshot === lastModels) return;  // do not wipe a name while it is being typed
+  lastModels = snapshot;
+  const change = (action, body) => run(async () => { await api("/api/models/" + action, body); })()
+    .then(() => { lastModels = ""; return refresh(); });  // redraw even after an error
+  $("#models").replaceChildren(...state.models.map(m => {
+    const service = m.service, paid = service === "fal";
+    const box = el("details", { className: "svc", open: openModels.has(service) },
+      el("summary", {}, el("span", { textContent: m.label }), el("span", { className: "mute", textContent: m.active })));
+    box.ontoggle = () => box.open ? openModels.add(service) : openModels.delete(service);
+    const select = el("select", { style: "flex:1;width:auto" }, ...m.list.map(n => el("option", { value: n, textContent: paid && m.price[n] ? `${n}  ($${m.price[n]} per image)` : n })));
+    select.value = m.active;
+    select.onchange = () => change("use", { service, name: select.value });
+    const remove = el("button", { type: "button", className: "alt", textContent: "Delete", disabled: m.list.length < 2,
+      onclick: () => confirm(`Delete the model ${select.value}?`) && change("delete", { service, name: select.value }) });
+    const name = el("input", { placeholder: "New model ID", style: "flex:1;width:auto" });
+    const usd = el("input", { placeholder: "$ per image", style: "width:120px", hidden: !paid });
+    const add = el("button", { type: "button", textContent: "+ Add", onclick: () => change("add", { service, name: name.value, usd: usd.value }) });
+    box.append(el("div", { className: "row" }, select, remove), el("div", { className: "row" }, name, usd, add));
+    return box;
+  }));
+}
+$("#changeModels").onclick = () => { showTab("settings"); $("#modelBox").scrollIntoView({ behavior: "smooth" }); };
+
+function showTab(name) {
+  tab = name; openedId = "";
+  history.replaceState(null, "", "#" + name);
+  for (const button of document.querySelectorAll("nav button")) {
+    button.classList.toggle("on", button.dataset.tab === name);
+    $("#tab-" + button.dataset.tab).hidden = button.dataset.tab !== name;
+  }
+  $("#error").textContent = "";
+  lastJobs = "";
+  if (state) drawJobs();
+  if (name === "logs") { lastLogs = ""; run(drawLogs)(); }
+}
+for (const button of document.querySelectorAll("nav button")) button.onclick = () => showTab(button.dataset.tab);
+
+const isSaved = job => job.saved_as && job.saved_version === (job.version ?? 0);
+const saveLabel = job => isSaved(job) ? "Saved ✓" : job.saved_as ? "Save again" : "Save";
+
+let selecting = false, pendingDelete = [];
+const picked = new Set();
+let hideBefore = Number(localStorage.getItem("hideBefore") || 0);  // deleting must not bring old videos back to Creation
+const busy = job => job.status === "working" || job.status === "queued";
+
+function askDelete(jobs) {
+  pendingDelete = jobs.map(j => j.id);
+  $("#confirmTitle").textContent = jobs.length === 1 ? `Delete "${jobs[0].title || jobs[0].topic}"?` : `Delete ${jobs.length} videos?`;
+  $("#savedChoice").hidden = !jobs.some(j => j.saved_as);
+  $("#savedToo").checked = false;
+  $("#confirmBox").showModal();
+}
+$("#confirmNo").onclick = () => $("#confirmBox").close();
+$("#confirmYes").onclick = run(async () => {
+  $("#confirmBox").close();
+  for (const video of document.querySelectorAll("video")) { video.removeAttribute("src"); video.load(); }  // release the files
+  try {
+    await api("/api/delete", { ids: pendingDelete, saved_too: $("#savedToo").checked });
+    const newest = state.jobs[0];
+    if (newest && pendingDelete.includes(newest.id)) localStorage.setItem("hideBefore", hideBefore = newest.created);
+    for (const id of pendingDelete) delete drafts[id];
+    picked.clear(); selecting = false; openedId = "";
+  } finally { lastJobs = ""; await refresh(); }
+});
+
+function drawSelectBar(list, opened) {
+  if (tab !== "videos" || opened || !list.length) return $("#selectBar").replaceChildren();
+  const redraw = () => { lastJobs = ""; drawJobs(); };
+  const choosable = list.filter(j => !busy(j));
+  if (!selecting) return $("#selectBar").replaceChildren(
+    el("button", { type: "button", className: "alt", textContent: "Select", onclick: () => { selecting = true; redraw(); } }),
+    el("button", { type: "button", className: "alt", textContent: "Select all", onclick: () => { selecting = true; choosable.forEach(j => picked.add(j.id)); redraw(); } }));
+  const chosen = choosable.filter(j => picked.has(j.id));
+  $("#selectBar").replaceChildren(
+    el("button", { type: "button", className: "alt", textContent: chosen.length === choosable.length ? "Select none" : "Select all",
+      onclick: () => { const all = chosen.length !== choosable.length; picked.clear(); if (all) choosable.forEach(j => picked.add(j.id)); redraw(); } }),
+    el("button", { type: "button", className: "danger", textContent: `Delete selected (${chosen.length})`, disabled: !chosen.length, onclick: () => askDelete(chosen) }),
+    el("button", { type: "button", className: "alt", textContent: "Cancel", onclick: () => { selecting = false; picked.clear(); redraw(); } }));
+}
+
+const badge = job => el("span", { className: "badge" + (job.has_motion ? " on" : ""), textContent: job.has_motion ? "✨ Motion added" : "No motion" });
+function motionButton(job, act) {
+  const button = el("button", { type: "button", className: "alt", textContent: job.has_motion ? "Remove motion" : "✨ Add motion",
+    title: "Makes the video again with the same voice and pictures. Takes a few minutes." });
+  button.onclick = async () => { button.disabled = true; await act("motion", { on: !job.has_motion })(); button.disabled = false; };
+  return button;
+}
+
+function shortNote(job) {
+  const full = job.short_of && state.jobs.find(j => j.id === job.short_of);
+  const text = job.short_of ? "Short of: " + (full ? full.title || full.topic : "a deleted video")
+    : job.short_job ? "A short was made for this video too (see the list)." : job.with_short && busy(job) ? "A short will be made after this video." : "";
+  return text ? el("div", { className: "mute", textContent: text }) : "";
+}
+
+function youtubePrivacy(value, onPick) {
+  const select = el("select", { ariaLabel: "Who can see it on YouTube" }, ...["private", "unlisted", "public"].map(o => el("option", { value: o, textContent: o })));
+  select.value = value || "private";
+  select.onchange = () => onPick(select.value);
+  return select;
+}
+
+const PLATFORMS = [["youtube", "YouTube"], ["instagram", "Instagram"], ["facebook", "Facebook"]];
+const fmtScheduled = ts => ts ? new Date(ts * 1000).toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const defaultScheduleValue = () => {
+  const d = new Date(Date.now() + 3600 * 1000);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+// One line for each place the video can go, with a simple Publish Now vs Schedule option for YouTube & Facebook.
+function uploadPanel(job, act, fields, privacy) {
+  const posts = { ...job.posts, ...(job.youtube_id ? { youtube: { ...job.posts?.youtube, url: "https://youtu.be/" + job.youtube_id } } : {}) };
+  const timing = drafts[job.id + "_timing"] ??= { mode: "now", at: defaultScheduleValue() };
+  const modeSel = el("select", { style: "width:auto", ariaLabel: "YouTube and Facebook upload timing" },
+    el("option", { value: "now", textContent: "Publish now (current time)" }),
+    el("option", { value: "schedule", textContent: "Schedule (YT & FB)" }));
+  modeSel.value = timing.mode;
+  const dtInput = el("input", { type: "datetime-local", style: "width:auto", value: timing.at, hidden: timing.mode !== "schedule" });
+  modeSel.onchange = () => { timing.mode = modeSel.value; dtInput.hidden = timing.mode !== "schedule"; };
+  dtInput.onchange = () => { timing.at = dtInput.value; };
+
+  const send = run((platforms, reupload = false) => {
+    const usesSched = timing.mode === "schedule" && platforms.some(p => p === "youtube" || p === "facebook");
+    let publish_at = 0;
+    if (usesSched) {
+      if (!dtInput.value) throw new Error("Pick a date and time to schedule.");
+      publish_at = Math.floor(new Date(dtInput.value).getTime() / 1000);
+      if (!Number.isFinite(publish_at) || publish_at <= Date.now() / 1000) throw new Error("Pick a future date and time.");
+    }
+    const open = platforms.filter(p => p !== "youtube" && !(p === "facebook" && usesSched)).map(p => PLATFORMS.find(x => x[0] === p)[1]);
+    if (reupload && !confirm(`Re-upload a fresh copy to ${platforms.map(p => PLATFORMS.find(x => x[0] === p)[1]).join(" and ")}?`)) return;
+    else if (!reupload && open.length && !confirm(`This posts the video immediately on ${open.join(" and ")} where everyone can see it. Continue?`)) return;
+    return act("upload", { ...fields(), platforms, ...(publish_at ? { publish_at } : {}), ...(reupload ? { reupload: true } : {}) })();
+  });
+
+  const waiting = PLATFORMS.map(x => x[0]).filter(p => state.platforms?.[p] && !posts[p]?.url);
+  const panel = el("fieldset", { className: "upload" }, el("legend", { textContent: "Upload" }));
+  if (state.platforms?.youtube || state.platforms?.facebook) {
+    panel.append(el("div", { className: "row", style: "margin:0 0 8px" }, modeSel, dtInput));
+  }
+  for (const [key, name] of PLATFORMS) {
+    const post = posts[key] || {}, ready = state.platforms?.[key];
+    const middle = post.url
+      ? el("span", {}, post.scheduled_at ? `Scheduled (${fmtScheduled(post.scheduled_at)}) ✓ · ` : "✓ Uploaded · ",
+          el("a", { href: post.url, target: "_blank", rel: "noopener", textContent: "View" }))
+      : !ready ? el("span", { className: "mute", textContent: "Not connected" })
+      : key === "youtube" ? privacy : el("span", { className: "mute", textContent: "Public" });
+    const button = post.url
+      ? (ready ? el("button", { type: "button", className: "alt", textContent: "Reupload", onclick: () => send([key], true) }) : el("span"))
+      : ready
+      ? el("button", { type: "button", className: "alt", textContent: post.error ? "Try again" : "Upload", onclick: () => send([key]) })
+      : el("button", { type: "button", className: "alt", textContent: "Connect", onclick: () => { openServices.add(key); lastKeys = ""; showTab("settings"); drawKeys(); } });
+    panel.append(el("div", { className: "post" }, el("strong", { textContent: name }), middle, button,
+      ...(post.error && !post.url ? [el("div", { className: "bad", textContent: post.error })] : [])));
+  }
+  if (waiting.length > 1) panel.append(el("div", { className: "row" },
+    el("button", { type: "button", textContent: waiting.length === 3 ? "Upload to all three" : "Upload to both", onclick: () => send(waiting) })));
+  return panel;
+}
+
+// What the test viewer (an AI) thought of the script. It is an opinion, not a forecast of views.
+function viewerNote(v) {
+  const names = { hook: "Opening", clear: "Easy to follow", real: "Feels real", suspense: "Suspense", flow: "Flow", ending: "Ending" };
+  return el("details", { className: "mute", style: "margin-top:8px" },
+    el("summary", { textContent: `Interest check: ${v.total}/10` + (v.first_total ? ` (first draft ${v.first_total})` : "") }),
+    el("div", { textContent: Object.entries(names).map(([k, name]) => `${name} ${v.scores[k]}`).join(" · ") }),
+    v.why ? el("div", { textContent: `Weakest point, line ${v.leave}: ${v.why}` }) : "",
+    el("div", { textContent: "This is an AI's opinion of the script, not a promise of views." }));
+}
+
+// When to post this video: the next good window on each platform it suits and has not been posted to yet.
+function fillTimes(box, job) {
+  const times = state.upload_times || {};
+  const rows = (times[job.format] || []).filter(r => !(job.posts?.[r.platform]?.url || (r.platform === "youtube" && job.youtube_id)));
+  box.hidden = !rows.length && !times.error;
+  box.replaceChildren(el("strong", { textContent: "Best time to upload" + (times.zone ? ` · ${times.zone} time` : "") }),
+    ...(times.error ? [el("p", { className: "warn", textContent: times.error })] : []),
+    ...rows.map(r => el("div", {}, el("span", { textContent: r.name }), el("strong", { className: r.now ? "open" : "", textContent: r.next }),
+      r.then ? el("span", { className: "mute", textContent: "or " + r.then }) : "")),
+    times.error ? "" : el("p", { className: "mute", textContent: `General research, checked ${times.checked}. Change the times in upload_times.json.` }));
+}
+function timesPanel(job) {
+  const box = el("div", { className: "times" });
+  box.dataset.job = job.id;
+  fillTimes(box, job);
+  return box;
+}
+// Only these boxes are refilled as the clock moves, so a playing video is not interrupted.
+function refreshTimes() {
+  for (const box of document.querySelectorAll(".times")) {
+    const job = state.jobs.find(j => j.id === box.dataset.job);
+    if (job) fillTimes(box, job);
+  }
+}
+
+// Creation shows only what is being made now; everything else lives under Videos.
+function drawJobs() {
+  const snapshot = tab + openedId + filter + selecting + [...picked] + JSON.stringify(state.jobs.map(j => [j.id, j.status, j.action, j.progress, j.message, j.views, j.version, j.dirty, j.saved_version, j.has_motion, j.posts])) + JSON.stringify(state.platforms);
+  if (snapshot === lastJobs) return;  // so a playing video or half-edited title survives polling
+  lastJobs = snapshot;
+  const current = state.jobs.filter((j, i) => (i === 0 && j.created > hideBefore) || j.id === madeId || (i < 5 && (j.status === "working" || j.status === "queued") && j.created > pageOpened));
+  $("#current").replaceChildren(...(tab === "create" ? current.map(jobCard) : []));
+  const opened = tab === "videos" && state.jobs.find(j => j.id === openedId);
+  $("#opened").replaceChildren(...(opened ? [el("button", { type: "button", className: "alt", textContent: "← Back to videos", style: "margin-bottom:12px", onclick: () => { openedId = ""; drawJobs(); } }), jobCard(opened)] : []));
+  const list = state.jobs.filter(FILTERS.find(f => f[0] === filter)[2]);
+  $("#filters").replaceChildren(...FILTERS.map(([key, label, match]) => el("button", { type: "button", className: key === filter ? "" : "alt", style: "margin-right:6px",
+    textContent: `${label} (${state.jobs.filter(match).length})`, onclick: () => { filter = key; openedId = ""; picked.clear(); drawJobs(); } })));
+  drawSelectBar(list, opened);
+  $("#library").replaceChildren(...(tab !== "videos" || opened ? [] : list.length ? list.map(tile) : [el("p", { className: "mute", textContent: { all: "Nothing here yet. Make a video in Creation and press Save.", saved: "Nothing saved yet.", uploaded: "Nothing uploaded yet.", failed: "No failed videos." }[filter] })]));
+}
+
+function tile(job) {
+  const done = job.status === "review" || job.status === "uploaded";
+  const open = () => {
+    if (!selecting) { openedId = job.id; drawJobs(); scrollTo(0, 0); return; }
+    if (busy(job)) return;
+    picked.has(job.id) ? picked.delete(job.id) : picked.add(job.id);
+    drawJobs();
+  };
+  return el("button", { type: "button", className: "tile" + (picked.has(job.id) ? " picked" : ""), ariaPressed: String(picked.has(job.id)), onclick: open },
+    done ? el("img", { className: "pic", style: `aspect-ratio:${ratio(job)}`, src: `/media/${job.id}/thumb.jpg?${job.version}`, alt: "", loading: "lazy" }) : el("span", { className: "pic" }),
+    el("div", { textContent: job.title || job.topic }),
+    job.short_of ? el("div", { className: "mute", textContent: "Short of a full video" }) : "",
+    el("div", { className: job.status === "failed" ? "bad" : "mute", textContent: [job.saved_as ? "✓ Saved" : "", { review: "Not uploaded", uploaded: "⬆ Uploaded", failed: "✕ Failed" }[job.status] || job.status].filter(Boolean).join(" · ") }),
+    done ? badge(job) : "");
+}
+$("#openFolder").onclick = run(async () => { await api("/api/open-saved", {}); });
+
+let logData = { entries: [], context: "" }, lastLogs = "";
+const asText = e => `${new Date(e.time * 1000).toLocaleString()}  ${e.level.toUpperCase().padEnd(7)} ${e.area}${e.job ? " " + e.job : ""}  ${e.message}`
+  + (e.detail ? "\n" + e.detail.trim().replace(/^/gm, "    ") : "");
+// Oldest first, like any normal log file: the newest line is at the bottom.
+const logText = () => [...logData.entries].reverse().map(asText).join("\n");
+const fileText = () => logData.entries.length ? `${logData.context}\n\n${logText()}` : "";
+
+async function drawLogs() {
+  logData = await api("/api/logs");
+  const text = logText() || "No logs yet.";
+  if (text === lastLogs) return;  // do not disturb a selection or the scroll position
+  const box = $("#logs"), atEnd = !lastLogs || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  lastLogs = box.textContent = text;
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+$("#copyLogs").onclick = async () => {
+  try { await navigator.clipboard.writeText(fileText()); $("#logNote").textContent = "Copied ✓"; }
+  catch {  // some browsers block the clipboard: select the text so Ctrl+C works
+    getSelection().selectAllChildren($("#logs"));
+    $("#logNote").textContent = "Selected. Press Ctrl+C to copy.";
+  }
+};
+$("#downloadLogs").onclick = () => el("a", { href: URL.createObjectURL(new Blob([fileText()], { type: "text/plain" })), download: "yt-video-generator-logs.txt" }).click();
+$("#clearLogs").onclick = run(async () => { if (confirm("Delete all log entries?")) { await api("/api/logs/clear", {}); lastLogs = ""; await drawLogs(); } });
+
+const clock = seconds => seconds >= 60 ? `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s` : `${Math.floor(seconds)}s`;
+const elapsed = started => started ? `Time so far: ${clock(Math.max(0, Date.now() / 1000 - started))}` : "";
+// Tick the timer without redrawing the cards.
+setInterval(() => {
+  for (const node of document.querySelectorAll(".elapsed")) node.textContent = elapsed(Number(node.closest("section").dataset.started));
+}, 1000);
+
+function jobCard(job) {
+  const card = el("section", { className: "card", style: `--ratio:${ratio(job)}` }, el("h3", { textContent: job.title || job.topic }),
+    el("div", { className: job.status === "failed" ? "bad" : "mute", textContent: job.status + " · " + job.message }));
+  card.dataset.started = job.started || 0;
+  card.append(shortNote(job));
+  if (job.news && !job.short_of) card.append(el("details", { className: "mute" },
+    el("summary", { textContent: job.news_stories ? `News mode · ${job.news_stories.length} stories, ${job.news_photos || 0} photos` : "News mode" }),
+    ...(job.news_stories || []).map(story => el("div", {}, /^https?:/.test(story.url)
+      ? el("a", { href: story.url, target: "_blank", rel: "noopener noreferrer", textContent: story.title })
+      : document.createTextNode(story.title), document.createTextNode(story.source ? ` · ${story.source}` : "")))));
+  if (job.instructions && !job.short_of) card.append(el("details", { className: "mute" }, el("summary", { textContent: "Your script instructions" }),
+    el("div", { style: "white-space:pre-wrap; overflow-wrap:anywhere", textContent: job.instructions })));
+  if (job.took && job.status !== "working" && job.status !== "queued") card.append(el("div", { className: "mute", textContent: `Generated in ${clock(job.took)}` }));
+  const act = (name, body = {}) => run(async () => { await api(`/api/jobs/${job.id}/${name}`, body); lastJobs = ""; await refresh(); });
+  if (job.status === "working") card.append(
+    el("div", { className: "bar" }, el("i", { style: `width:${job.progress}%` })),
+    el("div", { className: "progress" }, el("strong", { textContent: `${job.progress}%` }),
+      el("span", { className: "mute elapsed", textContent: elapsed(job.started) })));
+  if (busy(job) && job.action === "publish") card.append(el("div", { className: "row" },
+    el("button", { type: "button", className: "danger", textContent: "Stop / Cancel upload", onclick: act("cancel-upload") })));
+  if (job.status === "review" || job.status === "uploaded") card.append(el("div", {}, badge(job)));
+  if (job.status === "failed") card.append(el("div", { className: "row" }, el("button", { textContent: "Retry", onclick: async () => { await act("retry")(); if (!$("#error").textContent) { madeId = job.id; showTab("create"); } } })));
+  if (job.status === "uploaded") card.append(
+    el("div", { className: "mute", textContent: `${job.views || 0} views` }),
+    el("video", { controls: true, preload: "metadata", src: `/media/${job.id}/video.mp4?${job.version}` }),
+    el("div", { className: "row" }, el("button", { textContent: saveLabel(job), disabled: isSaved(job), onclick: act("save") }), motionButton(job, act)),
+    timesPanel(job),
+    uploadPanel(job, act, () => ({ title: job.title, description: job.description, privacy: job.privacy }),
+      youtubePrivacy(job.privacy, value => job.privacy = value)));
+  if (job.status === "review") {
+    const draft = drafts[job.id] ??= { title: job.title, description: job.description, privacy: job.privacy };
+    const title = el("input", { value: draft.title, oninput: e => draft.title = e.target.value });
+    const desc = el("textarea", { rows: 5, value: draft.description, oninput: e => draft.description = e.target.value });
+    const privacy = youtubePrivacy(draft.privacy, value => draft.privacy = value);
+    const side = el("div", {}, el("label", { textContent: "Title" }), title, el("label", { textContent: "Description" }), desc,
+      el("p", { className: "mute", textContent: `${job.aspect || "9:16"} · ${job.seconds}s · visuals: ${(job.sources || []).join(", ")}` + (job.script?.model ? ` · script: ${job.script.model}` : "") }),
+      el("img", { className: "thumb", src: `/media/${job.id}/thumb.jpg?${job.version}`, alt: "Thumbnail" }));
+    if (job.script?.viewer?.total) side.append(viewerNote(job.script.viewer));
+    for (const w of job.warnings || []) side.append(el("div", { className: "warn", textContent: "Check: " + w }));
+    if (!job.saved_as) side.append(el("div", { className: "warn", style: "margin-top:8px", textContent: "Press Save to keep this video. Only saved videos appear in the Videos tab." }));
+    side.append(el("div", { className: "row" },
+      el("button", { textContent: saveLabel(job), disabled: isSaved(job), onclick: () => act("save", { title: title.value, description: desc.value })() }),
+      el("a", { className: "btn", textContent: "Download", href: `/media/${job.id}/video.mp4`, download: "short.mp4" }),
+      motionButton(job, act),
+      el("button", { className: "alt", textContent: "Make again", onclick: act("remake") })));
+    side.append(timesPanel(job), uploadPanel(job, act, () => ({ title: title.value, description: desc.value, privacy: privacy.value }), privacy));
+    card.append(el("div", { className: "review" }, el("video", { controls: true, preload: "metadata", src: `/media/${job.id}/video.mp4?${job.version}` }), side));
+    if (job.dirty) card.append(el("div", { className: "row" },
+      el("button", { textContent: "Update video", onclick: act("render") }),
+      el("span", { className: "warn", textContent: "The video above is still the old one. Change all the pictures you want, then update once." })));
+    const grid = el("div", { className: "shots" });
+    (job.shots || []).forEach((shot, index) => {
+      const src = `/media/${job.id}/shot/${index}?${job.version}`;
+      const prompt = el("textarea", { rows: 3, value: shot.show, title: "What the picture should show (in English)" });
+      const button = el("button", { className: "alt", textContent: "Change this picture" });
+      button.onclick = async () => {
+        button.disabled = true; button.textContent = "Making…";
+        await act("picture", { index, show: prompt.value })();
+        button.disabled = false; button.textContent = "Change this picture";
+      };
+      grid.append(el("div", {},
+        shot.kind === "video" ? el("video", { src, muted: true, controls: true, preload: "metadata" }) : el("img", { src, alt: shot.say, loading: "lazy" }),
+        el("div", { className: "mute", textContent: shot.say }),
+        ...(shot.graphic ? [el("div", { className: "warn", textContent: `Animation: ${shot.graphic}. The picture is only its blurred background.` })] : []),
+        prompt, button));
+    });
+    card.append(grid);
+  }
+  if (!busy(job)) card.append(el("div", { className: "row" }, el("button", { type: "button", className: "danger", textContent: "Delete video", onclick: () => askDelete([job]) })));
+  return card;
+}
+
+async function refresh() {
+  state = await api("/api/state");
+  if (!built) buildSettings();
+  if (!aspectShown) {
+    const seconds = String(state.settings.duration_sec), length = $("#length");
+    if (![...length.options].some(o => o.value === seconds)) length.prepend(el("option", { value: seconds, textContent: seconds + " seconds" }));
+    length.value = seconds; $("#aspect").value = state.settings.aspect; $("#renderMode").value = state.settings.render_mode || "local"; $("#voiceEngine").value = state.settings.voice_engine || "supertonic"; aspectShown = true;
+    $("#withShort").checked = state.settings.with_short === "on"; $("#shortLength").value = String(state.settings.short_sec);
+    showShort();
+  }
+  if (document.activeElement !== $("#renderMode")) $("#renderMode").value = state.settings.render_mode || "local";
+  if (document.activeElement !== $("#voiceEngine")) $("#voiceEngine").value = state.settings.voice_engine || "supertonic";
+  $("#hindiTools").hidden = state.settings.language !== "hi";
+  drawPresets();
+  drawMusic();
+  drawKeys();
+  drawModels();
+  $("#status").textContent = `Paid spend ₹${state.spent} / ₹${state.settings.budget_inr} · YouTube ${state.youtube ? "connected" : "not connected"}`;
+  $("#yt").textContent = state.youtube ? "Reconnect YouTube" : "Connect YouTube";
+  drawJobs();
+  refreshTimes();
+  if (tab === "logs") await drawLogs();
+}
+
+// A short is offered only for a video longer than one minute.
+function showShort() {
+  const long = Number($("#length").value) > 60;
+  $("#shortCheck").hidden = !long;
+  $("#shortOptions").hidden = !long || !$("#withShort").checked;
+}
+$("#length").onchange = run(async e => { showShort(); await api("/api/settings", { duration_sec: e.target.value }); });
+$("#aspect").onchange = run(async e => { await api("/api/settings", { aspect: e.target.value }); });
+$("#renderMode").onchange = run(async e => {
+  await api("/api/settings", { render_mode: e.target.value });
+  const field = $("#settings [name=render_mode]");
+  if (field) field.value = e.target.value;
+  await refresh();
+});
+$("#voiceEngine").onchange = run(async e => {
+  await api("/api/settings", { voice_engine: e.target.value });
+  const field = $("#settings [name=voice_engine]");
+  if (field) { field.value = e.target.value; showRelevant(); }
+  await refresh();
+});
+const shortChoice = () => ({ with_short: $("#withShort").checked ? "on" : "off", short_sec: $("#shortLength").value });
+$("#withShort").onchange = run(async () => { showShort(); await api("/api/settings", shortChoice()); });
+$("#shortLength").onchange = run(async () => { await api("/api/settings", shortChoice()); });
+// The topic stays in the box after "Make video", and survives a page reload.
+$("#topic").value = localStorage.getItem("topic") || "";
+$("#topic").oninput = () => { if (newsPick && $("#topic").value.trim() !== newsPick.title) choosePick(null); localStorage.setItem("topic", $("#topic").value); $("#hindiNote").textContent = ""; $("#undoHindi").hidden = true; };
+// So do the instructions; they apply to every video made while they are in the box.
+const keepInstructions = () => { localStorage.setItem("instructions", $("#instructions").value); $("#clearInstructions").hidden = !$("#instructions").value; };
+$("#instructions").value = localStorage.getItem("instructions") || "";
+$("#newsMode").checked = localStorage.getItem("newsMode") === "on";
+$("#newsPicker").hidden = !$("#newsMode").checked;
+$("#newsMode").onchange = () => { localStorage.setItem("newsMode", $("#newsMode").checked ? "on" : "off"); $("#newsPicker").hidden = !$("#newsMode").checked; };
+// The story picked from the list. The video is made about it while the topic box still holds its headline.
+let newsPick = null;
+const ago = seconds => { const m = Math.max(0, Math.round((Date.now() / 1000 - seconds) / 60)); return !seconds ? "" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+function choosePick(story) {
+  newsPick = story;
+  for (const node of document.querySelectorAll(".newsItem")) node.setAttribute("aria-pressed", String(!!story && node.dataset.title === story.title));
+  if (story) { $("#topic").value = story.title; localStorage.setItem("topic", story.title); $("#newsNote").textContent = "Picked. Press Make video to make a video about this story."; }
+}
+$("#loadNews").onclick = run(async () => {
+  const button = $("#loadNews"); button.disabled = true; $("#newsNote").textContent = "Loading the latest news…";
+  // a picked headline in the topic box is not a filter for a new list
+  const filter = newsPick && $("#topic").value.trim() === newsPick.title ? "" : $("#topic").value.trim();
+  try {
+    const { stories } = await api("/api/news/top?topic=" + encodeURIComponent(filter));
+    choosePick(null);
+    $("#newsList").replaceChildren(...stories.map(story => {
+      const item = el("button", { type: "button", className: "newsItem" },
+        story.thumb ? el("img", { src: story.thumb, alt: "", loading: "lazy", referrerPolicy: "no-referrer" }) : el("span", { className: "noPhoto" }),
+        el("span", {}, el("b", { textContent: story.title }), el("span", { className: "mute", textContent: [story.source, ago(story.time)].filter(Boolean).join(" · ") })));
+      item.dataset.title = story.title; item.setAttribute("aria-pressed", "false");
+      item.onclick = () => choosePick(story);
+      return item;
+    }));
+    $("#newsNote").textContent = `${stories.length} stories${filter ? ` on "${filter}"` : " from today's top news"}. Pick one, then press Make video.`;
+  } finally { button.disabled = false; }
+});
+$("#instructions").oninput = keepInstructions;
+$("#clearInstructions").onclick = () => { $("#instructions").value = ""; $("#savedInstructions").value = ""; $("#deleteInstructionBtn").hidden = true; keepInstructions(); $("#instructions").focus(); };
+keepInstructions();
+
+let lastPresets = "";
+function drawPresets() {
+  const presets = state.instruction_presets || [];
+  const snap = JSON.stringify(presets);
+  if (snap === lastPresets) return;
+  lastPresets = snap;
+  const current = $("#savedInstructions").value;
+  $("#savedInstructions").replaceChildren(
+    el("option", { value: "", textContent: presets.length ? `Saved instructions (${presets.length})…` : "No saved instructions yet" }),
+    ...presets.map(p => el("option", { value: p.id, textContent: p.name })),
+  );
+  if (presets.some(p => p.id === current)) $("#savedInstructions").value = current;
+  $("#deleteInstructionBtn").hidden = !$("#savedInstructions").value;
+}
+$("#savedInstructions").onchange = () => {
+  const id = $("#savedInstructions").value;
+  const preset = (state?.instruction_presets || []).find(p => p.id === id);
+  if (preset) { $("#instructions").value = preset.text; keepInstructions(); }
+  $("#deleteInstructionBtn").hidden = !id;
+};
+$("#saveInstructionBtn").onclick = run(async () => {
+  if (!$("#instructions").value.trim()) { $("#instructions").focus(); throw new Error("Type some script instructions first."); }
+  const current = (state?.instruction_presets || []).find(p => p.id === $("#savedInstructions").value);
+  $("#instructionPresetName").value = current ? current.name : "";
+  $("#saveInstructionRow").hidden = false;
+  $("#instructionPresetName").focus();
+});
+$("#cancelSaveInstruction").onclick = () => { $("#saveInstructionRow").hidden = true; };
+$("#confirmSaveInstruction").onclick = run(async () => {
+  const name = $("#instructionPresetName").value.trim(), text = $("#instructions").value.trim();
+  const res = await api("/api/instructions/save", { id: $("#savedInstructions").value || "", name, text });
+  $("#saveInstructionRow").hidden = true;
+  lastPresets = "";
+  await refresh();
+  const saved = (res.presets || []).find(p => p.name.toLowerCase() === name.toLowerCase());
+  if (saved) { $("#savedInstructions").value = saved.id; $("#deleteInstructionBtn").hidden = false; }
+});
+$("#deleteInstructionBtn").onclick = run(async () => {
+  const id = $("#savedInstructions").value;
+  const preset = (state?.instruction_presets || []).find(p => p.id === id);
+  if (!id || !confirm(`Delete saved instruction "${preset?.name || ""}"?`)) return;
+  await api("/api/instructions/delete", { id });
+  $("#savedInstructions").value = "";
+  $("#deleteInstructionBtn").hidden = true;
+  lastPresets = "";
+  await refresh();
+});
+
+let lastMusic = "";
+const fmtBytes = b => b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+const capWord = s => s.charAt(0).toUpperCase() + s.slice(1);
+function drawMusic() {
+  const cats = state.music_categories || [];
+  const snap = JSON.stringify(cats);
+  if (snap === lastMusic) return;
+  lastMusic = snap;
+
+  // Update Settings -> Video -> Background music dropdown
+  const musicSel = $("#settings [name=music]");
+  if (musicSel) {
+    const val = musicSel.value || state.settings.music || "auto";
+    musicSel.replaceChildren(
+      el("option", { value: "auto", textContent: "Automatic, matches the topic" }),
+      ...cats.map(c => el("option", {
+        value: c.name,
+        textContent: capWord(c.name) + (c.tracks.length ? ` (${c.tracks.length} track${c.tracks.length > 1 ? "s" : ""})` : c.builtin ? " (built-in)" : " (empty)"),
+      })),
+      el("option", { value: "off", textContent: "No music" }),
+    );
+    musicSel.value = [...musicSel.options].some(o => o.value === val) ? val : "auto";
+  }
+
+  // Update Upload Music category dropdown
+  const upSel = $("#uploadMusicCategory");
+  const prevUp = upSel.value;
+  upSel.replaceChildren(...cats.map(c => el("option", { value: c.name, textContent: capWord(c.name) })));
+  if (cats.some(c => c.name === prevUp)) upSel.value = prevUp;
+
+  // Render category cards & track lists
+  $("#musicCategories").replaceChildren(...cats.map(c => {
+    const card = el("section", { className: "card" },
+      el("div", { className: "progress" },
+        el("div", {},
+          el("strong", { textContent: capWord(c.name) }), " ",
+          el("span", { className: "badge" + (c.tracks.length ? " on" : ""), textContent: c.tracks.length ? `${c.tracks.length} track${c.tracks.length > 1 ? "s" : ""}` : (c.builtin ? "Built-in" : "Empty") })),
+        c.builtin ? "" : el("button", { type: "button", className: "alt", textContent: "Delete category", onclick: run(async () => {
+          if (!confirm(`Delete category "${c.name}" and all its music files?`)) return;
+          await api("/api/music/category/delete", { name: c.name });
+          lastMusic = ""; await refresh();
+        }) })));
+    if (!c.tracks.length) {
+      card.append(el("p", { className: "mute", style: "margin:8px 0 0",
+        textContent: c.builtin ? "No custom tracks uploaded yet — uses built-in generated music." : "No tracks uploaded yet — select this category above to upload MP3/WAV files." }));
+    } else {
+      c.tracks.forEach(t => {
+        const others = cats.filter(o => o.name !== c.name);
+        const moveSel = el("select", { style: "width:auto;min-width:140px", hidden: !others.length },
+          el("option", { value: "", textContent: "Move to category…" }),
+          ...others.map(o => el("option", { value: o.name, textContent: capWord(o.name) })),
+        );
+        const moveBtn = el("button", { type: "button", className: "alt", textContent: "Move", disabled: true, hidden: !others.length, onclick: run(async () => {
+          const to = moveSel.value;
+          if (!to) return;
+          const res = await api("/api/music/move", { category: c.name, to_category: to, filename: t.name });
+          $("#musicStatus").textContent = `Moved "${res.filename}" to ${capWord(to)} ✓`;
+          lastMusic = ""; await refresh();
+        }) });
+        moveSel.onchange = () => { moveBtn.disabled = !moveSel.value; };
+        card.append(el("div", { className: "key", style: "margin-top:10px;border-top:1px solid var(--line);padding-top:10px" },
+          el("strong", { textContent: t.name, style: "min-width:160px;flex:1" }),
+          el("span", { className: "mute", textContent: fmtBytes(t.size) }),
+          el("audio", { controls: true, preload: "none", src: `/api/music/file/${encodeURIComponent(c.name)}/${encodeURIComponent(t.name)}` }),
+          moveSel,
+          moveBtn,
+          el("button", { type: "button", className: "alt", textContent: "Delete", onclick: run(async () => {
+            if (!confirm(`Delete "${t.name}" from ${c.name}?`)) return;
+            await api("/api/music/delete", { category: c.name, filename: t.name });
+            lastMusic = ""; await refresh();
+          }) })));
+      });
+    }
+    return card;
+  }));
+}
+$("#addMusicCategory").onclick = run(async () => {
+  const name = $("#newMusicCategory").value.trim();
+  const res = await api("/api/music/category", { name });
+  $("#newMusicCategory").value = "";
+  lastMusic = "";
+  await refresh();
+  $("#uploadMusicCategory").value = res.category;
+  $("#musicStatus").textContent = `Category "${res.category}" ready ✓`;
+});
+$("#uploadMusicBtn").onclick = run(async () => {
+  const files = $("#uploadMusicFiles").files;
+  if (!files || !files.length) throw new Error("Choose one or more audio files first.");
+  $("#uploadMusicBtn").disabled = true;
+  $("#musicStatus").textContent = "Uploading…";
+  try {
+    const fd = new FormData();
+    fd.append("category", $("#uploadMusicCategory").value);
+    for (const f of files) fd.append("files", f);
+    const res = await fetch("/api/music/upload", { method: "POST", headers: { "X-Factory": "1" }, body: fd });
+    const data = await res.json().catch(() => ({ error: "Upload failed (" + res.status + ")" }));
+    if (!res.ok) throw new Error(data.error);
+    $("#uploadMusicFiles").value = "";
+    $("#musicStatus").textContent = `Uploaded ${data.added.length} track${data.added.length > 1 ? "s" : ""} ✓`;
+    lastMusic = "";
+    await refresh();
+  } finally { $("#uploadMusicBtn").disabled = false; }
+});
+
+$("#ideaPrompt").value = localStorage.getItem("ideaPrompt") || "";
+$("#ideaPrompt").oninput = () => localStorage.setItem("ideaPrompt", $("#ideaPrompt").value);
+const setTopic = text => { $("#topic").value = text; localStorage.setItem("topic", text); };
+let beforeHindi = "";
+for (const button of document.querySelectorAll("#hindiTools [data-mode]")) button.onclick = run(async () => {
+  const text = $("#topic").value.trim(), buttons = document.querySelectorAll("#hindiTools button");
+  if (!text) { $("#topic").focus(); throw new Error("Type a topic first."); }
+  for (const b of buttons) b.disabled = true;
+  $("#hindiNote").textContent = "Converting…";
+  try {
+    const result = await api("/api/hindi", { text, mode: button.dataset.mode });
+    beforeHindi = text;
+    setTopic(result.text);
+    $("#undoHindi").hidden = false;
+    $("#hindiNote").textContent = "Done. Check it before making the video.";
+  } catch (e) { $("#hindiNote").textContent = ""; throw e; }
+  finally { for (const b of buttons) b.disabled = false; }
+});
+$("#undoHindi").onclick = () => { setTopic(beforeHindi); $("#undoHindi").hidden = true; $("#hindiNote").textContent = ""; };
+$("#make").onclick = run(async () => { $("#make").disabled = true; try { await api("/api/settings", { aspect: $("#aspect").value, duration_sec: $("#length").value, render_mode: $("#renderMode").value, voice_engine: $("#voiceEngine").value, ...shortChoice() }); const pick = $("#newsMode").checked && newsPick && $("#topic").value.trim() === newsPick.title ? newsPick : null; const made = await api("/api/jobs", { topic: $("#topic").value, instructions: $("#instructions").value, news: $("#newsMode").checked, news_pick: pick }); if (pick) choosePick(null); madeId = made.id || ""; lastJobs = ""; await refresh(); } finally { $("#make").disabled = false; } });
+$("#suggest").onclick = run(async () => {
+  $("#ideas").textContent = "Thinking…";
+  try {
+    const { ideas } = await api("/api/ideas", { prompt: $("#ideaPrompt").value, niche: $("#topic").value });
+    $("#ideas").replaceChildren(...ideas.map(i => el("div", { className: "idea", onclick: () => { $("#topic").value = i.topic; localStorage.setItem("topic", i.topic); } },
+      el("div", { textContent: i.topic }), el("div", { className: "mute", textContent: i.why }))));
+  } catch (e) { $("#ideas").textContent = ""; throw e; }
+});
+$("#settings").onsubmit = e => { e.preventDefault(); run(async () => {
+  await api("/api/settings", Object.fromEntries(new FormData(e.target)));
+  await refresh(); $("#saved").textContent = "Saved ✓";
+})(); };
+showTab(tab);
+run(refresh)();
+setInterval(() => refresh().catch(() => {}), 3000);
+</script>
+</body>
+</html>

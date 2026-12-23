@@ -1,0 +1,93 @@
+{
+  "how_to_edit": [
+    "Change the times below and save the file. The app picks the change up by itself, no restart needed.",
+    "Times are 24-hour, in the timezone below. Example: \"18:00-21:00\". A window may pass midnight: \"22:00-01:00\".",
+    "A day can have several windows: [\"12:00-13:00\", \"19:00-21:00\"]. A day with [] is skipped.",
+    "Check the file after editing:  .\\.venv\\Scripts\\python.exe -m factory.upload_times"
+  ],
+  "date_checked": "2026-12-18",
+  "timezone": { "name": "IST (India)", "utc_offset": "+05:30" },
+  "audience": "India is assumed: the videos are in Hindi and no audience country is saved in the project.",
+  "basis": "General research, not your own channel data. Your app has only 1 uploaded video so far. Once you have about 20-30 uploads, open YouTube Studio > Analytics > Audience > 'When your viewers are on YouTube' and correct the times here.",
+  "short_max_seconds": 180,
+  "schedule": [
+    {
+      "platform": "youtube",
+      "name": "YouTube Shorts",
+      "format": "short",
+      "windows": {
+        "Mon": ["18:00-21:00"],
+        "Tue": ["19:00-21:00"],
+        "Wed": ["19:00-21:00"],
+        "Thu": ["19:00-21:00"],
+        "Fri": ["18:00-20:00"],
+        "Sat": ["18:00-20:00"],
+        "Sun": ["19:00-21:00"]
+      },
+      "why": "Buffer's best Shorts hours are 5-9 PM on most days; SocialPilot's India times (6, 8, 10 PM on weekdays) agree, though it does not say if they are for Shorts or long videos."
+    },
+    {
+      "platform": "youtube",
+      "name": "YouTube long video",
+      "format": "long",
+      "windows": {
+        "Mon": ["16:00-18:00"],
+        "Tue": ["16:00-18:00"],
+        "Wed": ["16:00-18:00"],
+        "Thu": ["16:00-18:00"],
+        "Fri": ["16:00-18:00"],
+        "Sat": ["10:00-12:00"],
+        "Sun": ["10:00-12:00"]
+      },
+      "why": "Weekends: Buffer (Sunday 10 AM is its top slot) and SocialPilot India agree on late morning. Weekdays: sources disagree, so this is a compromise just before India's evening viewing."
+    },
+    {
+      "platform": "instagram",
+      "name": "Instagram Reel",
+      "format": "short",
+      "windows": {
+        "Mon": ["19:00-21:00"],
+        "Tue": ["18:00-20:00"],
+        "Wed": ["18:00-20:00"],
+        "Thu": ["09:00-12:00"],
+        "Fri": ["21:00-23:00"],
+        "Sat": ["20:00-22:00"],
+        "Sun": ["20:00-22:00"]
+      },
+      "why": "Buffer's Instagram hours, checked against SocialPilot's India Reels times where it has them (Mon 7:30 PM, Thu 10:30 AM, Fri 10:30 PM, Sat 8:30 PM)."
+    },
+    {
+      "platform": "facebook",
+      "name": "Facebook video / Reel",
+      "format": "both",
+      "windows": {
+        "Mon": ["20:00-22:00"],
+        "Tue": ["18:00-20:00"],
+        "Wed": ["18:00-20:00"],
+        "Thu": ["09:00-11:00"],
+        "Fri": ["08:00-10:00"],
+        "Sat": [],
+        "Sun": ["09:00-11:00"]
+      },
+      "why": "Buffer's Facebook hours; Sprout Social agrees on Tuesday and Wednesday evening. Saturday is skipped because Buffer found it the worst day. No source has separate times for Facebook Reels."
+    }
+  ],
+  "sources": [
+    { "name": "Buffer, YouTube: 1.8M videos, Shorts and long separately (Jul 2026)", "url": "https://buffer.com/resources/best-time-to-post-on-youtube/" },
+    { "name": "Buffer, Instagram: 9.6M posts, all post types (Sep 2026)", "url": "https://buffer.com/resources/when-is-the-best-time-to-post-on-instagram/" },
+    { "name": "Buffer, Facebook: 14M posts (Oct 2026)", "url": "https://buffer.com/resources/best-time-to-post-on-facebook/" },
+    { "name": "SocialPilot, YouTube: 301K videos, has an India (IST) table (no date shown)", "url": "https://www.socialpilot.co/insights/best-time-to-post-on-youtube" },
+    { "name": "SocialPilot, Reels: 250K Reels, has some India (IST) times (no date shown)", "url": "https://www.socialpilot.co/insights/best-time-to-post-reels-on-instagram" },
+    { "name": "Sprout Social, Facebook: 2B engagements across networks (Mar 2026)", "url": "https://sproutsocial.com/insights/best-times-to-post-on-facebook/" },
+    { "name": "Sprout Social, Instagram: same study (Mar 2026)", "url": "https://sproutsocial.com/insights/best-times-to-post-on-instagram/" },
+    { "name": "vidIQ, YouTube: 40.2M US long videos; the exact hour hardly changes 30-day views (Jun 2026)", "url": "https://vidiq.com/blog/post/best-time-publish-video-youtube/" },
+    { "name": "Later, Reels: 975K Reels, found midnight best; read only as a search summary (2026)", "url": "https://later.com/blog/best-time-to-post-on-Instagram/" },
+    { "name": "FluxNote, India guide: gives IST times but no data behind them, so low weight (Mar 2026)", "url": "https://fluxnote.io/guides/best-time-to-post-social-media-india-2026" }
+  ],
+  "where_sources_disagree": [
+    "YouTube long, weekdays: Buffer says mostly mornings, SocialPilot's global table 1-5 PM, its India table 6-10 PM.",
+    "Instagram: Sprout Social prefers weekday afternoons and advises against weekends; Buffer prefers evenings, weekends included. Later found midnight best for Reels.",
+    "Facebook: Buffer prefers mornings on Thu, Fri and Sun; Sprout Social prefers noon-8 PM midweek and calls Sunday the worst day, while Buffer calls Saturday the worst.",
+    "Most studies pool the whole world and say 'use your local time'. They show what went together with good results, not a guarantee."
+  ]
+}

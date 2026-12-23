@@ -1,0 +1,181 @@
+# Free unattended news videos on GitHub's machines. Each run makes one video about a fresh news story, waits, and
+# uploads it at its exact India time to every connected platform. Errors and a status report every 2 days are mailed.
+#
+# Setup: run `python tools/github_secrets.py` on your PC once (see the README section "Auto news on GitHub").
+# Scheduled runs only start from the default branch (main), so this file must be on main.
+#
+# To change the times: change the cron lines AND the matching `case` lines below. Cron is UTC = IST - 5:30.
+# Each run starts about 55 minutes early, because GitHub sometimes starts scheduled runs late.
+name: Auto news videos
+
+on:
+  schedule:
+    - cron: "35 22 * * *"   # 05:00 IST
+    - cron: "35 23 * * *"   # 06:00 IST
+    - cron: "35 10 * * *"   # 17:00 IST
+    - cron: "35 11 * * *"   # 18:00 IST
+    - cron: "10 12 * * *"   # 18:35 IST
+    - cron: "20 3 * * *"    # 08:50 IST: status mail check (sent every 2 days)
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: "India time to upload at (HH:MM). A time already passed uploads at once."
+        required: true
+        default: "05:00"
+      mode:
+        description: "test = only make the video (download it from the run), upload = really upload it"
+        required: true
+        default: test
+        type: choice
+        options: [test, upload]
+
+permissions:
+  contents: write   # saves the run history to the autopilot-data branch
+
+env:
+  FACTORY_SERVER: "1"
+  AUTO_NEWS_TIMES: "05:00,06:00,17:00,18:00,18:35"
+  AUTO_NEWS_TOPIC: ${{ vars.AUTO_NEWS_TOPIC }}
+  NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
+  FACTORY_SETTINGS_B64: ${{ secrets.FACTORY_SETTINGS_B64 }}
+  YOUTUBE_TOKEN_B64: ${{ secrets.YOUTUBE_TOKEN_B64 }}
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  video:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule != '20 3 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - name: Which video is this
+        id: slot
+        run: |
+          case "${{ github.event.schedule }}" in
+            "35 22 * * *") SLOT=05:00 ;;
+            "35 23 * * *") SLOT=06:00 ;;
+            "35 10 * * *") SLOT=17:00 ;;
+            "35 11 * * *") SLOT=18:00 ;;
+            "10 12 * * *") SLOT=18:35 ;;
+            *) SLOT="${{ inputs.slot }}" ;;
+          esac
+          MODE="${{ inputs.mode }}"
+          [ -z "$MODE" ] && MODE=upload
+          echo "slot=$SLOT" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "Video for $SLOT IST ($MODE)"
+
+      - uses: actions/checkout@v4
+
+      - name: Get the run history
+        run: |
+          if git ls-remote --exit-code --heads origin autopilot-data >/dev/null; then
+            git clone --depth 1 --branch autopilot-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" autopilot-data
+          else
+            mkdir -p autopilot-data && cd autopilot-data && git init -q -b autopilot-data \
+              && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          fi
+          mkdir -p autopilot-data/runs
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q fonts-noto-core fonts-noto-color-emoji >/dev/null
+          curl -fsSL -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+          sudo dpkg -i /tmp/cloudflared.deb >/dev/null
+          pip install -q -r requirements.txt
+          npm ci --no-audit --no-fund
+          npx remotion browser ensure
+
+      - name: Settings from secrets
+        env:
+          FACTORY_DATA: ${{ runner.temp }}/data
+        run: python -m factory.autorun setup
+
+      - name: Make the video and upload it at its time
+        id: video
+        env:
+          FACTORY_DATA: ${{ runner.temp }}/data
+          AUTOPILOT_DIR: autopilot-data/runs
+        run: |
+          if [ "${{ steps.slot.outputs.mode }}" = "test" ]; then
+            python -m factory.autorun slot "${{ steps.slot.outputs.slot }}" test
+          else
+            python -m factory.autorun slot "${{ steps.slot.outputs.slot }}"
+          fi
+
+      - name: Keep the test video
+        if: always() && steps.slot.outputs.mode == 'test'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-video
+          path: ${{ runner.temp }}/data/jobs/*/video.mp4
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Save the run history
+        if: always() && steps.slot.outputs.mode != 'test'
+        run: |
+          cd autopilot-data
+          git config user.name "auto-news-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Run history: ${{ steps.slot.outputs.slot }} IST"
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase origin autopilot-data 2>/dev/null || true
+            git push -q origin HEAD:autopilot-data && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
+
+      - name: Mail if the run broke before the app could report it
+        if: failure() && steps.video.outcome != 'failure'
+        env:
+          FACTORY_DATA: ${{ runner.temp }}/data
+        run: |
+          python -m factory.autorun setup || true
+          python -m factory.autorun broken "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  status:
+    if: github.event.schedule == '20 3 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the run history
+        run: |
+          git clone --depth 1 --branch autopilot-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" autopilot-data \
+            || mkdir -p autopilot-data/runs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: pip install -q -r requirements.txt
+      - name: Status mail (every 2 days)
+        env:
+          FACTORY_DATA: ${{ runner.temp }}/data
+          AUTOPILOT_DIR: autopilot-data/runs
+        run: |
+          python -m factory.autorun setup
+          python -m factory.autorun status
+      - name: Remember when it was sent
+        run: |
+          cd autopilot-data
+          [ -d .git ] || exit 0
+          git config user.name "auto-news-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Status mail sent"
+          for i in 1 2 3; do git pull -q --rebase origin autopilot-data; git push -q origin HEAD:autopilot-data && exit 0; sleep 5; done
