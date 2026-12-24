@@ -124,7 +124,7 @@ def _send_errors() -> None:
 def status_text(since: float) -> str:
     from . import autopilot, pipeline  # both import this module
 
-    runs = sorted((r for r in autopilot.history() if r.get("slot_at", 0) >= since and r.get("id") != "status"
+    runs = sorted((r for r in autopilot.history() if r.get("slot_at", 0) >= since and str(r.get("id", "")).isdigit()
                    and not r.get("test")),
                   key=lambda r: r["slot_at"])
     up = [r for r in runs if r.get("status") == "uploaded"]
@@ -169,6 +169,71 @@ def send_status(force: bool = False) -> None:
         return
     send(f"[Video server] Status report, {datetime.now(IST).strftime('%d %b %Y')}", status_text(since))
     autopilot._save({"id": "status", "status_at": time.time(), "slot_at": time.time()})
+
+
+def report_day(now: float = None) -> datetime:
+    """The India day a daily report is about: today, or yesterday when GitHub started the report after midnight."""
+    now = datetime.fromtimestamp(now or time.time(), IST)
+    if now.hour < 12:
+        now -= timedelta(days=1)
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def daily_text(day: datetime) -> str:
+    """The day's report: every video, its topic, where it went online, and what went wrong."""
+    from . import autopilot, pipeline  # both import this module
+
+    start, end = day.timestamp(), (day + timedelta(days=1)).timestamp()
+    runs = sorted((r for r in autopilot.history() if start <= r.get("slot_at", 0) < end and not r.get("test")
+                   and str(r.get("id", "")).isdigit()), key=lambda r: r["slot_at"])
+    planned = [t for t in str(config.settings().get("auto_news_times") or "").split(",") if t.strip()]
+    made = [r for r in runs if r.get("made")]
+    up = [r for r in runs if r.get("status") == "uploaded"]
+    counts = {p: sum(1 for r in runs if (r.get("links") or {}).get(p)) for p in pipeline.PLATFORMS}
+    lines = [f"Daily report for {day.strftime('%A, %d %B %Y')} (India time)", "",
+             f"Planned: {len(planned)}   Made: {len(made)}   Uploaded: {len(up)}   Problems: "
+             f"{sum(1 for r in runs if r.get('status') == 'failed' or r.get('error'))}",
+             "Uploads: " + ", ".join(f"{pipeline.PLATFORMS[p]} {n}" for p, n in counts.items()), ""]
+    done_slots = {datetime.fromtimestamp(r["slot_at"], IST).strftime("%H:%M") for r in runs}
+    for n, r in enumerate(runs, 1):
+        when = datetime.fromtimestamp(r["slot_at"], IST).strftime("%I:%M %p")
+        lines.append(f"{n}. {when} | {r.get('status', '?')} | {r.get('title') or r.get('story') or '(no story picked)'}")
+        if r.get("category"):
+            lines.append(f"   Category: {r['category']}")
+        if r.get("story") and r.get("story") != r.get("title"):
+            lines.append(f"   News story: {r['story']}")
+        for p, url in (r.get("links") or {}).items():
+            lines.append(f"   {pipeline.PLATFORMS.get(p, p)}: {url}")
+        if r.get("error"):
+            lines.append(f"   Problem: {r['error'][:400]}")
+        lines.append("")
+    now = datetime.now(IST)
+    # a time counts as missed once it is over (the report normally runs at 21:00, after the last one)
+    missed = [t.strip() for t in planned if t.strip() not in done_slots
+              and (day.date() < now.date() or t.strip() < now.strftime("%H:%M"))]
+    if missed:
+        lines.append("No video ran for: " + ", ".join(missed) + " (GitHub did not start the run in time).")
+    if not runs:
+        lines.append("No video was made today. Please check the dashboard and the GitHub Actions page.")
+    lines += ["", "Tomorrow's times (IST): " + ", ".join(t.strip() for t in planned)]
+    bad = [r for r in runs if r.get("status") == "failed" or r.get("error")]
+    lines.append("\nSomething needs attention: please fix the problems above." if bad or not runs or missed
+                 else "\nEverything worked today.")
+    return "\n".join(lines)
+
+
+def send_daily(force: bool = False) -> bool:
+    """Sends the day's report once (a second start of the same report does nothing)."""
+    from . import autopilot
+    day = report_day()
+    key = f"daily-{day.strftime('%Y-%m-%d')}"
+    if not force and any(r.get("id") == key for r in autopilot.history()):
+        return False
+    text = daily_text(day)
+    send(f"[Video server] Daily report {day.strftime('%d %b')}: "
+         f"{text.split('Uploaded: ')[1].split()[0]} uploaded", text)
+    autopilot._save({"id": key, "slot_at": time.time(), "status_at": time.time()})
+    return True
 
 
 def flush() -> None:

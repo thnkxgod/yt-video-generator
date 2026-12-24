@@ -241,7 +241,8 @@ def data() -> dict:
         problems: list = []
         now = time.time()
         try:
-            records = [r for r in _records(problems) if r.get("id") != "status"]
+            records = [r for r in _records(problems)  # videos only, not the mail notes
+                       if str(r.get("id", "")).isdigit() or str(r.get("id", "")).startswith("test-")]
         except requests.RequestException as exc:
             problems.append(f"GitHub could not be reached: {exc}")
             records = []

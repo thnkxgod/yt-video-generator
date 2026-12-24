@@ -696,7 +696,7 @@ Return JSON only:
 {{"hooks": [{{"line": "...", "score": 1-10}}],
 "lines": [{{"say": "spoken sentence", "from": 0, "keyword": "one word from say", "mood": "dust"}}],
 "title": "curiosity-driven title under 70 characters, truthful", "thumbnail_text": "2 to 4 words",
-"description": "2-3 lines plus 3-5 hashtags", "tags": ["..."]}}
+"description": "2-3 short, engaging lines in the spoken language that make people want to watch (no links, no sources, no website names), then 3-5 relevant hashtags", "tags": ["..."]}}
 """.strip()
     data, lines = {}, []
     for _ in range(2):
@@ -775,7 +775,7 @@ Return JSON only:
  "lines": [{LINE_JSON}],
  "title": "curiosity-driven title under 70 characters, truthful",
  "thumbnail_text": "2 to 4 words in the spoken language",
- "description": "2-3 lines plus 3-5 hashtags",
+ "description": "2-3 short, engaging lines in the spoken language that make people want to watch (no links, no sources, no website names), then 3-5 relevant hashtags",
  "tags": ["..."],
  "fact_warnings": ["anything the creator should verify before publishing"]
 }}
@@ -824,7 +824,7 @@ Return JSON only:
 {{
  "title": "truthful title under 70 characters",
  "thumbnail_text": "2 to 4 words",
- "description": "2-3 lines plus 3-5 hashtags",
+ "description": "2-3 short, engaging lines in the spoken language that make people want to watch (no links, no sources, no website names), then 3-5 relevant hashtags",
  "tags": ["..."],
  "hooks": [{{"line": "...", "score": 1-10}}],   // 4 different opening lines, honestly scored
  "mystery": "...",

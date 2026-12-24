@@ -361,7 +361,7 @@ def _build(job_id: str) -> None:
     store.update_job(
         job_id, status="review", progress=100, message="Ready: watch it, then upload",
         title=script.get("title") or job["topic"],
-        description="\n\n".join(filter(None, [script.get("description", ""), news.sources_text(found["stories"]) if found else ""])),
+        description=script.get("description", ""),  # the news sites are not listed: a clean description reads better
         tags=script.get("tags", []), privacy=s["privacy"], warnings=script.get("fact_warnings", []),
         sources=sorted({m["source"] for m in media}), seconds=round(total, 1),
         dirty=False, version=int(time.time()),

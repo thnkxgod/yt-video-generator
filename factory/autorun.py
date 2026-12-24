@@ -3,6 +3,7 @@
     python -m factory.autorun setup          settings and YouTube sign-in from the GitHub secrets
     python -m factory.autorun slot 05:00     one news video, uploaded at 05:00 India time
     python -m factory.autorun slot 05:00 test    the same, but the video is only made, not uploaded
+    python -m factory.autorun daily [now]    the day's report mail, once a day (or again with now)
     python -m factory.autorun status [now]   the status mail, when it is due (or now)
     python -m factory.autorun prune          removes run records older than 30 days
     python -m factory.autorun broken URL     mail that a GitHub run failed before the app could report it
@@ -63,6 +64,12 @@ def main(args: list) -> int:
                 print("Status mail checked.")
             else:
                 print("Email is not set up; no status mail.")
+            return 0
+        if command == "daily":
+            if mailer.ready():
+                print("Daily report sent." if mailer.send_daily(force=len(args) > 1) else "Already sent today.")
+            else:
+                print("Email is not set up; no daily report.")
             return 0
         if command == "prune":
             from . import autopilot

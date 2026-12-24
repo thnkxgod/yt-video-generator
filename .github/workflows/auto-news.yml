@@ -14,7 +14,7 @@ name: Auto news videos
 on:
   schedule:
     - cron: "*/15 * * * *"  # check whether a video is due
-    - cron: "20 3 * * *"    # 08:50 IST: status mail check (sent every 2 days)
+    - cron: "30 15 * * *"   # 21:00 IST: the day's report mail
   workflow_dispatch:
     inputs:
       slot:
@@ -22,11 +22,11 @@ on:
         required: true
         default: "05:00"
       mode:
-        description: "test = only make the video (download it from the run), upload = really upload it"
+        description: "test = only make the video (download it from the run), upload = really upload it, report = send today's report mail now"
         required: true
         default: test
         type: choice
-        options: [test, upload]
+        options: [test, upload, report]
 
 permissions:
   contents: write   # saves the run history to the autopilot-data branch
@@ -42,7 +42,7 @@ env:
 
 jobs:
   video:
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule != '20 3 * * *'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'report') || (github.event_name == 'schedule' && github.event.schedule != '30 15 * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -167,7 +167,7 @@ jobs:
           python -m factory.autorun broken "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   status:
-    if: github.event.schedule == '20 3 * * *'
+    if: github.event.schedule == '30 15 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'report')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -182,13 +182,13 @@ jobs:
           cache: pip
       - name: Install
         run: pip install -q -r requirements.txt
-      - name: Status mail (every 2 days)
+      - name: Daily report mail (21:00 IST)
         env:
           FACTORY_DATA: ${{ runner.temp }}/data
           AUTOPILOT_DIR: autopilot-data/runs
         run: |
           python -m factory.autorun setup
-          python -m factory.autorun status
+          python -m factory.autorun daily ${{ inputs.mode == 'report' && 'now' || '' }}
       - name: Clean up old history (records older than 30 days were removed above)
         env:
           FACTORY_DATA: ${{ runner.temp }}/data
