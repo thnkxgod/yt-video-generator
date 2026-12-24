@@ -93,9 +93,16 @@ def parse_times(text: str) -> list:
 def settings() -> dict:
     """The schedule as the GitHub runs see it."""
     times = _variable("AUTO_NEWS_TIMES")
-    topic = _variable("AUTO_NEWS_TOPIC")
-    return {"times": parse_times(times) if times else parse_times(DEFAULT_TIMES), "topic": topic or "",
-            "editable": bool(TOKEN), "read_ok": times is not None, "why": _why["text"]}
+    why = _why["text"]
+    topic = _variable("AUTO_NEWS_TOPIC") or ""
+    mode = _variable("AUTO_NEWS_MODE") or ("categories" if topic else "random")
+    cats = _variable("AUTO_NEWS_CATEGORIES") or topic
+    return {"times": parse_times(times) if times else parse_times(DEFAULT_TIMES), "topic": topic, "mode": mode,
+            "categories": cats, "editable": bool(TOKEN), "read_ok": times is not None, "why": why}
+
+
+def clean_categories(text: str) -> str:
+    return ", ".join(c for c in (" ".join(part.split()) for part in str(text or "").split(",")) if c)[:200]
 
 
 def _records(problems: list) -> list:
@@ -275,24 +282,31 @@ def save_settings():
     if urlparse(origin).netloc != request.host:
         return Response("Refused: the request did not come from this dashboard.", 403)
     times = parse_times(" ".join(request.form.getlist("time")))
-    topic = ", ".join(c for c in (" ".join(part.split()) for part in str(request.form.get("topic") or "").split(",")) if c)[:200]
+    mode = "categories" if request.form.get("mode") == "categories" else "random"
+    cats = clean_categories(request.form.get("categories"))
+    topic = cats if mode == "categories" else ""  # what the GitHub runs read
     error = ""
     if not TOKEN:
         error = "Add a GITHUB_TOKEN on Render (see the note below) so the dashboard can save."
     elif not times:
         error = "Keep at least one time."
+    elif mode == "categories" and not cats:
+        error = "Type at least one category, or choose Random."
     elif len(times) > MAX_TIMES:
         error = f"At most {MAX_TIMES} videos a day."
     else:
         try:
             _set_variable("AUTO_NEWS_TIMES", ",".join(times))
+            _set_variable("AUTO_NEWS_MODE", mode)
+            _set_variable("AUTO_NEWS_CATEGORIES", cats)  # kept while Random is chosen
             _set_variable("AUTO_NEWS_TOPIC", topic)
             with _lock:
                 _cache["at"] = 0  # the next page shows the new schedule
             return redirect("/settings?saved=1", 303)
         except (RuntimeError, requests.RequestException) as exc:
             error = str(exc)
-    return render_template_string(SETTINGS_PAGE, s={"times": times, "topic": topic, "editable": bool(TOKEN), "read_ok": True},
+    return render_template_string(SETTINGS_PAGE, s={"times": times, "topic": topic, "mode": mode, "categories": cats,
+                                                    "editable": bool(TOKEN), "read_ok": True},
                                   saved="", error=error, repo=REPO, max_times=MAX_TIMES), 400
 
 
@@ -392,7 +406,8 @@ SETTINGS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><m
 main{max-width:640px;margin:auto;padding:20px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
 h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px}.mute{color:var(--mute)}a{color:var(--accent)}
 input{background:#0b0d12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
-input[type=time]{width:140px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}
+input[type=time]{width:140px}.opt{display:flex;gap:10px;align-items:flex-start;margin:10px 0;cursor:pointer}
+.opt input{margin-top:5px}.chip{padding:4px 10px;font-size:13px;margin:0 4px 6px 0;border-radius:999px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}
 button{background:var(--accent);color:#0b0d12;border:0;border-radius:8px;padding:9px 16px;font:600 14px system-ui;cursor:pointer}
 button.alt{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:400}.ok{color:var(--green)}.bad{color:var(--red)}
 </style></head><body><main>
@@ -408,16 +423,29 @@ button.alt{background:transparent;color:var(--text);border:1px solid var(--line)
   <div id="times">{% for t in s.times %}<div class="row"><input type="time" name="time" value="{{ t }}" required>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div>{% endfor %}</div>
   <button type="button" class="alt" onclick="add()" style="margin-top:6px">+ Add a time</button>
-  <h2 style="margin-top:18px">News categories</h2>
-  <input name="topic" value="{{ s.topic }}" maxlength="200" placeholder="Empty = the day's top news" style="width:100%">
-  <p class="mute">Separate categories with commas, e.g. <i>cricket, technology, business, Bollywood</i>. For each video the
-  latest news of every category is fetched and the AI picks the one story most people will want to watch, preferring
-  a different category from the video before. Leave empty for the day's top news of India.</p>
+  <h2 style="margin-top:18px">Which news</h2>
+  <label class="opt"><input type="radio" name="mode" value="random" {% if s.mode != 'categories' %}checked{% endif %} onchange="mode()">
+    <span><b>Random</b><br><span class="mute">The latest top news of India, whatever it is about.</span></span></label>
+  <label class="opt"><input type="radio" name="mode" value="categories" {% if s.mode == 'categories' %}checked{% endif %} onchange="mode()">
+    <span><b>From my categories</b><br><span class="mute">For each video the latest news of every category below is fetched,
+    and the video is about the category with the most hyped story right now. Each video can be about a different one,
+    and the next video prefers another category than the one before.</span></span></label>
+  <div id="cats" style="margin:8px 0 0 28px">
+    <input name="categories" id="catbox" value="{{ s.categories }}" maxlength="200" placeholder="cricket, technology, space, human behavior" style="width:100%">
+    <div style="margin-top:8px">{% for c in ['cricket', 'technology', 'space', 'human behavior', 'business', 'Bollywood', 'health', 'science', 'world news', 'mysteries'] %}
+      <button type="button" class="alt chip" onclick="addCat('{{ c }}')">+ {{ c }}</button>{% endfor %}</div>
+  </div>
   <p style="margin-top:16px"><button {% if not s.editable %}disabled title="Needs GITHUB_TOKEN"{% endif %}>Save</button></p>
   {% if not s.editable %}<p class="mute">To save from here, add <b>GITHUB_TOKEN</b> in Render → this service → Environment: a GitHub
   fine-grained token for {{ repo }} with the repository permission <b>Variables: Read and write</b>.</p>{% endif %}
 </form>
 <script>
+function mode(){const on=document.querySelector('input[name=mode][value=categories]').checked;
+ document.getElementById('cats').style.opacity=on?1:.45;document.getElementById('catbox').readOnly=!on}
+function addCat(c){const b=document.getElementById('catbox');if(b.readOnly)return;
+ const have=b.value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+ if(!have.includes(c.toLowerCase()))b.value=(b.value.trim()?b.value.trim().replace(/,$/,'')+', ':'')+c}
+document.addEventListener('DOMContentLoaded',mode);
 function count(){document.getElementById('count').textContent=document.querySelectorAll('#times input').length}
 function drop(b){if(document.querySelectorAll('#times input').length>1){b.parentNode.remove();count()}}
 function add(){if(document.querySelectorAll('#times input').length>={{ max_times }})return;
