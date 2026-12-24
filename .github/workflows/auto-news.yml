@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       slot:
-        description: "India time to upload at (HH:MM), or next = the next time that is due (what cron-job.org sends)"
+        description: "India time to upload at (HH:MM); next = the next time that is due (cron-job.org); rescue:ID = upload that finished video now"
         required: true
         default: "05:00"
       mode:
@@ -77,8 +77,11 @@ jobs:
           fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then WANT="${{ inputs.slot }}"; else WANT="next"; fi
           for i in 1 2 3; do
-            if [ "$WANT" = "next" ]; then ANSWER=$(python3 -m factory.claim next "$AUTO_NEWS_TIMES")
-            else ANSWER=$(python3 -m factory.claim "$WANT"); fi
+            case "$WANT" in
+              next) ANSWER=$(python3 -m factory.claim next "$AUTO_NEWS_TIMES") ;;
+              rescue:*) ANSWER=$(python3 -m factory.claim take "${WANT#rescue:}") ;;   # "Upload now" on the dashboard
+              *) ANSWER=$(python3 -m factory.claim "$WANT") ;;
+            esac
             if [ "$ANSWER" = "skip" ]; then
               echo "No video due now (times: $AUTO_NEWS_TIMES IST)."
               echo "go=false" >> "$GITHUB_OUTPUT"; exit 0

@@ -103,7 +103,7 @@ def stuck(folder: Path, now: float = None) -> str:
             continue
         if (str(record.get("id", "")).isdigit() and record.get("backup") and not record.get("links")
                 and record.get("status") in ("made", "waiting", "rescuing")
-                and now - 86400 < record.get("slot_at", 0) <= now and _dead(record)):
+                and now - 86400 < float(record.get("upload_at") or record.get("slot_at", 0)) <= now and _dead(record)):
             return record["id"]
     return ""
 
@@ -130,6 +130,16 @@ def due(folder: Path, text: str, now: float = None) -> str:
 
 def main(args: list) -> int:
     folder = Path(os.environ.get("AUTOPILOT_DIR") or "autopilot-data/runs")
+    if args and args[0] == "take":  # "Upload now" on the dashboard: this run uploads the finished video at once
+        record = _record(folder, args[1])
+        if not record or record.get("status") in ("uploaded", "deleted") or not record.get("backup"):
+            print("skip")
+            return 0
+        record.update(status="rescuing", rescue_run=os.environ.get("GITHUB_RUN_ID", ""), started=time.time(),
+                      early=time.time() < record.get("slot_at", 0))
+        (folder / f"{args[1]}.json").write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"rescue {args[1]}")
+        return 0
     if args and args[0] == "next":
         late = stuck(folder)
         if late:  # takes it over, so the next check does not rescue it again

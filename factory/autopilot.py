@@ -104,7 +104,7 @@ def _git(*args) -> bool:
 
 def _sync_history() -> None:
     """Takes the stories other runs picked meanwhile (several runs can make videos at the same time)."""
-    _git("pull", "-q", "--rebase", "origin", "autopilot-data")
+    _git("pull", "-q", "--rebase", "--autostash", "origin", "autopilot-data")
 
 
 _git_lock = threading.Lock()
@@ -338,13 +338,42 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
                 logs.add("autopilot", f"Backup copy could not be saved: {exc}", level="warning", job=job_id)
         save(record)
         _share_history(f"Video made for {record['slot']}")
-        wait = at - 30 - time.time()
-        if hold and wait > 0:
-            _stage(record, f"Video ready, waiting to upload at {datetime.fromtimestamp(at, IST).strftime('%H:%M')} IST",
-                   "waiting")
-            logs.add("autopilot", f"Video ready; uploading at {record['slot']}", level="info", job=job_id)
+        mine = os.environ.get("GITHUB_RUN_ID", "")
+        run_ends = record["started"] + 5.6 * 3600  # GitHub stops a run after 6 hours
+        target, said = at, 0.0
+        if hold:
             sampler.mark("Wait for upload time")
-            time.sleep(wait)
+        while hold:
+            # every few minutes: has the dashboard rescheduled, deleted or already uploaded this video?
+            with _git_lock:
+                _sync_history()
+            now_rec = next((r for r in history() if r.get("id") == record["id"]), {})
+            if now_rec.get("status") == "deleted" or (now_rec.get("rescue_run") and now_rec["rescue_run"] != mine):
+                break
+            target = float(now_rec.get("upload_at") or at)
+            if target != said:
+                record["upload_at"] = target
+                when = datetime.fromtimestamp(target, IST).strftime("%d %b %H:%M")
+                if time.time() < target - 30:
+                    _stage(record, f"Video ready, waiting to upload at {when} IST", "waiting")
+                said = target
+            if time.time() >= target - 30:
+                break
+            if target > run_ends:  # too far for this run: the checker uploads the backup copy at that time
+                record.update(status="made", stage=f"Rescheduled to {when} IST; the checker uploads it then")
+                return _finish(record, sampler, save)
+            time.sleep(min(300, max(5, target - 30 - time.time())))
+        with _git_lock:
+            _sync_history()
+        now_rec = next((r for r in history() if r.get("id") == record["id"]), {})
+        if now_rec.get("status") == "deleted":
+            record.update(status="deleted", stage="Deleted from the dashboard, not uploaded")
+            return _finish(record, sampler, save)
+        if now_rec.get("status") in ("rescuing", "uploaded") and now_rec.get("rescue_run") and now_rec["rescue_run"] != mine:
+            sampler.stop()
+            logs.add("autopilot", f"{record['slot']}: already put online from the dashboard; this run does not upload it",
+                     level="info", job=job_id)
+            return now_rec  # that run's record stays as it is
         targets = [p for p, ok in pipeline.connected().items() if ok]
         if not targets:
             raise RuntimeError("No platform is connected, so the video could not be uploaded.")

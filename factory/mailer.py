@@ -312,8 +312,11 @@ LATE_MIN = 10  # an upload this much after its time counts as late
 
 
 def late_runs(day: datetime) -> list:
-    return [r for r in _day_runs(day) if r.get("rescued") or r.get("remade")
-            or (r.get("uploaded_at") and r["uploaded_at"] - r["slot_at"] > LATE_MIN * 60)]
+    """Videos that went online later than planned (a time you set on the dashboard counts as the plan)."""
+    def late(r):
+        planned = float(r.get("upload_at") or r["slot_at"])
+        return r.get("uploaded_at") and r["uploaded_at"] - planned > LATE_MIN * 60
+    return [r for r in _day_runs(day) if (r.get("remade") or late(r)) and not r.get("early")]
 
 
 def late_mail(day: datetime) -> tuple:
