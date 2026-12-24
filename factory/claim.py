@@ -2,8 +2,9 @@
 can run before anything is installed.
 
     python -m factory.claim 05:00                  prints "go" and writes the claim, or prints "skip"
-    python -m factory.claim next "05:00,17:00"     the next time in the list that is due and free:
-                                                   prints "go HH:MM" and claims it, or prints "skip"
+    python -m factory.claim next "05:00,17:00"     first a finished video whose run died before its time:
+                                                   prints "rescue ID" (factory.autorun rescue uploads it);
+                                                   else the next time that is due and free: "go HH:MM", or "skip"
 
 A small check runs every 15 minutes. A time is due from lead_min() minutes before it until LATE_MIN after it (GitHub
 sometimes starts runs late). The first check that finds it free claims it in the run history and makes its video;
@@ -14,6 +15,8 @@ import json
 import os
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no summer time, so a fixed offset is exact
@@ -43,15 +46,66 @@ def nearest(hhmm: str, now: float = None) -> float:
     return min(((today + timedelta(days=d)).timestamp() for d in (-1, 0, 1)), key=lambda t: abs(t - now))
 
 
-def taken(folder: Path, at: float) -> bool:
-    path = folder / f"{int(at)}.json"
-    try:
-        record = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    if record.get("status") == "uploaded":
+ACTIVE = ("claimed", "making", "made", "waiting", "rescuing")
+
+
+def _alive(run_id) -> bool:
+    """Whether the GitHub run that holds a video is still going. Unknown counts as alive (never take a video twice)."""
+    token, repo = os.environ.get("GITHUB_TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "")
+    if not (run_id and token and repo):
         return True
-    return time.time() - record.get("started", 0) < CLAIM_HOURS * 3600 and record.get("status") != "failed"
+    req = urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/runs/{run_id}",
+                                 headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as res:
+            return json.loads(res.read()).get("status") != "completed"
+    except urllib.error.HTTPError as exc:
+        return exc.code != 404  # a deleted run is gone for sure
+    except (OSError, ValueError):
+        return True
+
+
+def _record(folder: Path, record_id: str) -> dict:
+    try:
+        return json.loads((folder / f"{record_id}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _dead(record: dict) -> bool:
+    """The run that had this video ended (or is far too old) without putting it online."""
+    if time.time() - record.get("started", 0) > CLAIM_HOURS * 3600:
+        return True
+    run = record.get("rescue_run") if record.get("status") == "rescuing" else record.get("run")
+    return not _alive(run)
+
+
+def taken(folder: Path, at: float) -> bool:
+    """True when this time needs no new video: it is online, or a live run has it, or a backup will be rescued."""
+    record = _record(folder, str(int(at)))
+    if not record or record.get("status") == "failed":
+        return False
+    if record.get("status") == "uploaded" or record.get("status") not in ACTIVE:
+        return True
+    if not _dead(record):
+        return True
+    # the run died: a finished video with a backup copy is rescued (see stuck); anything else is made again
+    return bool(record.get("backup")) and record.get("status") in ("made", "waiting", "rescuing")
+
+
+def stuck(folder: Path, now: float = None) -> str:
+    """A finished video whose time has come but whose run died before uploading it, or ""."""
+    now = now or time.time()
+    for path in sorted(folder.glob("*.json")):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (str(record.get("id", "")).isdigit() and record.get("backup") and not record.get("links")
+                and record.get("status") in ("made", "waiting", "rescuing")
+                and now - 86400 < record.get("slot_at", 0) <= now and _dead(record)):
+            return record["id"]
+    return ""
 
 
 def times(text: str) -> list:
@@ -77,6 +131,13 @@ def due(folder: Path, text: str, now: float = None) -> str:
 def main(args: list) -> int:
     folder = Path(os.environ.get("AUTOPILOT_DIR") or "autopilot-data/runs")
     if args and args[0] == "next":
+        late = stuck(folder)
+        if late:  # takes it over, so the next check does not rescue it again
+            record = _record(folder, late)
+            record.update(status="rescuing", rescue_run=os.environ.get("GITHUB_RUN_ID", ""), started=time.time())
+            (folder / f"{late}.json").write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+            print(f"rescue {late}")
+            return 0
         hhmm = due(folder, args[1] if len(args) > 1 else "")
         if not hhmm:
             print("skip")
@@ -88,9 +149,11 @@ def main(args: list) -> int:
         return 0
     folder.mkdir(parents=True, exist_ok=True)
     when = datetime.fromtimestamp(at, IST).strftime("%d %b %H:%M IST")
+    before = _record(folder, str(int(at)))
     (folder / f"{int(at)}.json").write_text(json.dumps({
         "id": f"{int(at)}", "slot_at": at, "slot": when, "started": time.time(), "status": "claimed",
-        "run": os.environ.get("GITHUB_RUN_ID", "")}, indent=1), encoding="utf-8")
+        "run": os.environ.get("GITHUB_RUN_ID", ""),
+        **({"remade": True} if before.get("status") in ACTIVE else {})}, indent=1), encoding="utf-8")
     print(f"go {args[0]}")
     return 0
 

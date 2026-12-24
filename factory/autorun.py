@@ -7,6 +7,7 @@
     python -m factory.autorun status [now]   the status mail, when it is due (or now)
     python -m factory.autorun prune          removes run records older than AUTO_NEWS_KEEP_DAYS (default 3)
     python -m factory.autorun cleanup        the same, plus GitHub runs, logs and test videos that old
+    python -m factory.autorun rescue ID      uploads now a finished video whose run died before its time
     python -m factory.autorun broken URL     mail that a GitHub run failed before the app could report it
 """
 import base64
@@ -103,6 +104,11 @@ def main(args: list) -> int:
             else:
                 print("Email is not set up; no status mail.")
             return 0
+        if command == "rescue":
+            from . import autopilot
+            record = autopilot.rescue(args[1])
+            print(json.dumps({k: record.get(k) for k in ("slot", "status", "title", "links", "error")}, ensure_ascii=False, indent=1))
+            return 0 if record.get("status") == "uploaded" else 1
         if command == "daily":
             if mailer.ready():
                 print("Daily report sent." if mailer.send_daily(force=len(args) > 1) else "Already sent today.")
@@ -114,6 +120,8 @@ def main(args: list) -> int:
             print("Old run records removed:", autopilot.prune())
             if command == "cleanup":
                 cleanup_github(autopilot.keep_days())
+                from . import backup
+                print("Old backup copies removed:", backup.prune(autopilot.keep_days()))
             return 0
         if command == "broken":
             url = args[1] if len(args) > 1 else ""

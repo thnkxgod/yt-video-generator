@@ -17,7 +17,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import config, logs, metrics, news, pipeline, store
+from . import backup, config, logs, metrics, news, pipeline, store
 
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no summer time, so a fixed offset is exact
 def keep_days() -> float:
@@ -207,7 +207,10 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
     With upload=False it is a test: the video is made but goes nowhere, and the story stays free for real use."""
     s = config.settings()
     record = {"id": f"{int(at)}", "slot_at": at, "slot": datetime.fromtimestamp(at, IST).strftime("%d %b %H:%M IST"),
-              "started": time.time(), "status": "making"}
+              "started": time.time(), "status": "making", "run": os.environ.get("GITHUB_RUN_ID", "")}
+    before = next((r for r in history() if r.get("id") == record["id"]), None)
+    if before and (before.get("remade") or before.get("status") not in ("claimed", None)) and upload:
+        record["remade"] = True  # an earlier run for this time died before the video was online
     if not upload:
         record["id"] = f"test-{int(time.time())}"
     record["test"] = not upload
@@ -239,6 +242,14 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
         if not upload:
             record["status"] = "made (test, not uploaded)"
             return _finish(record, sampler, save)
+        record["status"] = "made"
+        if backup.available():  # kept until it is online, so a run that dies while waiting does not lose it
+            try:
+                record["backup"] = backup.save(record["id"], store.get_job(job_id), config.JOBS / job_id)
+            except Exception as exc:  # the video can still go online from this run
+                logs.add("autopilot", f"Backup copy could not be saved: {exc}", level="warning", job=job_id)
+        save(record)
+        _share_history(f"Video made for {record['slot']}")
         wait = at - 30 - time.time()
         if hold and wait > 0:
             record["status"] = "waiting"
@@ -255,6 +266,9 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
         record["links"] = {p: r["url"] for p, r in posts.items() if r.get("url")}
         failed = {p: r["error"] for p, r in posts.items() if r.get("error") and not r.get("url")}
         record["status"] = "uploaded" if record["links"] else "failed"
+        record["uploaded_at"] = time.time()
+        if record["links"]:
+            backup.drop(record["id"])
         if failed:
             record["error"] = "; ".join(f"{pipeline.PLATFORMS[p]}: {e}" for p, e in failed.items())
             logs.add("autopilot", f"Upload failed on {', '.join(pipeline.PLATFORMS[p] for p in failed)}",
@@ -268,6 +282,46 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
         if job_id:
             store.update_job(job_id, status="failed", message=str(exc)[:600], error=str(exc)[:600])
     return _finish(record, sampler, save)
+
+
+def rescue(record_id: str) -> dict:
+    """Uploads, right now, a video that was made but whose run died before its time (from its backup copy)."""
+    path = _history_dir() / f"{record_id}.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    sampler = metrics.Sampler().start()
+    record.update(status="rescuing", rescue_run=os.environ.get("GITHUB_RUN_ID", ""), rescue_started=time.time())
+    _save(record)
+    try:
+        job = store.create_job(record.get("story") or "rescued video")
+        job_dir = config.JOBS / job["id"]
+        data = backup.load(record_id, job_dir)
+        if not data:
+            raise RuntimeError("The backup copy of this video is missing, so it could not be uploaded.")
+        keep = {k: v for k, v in data.items() if k not in ("id", "created", "posts", "youtube_id", "status", "message")}
+        store.update_job(job["id"], **keep)
+        targets = [p for p, ok in pipeline.connected().items() if ok]
+        if not targets:
+            raise RuntimeError("No platform is connected, so the video could not be uploaded.")
+        s = config.settings()
+        store.update_job(job["id"], privacy=s.get("auto_news_privacy") or "public", publish_to=targets, publish_at=0.0,
+                         status="review")
+        pipeline.publish(job["id"])
+        posts = pipeline.posts(store.get_job(job["id"]))
+        record["links"] = {p: r["url"] for p, r in posts.items() if r.get("url")}
+        failed = {p: r["error"] for p, r in posts.items() if r.get("error") and not r.get("url")}
+        record.update(status="uploaded" if record["links"] else "failed", uploaded_at=time.time(), rescued=True)
+        record.pop("error", None)
+        if failed:
+            record["error"] = "; ".join(f"{pipeline.PLATFORMS[p]}: {e}" for p, e in failed.items())
+        if record["links"]:
+            backup.drop(record_id)
+        late = (record["uploaded_at"] - record["slot_at"]) / 60
+        logs.add("autopilot", f"Rescued: the {record['slot']} video went online {late:.0f} minutes late",
+                 record.get("error", ""), level="warning" if record["links"] else "error")
+    except Exception as exc:
+        record.update(status="failed", error=f"Rescue failed: {exc}"[:600])
+        logs.add("autopilot", f"Rescue of the {record.get('slot')} video failed: {exc}", traceback.format_exc())
+    return _finish(record, sampler, _save)
 
 
 def _finish(record: dict, sampler, save) -> dict:

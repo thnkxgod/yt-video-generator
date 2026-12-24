@@ -68,6 +68,7 @@ jobs:
         id: claim
         env:
           AUTOPILOT_DIR: autopilot-data/runs
+          GITHUB_TOKEN: ${{ github.token }}   # to see whether the run that holds a video is still alive
         run: |
           MODE="${{ inputs.mode }}"; [ -z "$MODE" ] && MODE=upload
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
@@ -82,12 +83,19 @@ jobs:
               echo "No video due now (times: $AUTO_NEWS_TIMES IST)."
               echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
             fi
-            SLOT="${ANSWER#go }"
+            case "$ANSWER" in
+              rescue*) RESCUE="${ANSWER#rescue }"; SLOT="rescue" ;;
+              *) RESCUE=""; SLOT="${ANSWER#go }" ;;
+            esac
             cd autopilot-data
-            git add -A && git commit -q -m "Claim $SLOT IST"
+            if [ -n "$RESCUE" ]; then MSG="Rescue $RESCUE"; else MSG="Claim $SLOT IST"; fi
+            git add -A && git commit -q -m "$MSG"
             if git push -q origin HEAD:autopilot-data; then
-              cd ..; echo "slot=$SLOT" >> "$GITHUB_OUTPUT"; echo "go=true" >> "$GITHUB_OUTPUT"
-              echo "Making the video for $SLOT IST"; exit 0
+              cd ..; echo "slot=$SLOT" >> "$GITHUB_OUTPUT"; echo "rescue=$RESCUE" >> "$GITHUB_OUTPUT"
+              echo "go=true" >> "$GITHUB_OUTPUT"
+              if [ -n "$RESCUE" ]; then echo "Uploading a finished video whose run died: $RESCUE"
+              else echo "Making the video for $SLOT IST"; fi
+              exit 0
             fi
             git fetch -q origin autopilot-data && git reset -q --hard origin/autopilot-data   # someone was first
             cd ..
@@ -129,8 +137,11 @@ jobs:
         env:
           FACTORY_DATA: ${{ runner.temp }}/data
           AUTOPILOT_DIR: autopilot-data/runs
+          GITHUB_TOKEN: ${{ github.token }}   # keeps a backup copy of the finished video until it is online
         run: |
-          if [ "${{ steps.claim.outputs.mode }}" = "test" ]; then
+          if [ -n "${{ steps.claim.outputs.rescue }}" ]; then
+            python -m factory.autorun rescue "${{ steps.claim.outputs.rescue }}"
+          elif [ "${{ steps.claim.outputs.mode }}" = "test" ]; then
             python -m factory.autorun slot "${{ steps.claim.outputs.slot }}" test
           else
             python -m factory.autorun slot "${{ steps.claim.outputs.slot }}"

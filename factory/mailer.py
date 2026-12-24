@@ -270,6 +270,7 @@ def daily_html(day: datetime) -> str:
   {f'<div style="font-size:14px;color:#374151;margin:6px 0">{desc}</div>' if desc else ''}
   {f'<div style="font-size:12px;color:#6b7280;margin:6px 0">News story: {escape(r["story"])}</div>' if r.get('story') and r.get('story') != r.get('title') else ''}
   {f'<div style="font-size:12px;color:#6b7280;margin:6px 0">Why this story: {escape(r["why"])}</div>' if r.get('why') else ''}
+  {f'<div style="margin-top:6px;font-size:13px;color:#b45309;font-weight:600">Uploaded late at {datetime.fromtimestamp(r["uploaded_at"], IST).strftime("%I:%M %p")} ({(r["uploaded_at"] - r["slot_at"]) / 60:.0f} min late{", rescued from its backup" if r.get("rescued") else ""})</div>' if r.get("uploaded_at") and r.get("links") and r["uploaded_at"] - r["slot_at"] > LATE_MIN * 60 else ''}
   <div style="margin-top:8px;font-size:14px">{links or '<span style="color:#6b7280">Not online</span>'}</div>
   {f'<div style="margin-top:8px;padding:8px 10px;background:#fef2f2;color:#b91c1c;border-radius:8px;font-size:13px">Problem: {escape(r["error"][:500])}</div>' if r.get('error') else ''}
 </div>""")
@@ -307,6 +308,56 @@ def daily_html(day: datetime) -> str:
  </div></div></body></html>"""
 
 
+LATE_MIN = 10  # an upload this much after its time counts as late
+
+
+def late_runs(day: datetime) -> list:
+    return [r for r in _day_runs(day) if r.get("rescued") or r.get("remade")
+            or (r.get("uploaded_at") and r["uploaded_at"] - r["slot_at"] > LATE_MIN * 60)]
+
+
+def late_mail(day: datetime) -> tuple:
+    """(text, html) of the day's late uploads: planned time, real upload time, how late, and why."""
+    from html import escape
+    from . import pipeline
+
+    rows_t, rows_h = [], []
+    for r in late_runs(day):
+        planned = datetime.fromtimestamp(r["slot_at"], IST).strftime("%I:%M %p")
+        if r.get("uploaded_at") and r.get("links"):
+            real = datetime.fromtimestamp(r["uploaded_at"], IST).strftime("%I:%M %p")
+            late = f"{(r['uploaded_at'] - r['slot_at']) / 60:.0f} min late"
+        else:
+            real, late = "not online", "missed"
+        why = ("its run stopped before the upload; the backup copy was uploaded by the checker" if r.get("rescued")
+               else "its first run stopped; the video was made again" if r.get("remade")
+               else "GitHub started the run late")
+        if r.get("error"):
+            why += f". Problem: {r['error'][:300]}"
+        title = r.get("title") or r.get("story") or "(no title)"
+        links = {pipeline.PLATFORMS.get(p, p): u for p, u in (r.get("links") or {}).items()}
+        rows_t.append(f"- {title}\n  Planned {planned} -> uploaded {real} ({late})\n  Why: {why}\n"
+                      + "".join(f"  {k}: {u}\n" for k, u in links.items()))
+        link_html = " · ".join(f'<a href="{escape(u)}" style="color:#2563eb">{escape(k)}</a>' for k, u in links.items()
+                               if u.startswith("https://"))
+        rows_h.append(f"""<div style="border:1px solid #fde68a;background:#fffbeb;border-radius:12px;padding:12px 14px;margin:0 0 10px">
+ <div style="font-weight:700;color:#111827">{escape(title)}</div>
+ <div style="font-size:14px;margin:4px 0">Planned <b>{planned}</b> &rarr; uploaded <b>{escape(real)}</b>
+  <span style="color:#b45309;font-weight:700">({escape(late)})</span></div>
+ <div style="font-size:13px;color:#6b7280">Why: {escape(why)}</div>
+ <div style="font-size:14px;margin-top:6px">{link_html}</div></div>""")
+    head = f"Late uploads on {day.strftime('%A, %d %B %Y')} (India time)"
+    text = head + "\n\n" + "\n".join(rows_t)
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;background:#f3f4f6;font-family:Segoe UI,Arial,'Nirmala UI',sans-serif"><div style="max-width:640px;margin:0 auto;padding:20px">
+<div style="background:#fff;border-radius:14px;padding:20px 22px">
+<div style="font-size:12px;color:#6b7280;text-transform:uppercase">Late uploads · India time</div>
+<div style="font-size:20px;font-weight:700;color:#111827;margin:4px 0 14px">{escape(day.strftime('%A, %d %B %Y'))}</div>
+<div style="font-size:14px;color:#374151;margin-bottom:12px">These videos did not go online at their time. The checker found them and put them online later:</div>
+{''.join(rows_h)}</div></div></body></html>"""
+    return text, html
+
+
 def send_daily(force: bool = False) -> bool:
     """Sends the day's report once (a second start of the same report does nothing)."""
     from . import autopilot
@@ -318,6 +369,9 @@ def send_daily(force: bool = False) -> bool:
     send(f"[Video server] Daily report {day.strftime('%d %b')}: "
          f"{text.split('Uploaded: ')[1].split()[0]} uploaded", text, html=daily_html(day))
     autopilot._save({"id": key, "slot_at": time.time(), "status_at": time.time()})
+    if late_runs(day):  # a second mail, only on days with late uploads
+        text, html = late_mail(day)
+        send(f"[Video server] Late uploads {day.strftime('%d %b')}: {len(late_runs(day))} video(s)", text, html=html)
     return True
 
 
