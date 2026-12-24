@@ -40,17 +40,34 @@ def _gh(url: str, **kw) -> requests.Response:
     return requests.get(url, headers=headers, timeout=20, **kw)
 
 
+_why = {"text": ""}  # why the last variable read failed, in plain words
+
+
 def _variable(name: str) -> str | None:
-    """A repo variable (needs GITHUB_TOKEN). None when it cannot be read."""
+    """A repo variable (needs GITHUB_TOKEN). None when it cannot be read; _why then says why."""
     if not TOKEN:
+        _why["text"] = "GITHUB_TOKEN is not set on Render (or the service has not redeployed since it was added)."
         return None
     try:
         res = _gh(f"https://api.github.com/repos/{REPO}/actions/variables/{name}")
-    except requests.RequestException:
+    except requests.RequestException as exc:
+        _why["text"] = f"GitHub could not be reached: {exc}"
         return None
     if res.status_code == 404:
+        _why["text"] = ""
         return ""
-    return res.json().get("value", "") if res.ok else None
+    if res.ok:
+        _why["text"] = ""
+        return res.json().get("value", "")
+    try:
+        said = res.json().get("message", "")
+    except ValueError:
+        said = res.text[:200]
+    hint = {401: "The token is wrong or expired: make a new one and paste it again.",
+            403: f"The token may not read variables: give it access to {REPO} with 'Variables: Read and write'.",
+            404: f"The token cannot see {REPO}: choose that repository under 'Repository access'."}.get(res.status_code, "")
+    _why["text"] = f"GitHub answered {res.status_code} ({said}). {hint}".strip()
+    return None
 
 
 def _set_variable(name: str, value: str) -> None:
@@ -78,7 +95,7 @@ def settings() -> dict:
     times = _variable("AUTO_NEWS_TIMES")
     topic = _variable("AUTO_NEWS_TOPIC")
     return {"times": parse_times(times) if times else parse_times(DEFAULT_TIMES), "topic": topic or "",
-            "editable": bool(TOKEN), "read_ok": times is not None}
+            "editable": bool(TOKEN), "read_ok": times is not None, "why": _why["text"]}
 
 
 def _records(problems: list) -> list:
@@ -382,7 +399,8 @@ button.alt{background:transparent;color:var(--text);border:1px solid var(--line)
 <div style="display:flex;justify-content:space-between;align-items:center"><h1>Settings</h1><a href="/">Back to dashboard</a></div>
 {% if saved %}<p class="ok">Saved. GitHub uses the new times from its next check (within 15 minutes).</p>{% endif %}
 {% if error %}<p class="bad">{{ error }}</p>{% endif %}
-{% if not s.read_ok %}<p class="bad">The saved schedule could not be read from GitHub; showing the default.</p>{% endif %}
+{% if not s.read_ok %}<p class="bad">The saved schedule could not be read from GitHub; showing the default.
+{% if s.why %}<br>Reason: {{ s.why }}{% endif %}</p>{% endif %}
 <form method="post" class="card">
   <h2>Videos a day: <span id="count">{{ s.times | length }}</span></h2>
   <p class="mute">One video goes online at each time, India time (IST), on YouTube, Facebook and Instagram.
