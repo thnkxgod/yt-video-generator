@@ -33,15 +33,9 @@ def times() -> list:
 
 
 def slot_at(hhmm: str, now: float = None) -> float:
-    """The moment of the given IST time that this run is for: today's, or tomorrow's when today's is long past.
-    A run that starts late (GitHub sometimes starts scheduled runs late) still belongs to today's time."""
-    hour, minute = (int(x) for x in hhmm.split(":"))
-    now = now or time.time()
-    day = datetime.fromtimestamp(now, IST)
-    at = day.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    if at.timestamp() < now - 3 * 3600:
-        at += timedelta(days=1)
-    return at.timestamp()
+    """See claim.nearest: the coming time, or the one just passed when the run started late."""
+    from .claim import nearest
+    return nearest(hhmm, now)
 
 
 def next_slot(now: float = None) -> float:

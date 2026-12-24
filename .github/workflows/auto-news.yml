@@ -5,15 +5,21 @@
 # Scheduled runs only start from the default branch (main), so this file must be on main.
 #
 # To change the times: change the cron lines AND the matching `case` lines below. Cron is UTC = IST - 5:30.
-# Each run starts about 55 minutes early, because GitHub sometimes starts scheduled runs late.
+# GitHub starts scheduled runs late, sometimes by hours, so each time has two runs: about 3 hours and 1 hour early.
+# The first to start claims the time (factory/claim.py) and holds the video until its time; the other one stops.
 name: Auto news videos
 
 on:
   schedule:
+    - cron: "27 20 * * *"   # 05:00 IST, early run
     - cron: "35 22 * * *"   # 05:00 IST
+    - cron: "27 21 * * *"   # 06:00 IST, early run
     - cron: "35 23 * * *"   # 06:00 IST
+    - cron: "27 8 * * *"    # 17:00 IST, early run
     - cron: "35 10 * * *"   # 17:00 IST
+    - cron: "27 9 * * *"    # 18:00 IST, early run
     - cron: "35 11 * * *"   # 18:00 IST
+    - cron: "7 10 * * *"    # 18:35 IST, early run
     - cron: "10 12 * * *"   # 18:35 IST
     - cron: "20 3 * * *"    # 08:50 IST: status mail check (sent every 2 days)
   workflow_dispatch:
@@ -45,17 +51,17 @@ jobs:
   video:
     if: github.event_name == 'workflow_dispatch' || github.event.schedule != '20 3 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 330
     steps:
       - name: Which video is this
         id: slot
         run: |
           case "${{ github.event.schedule }}" in
-            "35 22 * * *") SLOT=05:00 ;;
-            "35 23 * * *") SLOT=06:00 ;;
-            "35 10 * * *") SLOT=17:00 ;;
-            "35 11 * * *") SLOT=18:00 ;;
-            "10 12 * * *") SLOT=18:35 ;;
+            "27 20 * * *"|"35 22 * * *") SLOT=05:00 ;;
+            "27 21 * * *"|"35 23 * * *") SLOT=06:00 ;;
+            "27 8 * * *"|"35 10 * * *") SLOT=17:00 ;;
+            "27 9 * * *"|"35 11 * * *") SLOT=18:00 ;;
+            "7 10 * * *"|"10 12 * * *") SLOT=18:35 ;;
             *) SLOT="${{ inputs.slot }}" ;;
           esac
           MODE="${{ inputs.mode }}"
@@ -76,17 +82,43 @@ jobs:
           fi
           mkdir -p autopilot-data/runs
 
+      - name: Claim this time (the other run for it stops here)
+        id: claim
+        env:
+          AUTOPILOT_DIR: autopilot-data/runs
+        run: |
+          if [ "${{ steps.slot.outputs.mode }}" = "test" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          for i in 1 2 3; do
+            ANSWER=$(python3 -m factory.claim "${{ steps.slot.outputs.slot }}")
+            if [ "$ANSWER" = "skip" ]; then
+              echo "Another run already has ${{ steps.slot.outputs.slot }} IST: nothing to do."
+              echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            cd autopilot-data
+            git config user.name "auto-news-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A && git commit -q -m "Claim ${{ steps.slot.outputs.slot }} IST"
+            if git push -q origin HEAD:autopilot-data; then cd ..; echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            # someone pushed first: take their history and look again
+            git fetch -q origin autopilot-data && git reset -q --hard origin/autopilot-data
+            cd ..
+          done
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-python@v5
+        if: steps.claim.outputs.go == 'true'
         with:
           python-version: "3.11"
           cache: pip
 
       - uses: actions/setup-node@v4
+        if: steps.claim.outputs.go == 'true'
         with:
           node-version: 20
           cache: npm
 
       - name: Install
+        if: steps.claim.outputs.go == 'true'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q fonts-noto-core fonts-noto-color-emoji >/dev/null
@@ -97,11 +129,13 @@ jobs:
           npx remotion browser ensure
 
       - name: Settings from secrets
+        if: steps.claim.outputs.go == 'true'
         env:
           FACTORY_DATA: ${{ runner.temp }}/data
         run: python -m factory.autorun setup
 
       - name: Make the video and upload it at its time
+        if: steps.claim.outputs.go == 'true'
         id: video
         env:
           FACTORY_DATA: ${{ runner.temp }}/data
@@ -114,7 +148,7 @@ jobs:
           fi
 
       - name: Keep the test video
-        if: always() && steps.slot.outputs.mode == 'test'
+        if: always() && steps.claim.outputs.go == 'true' && steps.slot.outputs.mode == 'test'
         uses: actions/upload-artifact@v4
         with:
           name: test-video
@@ -123,7 +157,7 @@ jobs:
           retention-days: 3
 
       - name: Save the run history
-        if: always()
+        if: always() && steps.claim.outputs.go == 'true'
         run: |
           cd autopilot-data
           git config user.name "auto-news-bot"
@@ -139,7 +173,7 @@ jobs:
           exit 1
 
       - name: Mail if the run broke before the app could report it
-        if: failure() && steps.video.outcome != 'failure'
+        if: failure() && steps.video.outcome != 'failure' && steps.claim.outputs.go != 'false'
         env:
           FACTORY_DATA: ${{ runner.temp }}/data
         run: |
