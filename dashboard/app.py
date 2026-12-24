@@ -440,12 +440,13 @@ button.alt{background:transparent;color:var(--text);border:1px solid var(--line)
   fine-grained token for {{ repo }} with the repository permission <b>Variables: Read and write</b>.</p>{% endif %}
 </form>
 <script>
+function useCats(){document.querySelector('input[name=mode][value=categories]').checked=true;mode()}
 function mode(){const on=document.querySelector('input[name=mode][value=categories]').checked;
- document.getElementById('cats').style.opacity=on?1:.45;document.getElementById('catbox').readOnly=!on}
-function addCat(c){const b=document.getElementById('catbox');if(b.readOnly)return;
+ document.getElementById('cats').style.opacity=on?1:.6}
+function addCat(c){const b=document.getElementById('catbox');useCats();
  const have=b.value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
- if(!have.includes(c.toLowerCase()))b.value=(b.value.trim()?b.value.trim().replace(/,$/,'')+', ':'')+c}
-document.addEventListener('DOMContentLoaded',mode);
+ if(!have.includes(c.toLowerCase()))b.value=(b.value.trim()?b.value.trim().replace(/,$/,'')+', ':'')+c;b.focus()}
+document.addEventListener('DOMContentLoaded',()=>{mode();document.getElementById('catbox').addEventListener('input',useCats)});
 function count(){document.getElementById('count').textContent=document.querySelectorAll('#times input').length}
 function drop(b){if(document.querySelectorAll('#times input').length>1){b.parentNode.remove();count()}}
 function add(){if(document.querySelectorAll('#times input').length>={{ max_times }})return;
