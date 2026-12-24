@@ -18,11 +18,11 @@ on:
   workflow_dispatch:
     inputs:
       slot:
-        description: "India time to upload at (HH:MM). A time already passed uploads at once."
+        description: "India time to upload at (HH:MM), or next = the next time that is due (what cron-job.org sends)"
         required: true
         default: "05:00"
       mode:
-        description: "test = only make the video (download it from the run), upload = really upload it, report = send today's report mail now, cleanup = delete old data now"
+        description: "test = only make the video (download it from the run), upload = really upload it, report = today's report mail (once a day), cleanup = delete old data now"
         required: true
         default: test
         type: choice
@@ -192,7 +192,7 @@ jobs:
           AUTOPILOT_DIR: autopilot-data/runs
         run: |
           python -m factory.autorun setup
-          python -m factory.autorun daily ${{ inputs.mode == 'report' && 'now' || '' }}
+          python -m factory.autorun daily   # once a day: a second start (GitHub's own schedule and cron-job.org) sends nothing
       - name: Delete old data (run records, GitHub runs with their logs, test videos)
         env:
           FACTORY_DATA: ${{ runner.temp }}/data
