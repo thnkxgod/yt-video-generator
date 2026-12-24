@@ -275,7 +275,7 @@ def save_settings():
     if urlparse(origin).netloc != request.host:
         return Response("Refused: the request did not come from this dashboard.", 403)
     times = parse_times(" ".join(request.form.getlist("time")))
-    topic = " ".join(str(request.form.get("topic") or "").split())[:120]
+    topic = ", ".join(c for c in (" ".join(part.split()) for part in str(request.form.get("topic") or "").split(",")) if c)[:200]
     error = ""
     if not TOKEN:
         error = "Add a GITHUB_TOKEN on Render (see the note below) so the dashboard can save."
@@ -408,8 +408,11 @@ button.alt{background:transparent;color:var(--text);border:1px solid var(--line)
   <div id="times">{% for t in s.times %}<div class="row"><input type="time" name="time" value="{{ t }}" required>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div>{% endfor %}</div>
   <button type="button" class="alt" onclick="add()" style="margin-top:6px">+ Add a time</button>
-  <h2 style="margin-top:18px">News topic</h2>
-  <input name="topic" value="{{ s.topic }}" maxlength="120" placeholder="Empty = the day's top news (e.g. cricket, technology)" style="width:100%">
+  <h2 style="margin-top:18px">News categories</h2>
+  <input name="topic" value="{{ s.topic }}" maxlength="200" placeholder="Empty = the day's top news" style="width:100%">
+  <p class="mute">Separate categories with commas, e.g. <i>cricket, technology, business, Bollywood</i>. For each video the
+  latest news of every category is fetched and the AI picks the one story most people will want to watch, preferring
+  a different category from the video before. Leave empty for the day's top news of India.</p>
   <p style="margin-top:16px"><button {% if not s.editable %}disabled title="Needs GITHUB_TOKEN"{% endif %}>Save</button></p>
   {% if not s.editable %}<p class="mute">To save from here, add <b>GITHUB_TOKEN</b> in Render → this service → Environment: a GitHub
   fine-grained token for {{ repo }} with the repository permission <b>Variables: Read and write</b>.</p>{% endif %}
