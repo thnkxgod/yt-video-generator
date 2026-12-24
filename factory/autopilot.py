@@ -167,8 +167,7 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
         record["video"] = str(config.JOBS / job_id / "video.mp4")
         if not upload:
             record["status"] = "made (test, not uploaded)"
-            save(record)
-            return record
+            return _finish(record, sampler, save)
         wait = at - 30 - time.time()
         if hold and wait > 0:
             record["status"] = "waiting"
@@ -197,6 +196,11 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
                  f"Story: {record.get('story', '(none picked)')}\n{step}{traceback.format_exc()}", job=job_id)
         if job_id:
             store.update_job(job_id, status="failed", message=str(exc)[:600], error=str(exc)[:600])
+    return _finish(record, sampler, save)
+
+
+def _finish(record: dict, sampler, save) -> dict:
+    """Adds what the machine used and the run's warnings and errors, then saves the record."""
     record["finished"] = time.time()
     record["metrics"] = sampler.stop()
     record["logs"] = [{k: e.get(k) for k in ("time", "level", "area", "message", "detail")}
