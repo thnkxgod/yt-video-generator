@@ -103,10 +103,14 @@ def stuck(folder: Path, now: float = None) -> str:
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if (str(record.get("id", "")).isdigit() and record.get("backup") and not record.get("links")
-                and record.get("status") in ("made", "waiting", "rescuing")
-                and now - 86400 < float(record.get("upload_at") or record.get("slot_at", 0)) <= now and _dead(record)):
-            return record["id"]
+        due = float(record.get("upload_at") or record.get("slot_at", 0))
+        if not (str(record.get("id", "")).isdigit() and record.get("backup") and now - 86400 < due):
+            continue
+        if (not record.get("links") and record.get("status") in ("made", "waiting", "rescuing")
+                and due <= now and _dead(record)):
+            return record["id"]  # its run died before uploading it
+        if record.get("status") == "scheduled" and record.get("later") and due <= now + 16 * 60 and _dead(record):
+            return record["id"]  # Instagram's turn: taken a little early, then posted at its exact time
     return ""
 
 

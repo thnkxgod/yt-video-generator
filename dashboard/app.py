@@ -224,6 +224,8 @@ def explain(rec: dict, now: float, at: float = 0, lead_h: float = 2) -> dict:
         return {"label": "Online", "tone": "green", "detail": f"at {hhmm(rec.get('uploaded_at', at))} on {where}"}
     if status == "failed":
         return {"label": "Failed", "tone": "red", "detail": (stage + " · " if stage else "") + (rec.get("error") or "")[:200]}
+    if status == "scheduled":
+        return {"label": "Scheduled", "tone": "blue", "detail": stage or f"goes public at {hhmm(at)} IST"}
     labels = {"claimed": ("Starting", "picking the news story"), "made": ("Render complete", "video ready"),
               "waiting": ("Ready, waiting", f"uploads at {hhmm(at)} IST"), "uploading": ("Uploading", stage or "uploading"),
               "rescuing": ("Uploading late", stage or "uploading the backup copy")}

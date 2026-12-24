@@ -338,6 +338,11 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
                 logs.add("autopilot", f"Backup copy could not be saved: {exc}", level="warning", job=job_id)
         save(record)
         _share_history(f"Video made for {record['slot']}")
+        connected = [p for p, ok in pipeline.connected().items() if ok]
+        if not connected:
+            raise RuntimeError("No platform is connected, so the video could not be uploaded.")
+        if hold and at - time.time() > 12 * 60 and {"youtube", "facebook"} & set(connected):
+            return _schedule(record, job_id, at, connected, sampler, save)
         mine = os.environ.get("GITHUB_RUN_ID", "")
         run_ends = record["started"] + 5.6 * 3600  # GitHub stops a run after 6 hours
         target, said = at, 0.0
@@ -404,13 +409,50 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
     return _finish(record, sampler, save)
 
 
+def _schedule(record: dict, job_id: str, at: float, connected: list, sampler, save) -> dict:
+    """Uploads at once to YouTube and Facebook, set to go public at `at`, so the run does not wait for hours.
+    Instagram cannot be scheduled through its API: the 15-minute check posts it from the backup copy at `at`."""
+    s = config.settings()
+    when = datetime.fromtimestamp(at, IST).strftime("%H:%M")
+    early = [p for p in ("youtube", "facebook") if p in connected]
+    names = lambda ps: " and ".join(pipeline.PLATFORMS[p] for p in ps)
+    _stage(record, f"Uploading to {names(early)}, set to go public at {when} IST", "uploading")
+    store.update_job(job_id, privacy=s.get("auto_news_privacy") or "public", publish_to=early, publish_at=at)
+    pipeline.publish(job_id)
+    posts = pipeline.posts(store.get_job(job_id))
+    record["links"] = {p: r["url"] for p, r in posts.items() if r.get("url")}
+    failed = {p: r["error"] for p, r in posts.items() if r.get("error") and not r.get("url")}
+    record["later"] = [p for p in connected if p not in record["links"]]  # Instagram, and any that failed now
+    record.update(scheduled_for=at, uploaded_at=at)
+    if failed:
+        record["error"] = "; ".join(f"{pipeline.PLATFORMS[p]}: {e}" for p, e in failed.items())
+        logs.add("autopilot", f"Scheduled upload failed on {names(failed)}; tried again at {when}", record["error"],
+                 job=job_id, level="warning")
+    done = names([p for p in early if p in record["links"]]) or "no platform"
+    if record["later"]:
+        verb = "go" if " and " in done else "goes"
+        record.update(status="scheduled", stage=f"Scheduled: {done} {verb} public at {when} IST; "
+                                                 f"{names(record['later'])} is posted at {when} IST")
+    else:
+        record.update(status="uploaded", stage=f"Scheduled: online on {done} from {when} IST")
+        backup.drop(record["id"])
+    return _finish(record, sampler, save)
+
+
 def rescue(record_id: str) -> dict:
     """Uploads, right now, a video that was made but whose run died before its time (from its backup copy)."""
     path = _history_dir() / f"{record_id}.json"
     record = json.loads(path.read_text(encoding="utf-8"))
     sampler = metrics.Sampler().start()
+    planned = record.get("status") == "scheduled"  # Instagram's turn, not a rescue
+    due = float(record.get("upload_at") or record.get("slot_at") or 0)
     record.update(status="rescuing", rescue_run=os.environ.get("GITHUB_RUN_ID", ""), rescue_started=time.time())
-    _stage(record, "Late: its run stopped, uploading the backup copy now")
+    if planned and due > time.time():
+        _stage(record, f"Waiting to post on {', '.join(pipeline.PLATFORMS.get(p, p) for p in record.get('later', []))} "
+                       f"at {datetime.fromtimestamp(due, IST).strftime('%H:%M')} IST")
+        time.sleep(min(1200, due - 30 - time.time()) if due - 30 > time.time() else 0)
+    else:
+        _stage(record, "Late: its run stopped, uploading the backup copy now")
     try:
         job = store.create_job(record.get("story") or "rescued video")
         job_dir = config.JOBS / job["id"]
@@ -419,27 +461,32 @@ def rescue(record_id: str) -> dict:
             raise RuntimeError("The backup copy of this video is missing, so it could not be uploaded.")
         keep = {k: v for k, v in data.items() if k not in ("id", "created", "posts", "youtube_id", "status", "message")}
         store.update_job(job["id"], **keep)
-        targets = [p for p, ok in pipeline.connected().items() if ok]
-        if not targets:
+        have = dict(record.get("links") or {})  # already online or scheduled (YouTube, Facebook)
+        targets = [p for p, ok in pipeline.connected().items() if ok and p not in have]
+        if not targets and not have:
             raise RuntimeError("No platform is connected, so the video could not be uploaded.")
         s = config.settings()
         store.update_job(job["id"], privacy=s.get("auto_news_privacy") or "public", publish_to=targets, publish_at=0.0,
                          status="review")
-        pipeline.publish(job["id"])
+        if targets:
+            pipeline.publish(job["id"])
         posts = pipeline.posts(store.get_job(job["id"]))
-        record["links"] = {p: r["url"] for p, r in posts.items() if r.get("url")}
+        record["links"] = {**have, **{p: r["url"] for p, r in posts.items() if r.get("url")}}
         failed = {p: r["error"] for p, r in posts.items() if r.get("error") and not r.get("url")}
-        record.update(status="uploaded" if record["links"] else "failed", uploaded_at=time.time(), rescued=True,
-                      stage=("Online (late) on " + ", ".join(pipeline.PLATFORMS[p] for p in record["links"]))
-                      if record["links"] else "Late upload failed")
+        record["later"] = list(failed)
+        record.update(status="uploaded" if record["links"] else "failed", uploaded_at=time.time(), rescued=not planned,
+                      stage=(("Online on " if planned else "Online (late) on ")
+                             + ", ".join(pipeline.PLATFORMS[p] for p in record["links"]))
+                      if record["links"] else "Upload failed")
         record.pop("error", None)
         if failed:
             record["error"] = "; ".join(f"{pipeline.PLATFORMS[p]}: {e}" for p, e in failed.items())
-        if record["links"]:
-            backup.drop(record_id)
+        if record["links"] and not record["later"]:
+            backup.drop(record_id)  # kept while some platform still needs it
         late = (record["uploaded_at"] - record["slot_at"]) / 60
-        logs.add("autopilot", f"Rescued: the {record['slot']} video went online {late:.0f} minutes late",
-                 record.get("error", ""), level="warning" if record["links"] else "error")
+        if not planned or late > 10:
+            logs.add("autopilot", f"The {record['slot']} video went online {late:.0f} minutes late",
+                     record.get("error", ""), level="warning" if record["links"] else "error")
     except Exception as exc:
         record.update(status="failed", error=f"Rescue failed: {exc}"[:600])
         logs.add("autopilot", f"Rescue of the {record.get('slot')} video failed: {exc}", traceback.format_exc())
