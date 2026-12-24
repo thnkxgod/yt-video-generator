@@ -15,9 +15,9 @@ services:
         value: "3.11.9"
       - key: GITHUB_REPO
         value: thnkxgod/yt-video-generator
-      - key: AUTO_NEWS_TIMES
+      - key: AUTO_NEWS_TIMES   # only the default; the real times are edited on the dashboard's Settings page
         value: "05:00,06:00,17:00,18:00,18:35"
       - key: DASHBOARD_PASSWORD   # Render makes a strong one; see it in the service's Environment tab
         generateValue: true
-      - key: GITHUB_TOKEN   # optional: a read-only token raises GitHub's limit from 60 to 5000 requests an hour
+      - key: GITHUB_TOKEN   # fine-grained token for this repo, "Variables: Read and write" (to save Settings)
         sync: false

@@ -12,14 +12,16 @@ import platform
 import re
 import threading
 import time
+from urllib.parse import urlparse
 
 import requests
-from flask import Flask, Response, jsonify, render_template_string, request
+from flask import Flask, Response, jsonify, redirect, render_template_string, request
 
 REPO = os.environ.get("GITHUB_REPO", "thnkxgod/yt-video-generator")
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 PASSWORD = os.environ.get("DASHBOARD_PASSWORD", "")
-TIMES = os.environ.get("AUTO_NEWS_TIMES", "05:00,06:00,17:00,18:00,18:35")
+DEFAULT_TIMES = os.environ.get("AUTO_NEWS_TIMES", "05:00,06:00,17:00,18:00,18:35")
+MAX_TIMES = 24
 WORKFLOW = "auto-news.yml"
 TTL = 180  # GitHub allows 60 reads an hour without a token
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -36,6 +38,47 @@ def _gh(url: str, **kw) -> requests.Response:
     if TOKEN:
         headers["Authorization"] = f"Bearer {TOKEN}"
     return requests.get(url, headers=headers, timeout=20, **kw)
+
+
+def _variable(name: str) -> str | None:
+    """A repo variable (needs GITHUB_TOKEN). None when it cannot be read."""
+    if not TOKEN:
+        return None
+    try:
+        res = _gh(f"https://api.github.com/repos/{REPO}/actions/variables/{name}")
+    except requests.RequestException:
+        return None
+    if res.status_code == 404:
+        return ""
+    return res.json().get("value", "") if res.ok else None
+
+
+def _set_variable(name: str, value: str) -> None:
+    headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {TOKEN}", "User-Agent": "yt-news-dashboard"}
+    url = f"https://api.github.com/repos/{REPO}/actions/variables"
+    res = requests.patch(f"{url}/{name}", headers=headers, json={"name": name, "value": value}, timeout=20)
+    if res.status_code == 404:
+        res = requests.post(url, headers=headers, json={"name": name, "value": value}, timeout=20)
+    if not res.ok:
+        raise RuntimeError(f"GitHub did not save {name} ({res.status_code}). The GITHUB_TOKEN needs the "
+                           "repository permission 'Variables: Read and write'.")
+
+
+def parse_times(text: str) -> list:
+    out = []
+    for part in re.split(r"[,\s]+", str(text or "")):
+        found = re.fullmatch(r"(\d{1,2})[:.](\d{2})", part.strip())
+        if found and int(found[1]) < 24 and int(found[2]) < 60:
+            out.append(f"{int(found[1]):02d}:{found[2]}")
+    return sorted(set(out))
+
+
+def settings() -> dict:
+    """The schedule as the GitHub runs see it."""
+    times = _variable("AUTO_NEWS_TIMES")
+    topic = _variable("AUTO_NEWS_TOPIC")
+    return {"times": parse_times(times) if times else parse_times(DEFAULT_TIMES), "topic": topic or "",
+            "editable": bool(TOKEN), "read_ok": times is not None}
 
 
 def _records(problems: list) -> list:
@@ -96,10 +139,10 @@ def _when(stamp) -> str:
     return datetime.fromtimestamp(stamp, IST).strftime("%d %b, %I:%M %p") if stamp else "-"
 
 
-def _slots_today(records: list, now: float) -> list:
+def _slots_today(records: list, now: float, times: list) -> list:
     today = datetime.fromtimestamp(now, IST).date()
     out = []
-    for part in TIMES.split(","):
+    for part in times:
         found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*", part)
         if not found:
             continue
@@ -150,7 +193,8 @@ def data() -> dict:
             problems.append(f"GitHub could not be reached: {exc}")
             records = []
         try:
-            runs = _actions(problems)
+            runs = [r for r in _actions(problems)
+                    if not (r["conclusion"] == "success" and (r["minutes"] or 0) < 2.5)]  # quick checks: nothing due
         except requests.RequestException:
             runs = []
         records.sort(key=lambda r: r.get("slot_at", 0), reverse=True)
@@ -161,7 +205,8 @@ def data() -> dict:
         errors = [dict(e, run=r.get("slot"), story=r.get("story", "")) for r in records
                   for e in (r.get("logs") or []) if e.get("level") == "error" and e.get("time", 0) > now - 7 * 86400]
         errors.sort(key=lambda e: e.get("time", 0), reverse=True)
-        slots = _slots_today(records, now)
+        conf = settings()
+        slots = _slots_today(records, now, conf["times"])
         recent = [r for r in real if r.get("slot_at", 0) <= now][:3]
         missed = [s for s in slots if s["state"].startswith("MISSED")]
         if (recent and recent[0].get("status") == "failed") or missed:
@@ -181,6 +226,7 @@ def data() -> dict:
                      "avg_make_min": round(sum(r["made"] - r["started"] for r in made) / len(made) / 60, 1) if made else None,
                      "platforms": platform_ok},
             "latest": next((r for r in records if r.get("metrics")), None),
+            "settings": conf,
             "own": _own_machine(),
         }
         _cache.update(at=time.time(), data=result)
@@ -197,6 +243,40 @@ def guard():
     if not (auth and hmac.compare_digest(str(auth.password or ""), PASSWORD)):
         return Response("Password needed.", 401, {"WWW-Authenticate": 'Basic realm="News videos dashboard"'})
     return None
+
+
+@app.get("/settings")
+def settings_page():
+    return render_template_string(SETTINGS_PAGE, s=settings(), saved=request.args.get("saved"), error="", repo=REPO,
+                                  max_times=MAX_TIMES)
+
+
+@app.post("/settings")
+def save_settings():
+    # the form must come from this dashboard, not from another site in the same browser
+    origin = request.headers.get("Origin") or request.headers.get("Referer") or ""
+    if urlparse(origin).netloc != request.host:
+        return Response("Refused: the request did not come from this dashboard.", 403)
+    times = parse_times(" ".join(request.form.getlist("time")))
+    topic = " ".join(str(request.form.get("topic") or "").split())[:120]
+    error = ""
+    if not TOKEN:
+        error = "Add a GITHUB_TOKEN on Render (see the note below) so the dashboard can save."
+    elif not times:
+        error = "Keep at least one time."
+    elif len(times) > MAX_TIMES:
+        error = f"At most {MAX_TIMES} videos a day."
+    else:
+        try:
+            _set_variable("AUTO_NEWS_TIMES", ",".join(times))
+            _set_variable("AUTO_NEWS_TOPIC", topic)
+            with _lock:
+                _cache["at"] = 0  # the next page shows the new schedule
+            return redirect("/settings?saved=1", 303)
+        except (RuntimeError, requests.RequestException) as exc:
+            error = str(exc)
+    return render_template_string(SETTINGS_PAGE, s={"times": times, "topic": topic, "editable": bool(TOKEN), "read_ok": True},
+                                  saved="", error=error, repo=REPO, max_times=MAX_TIMES), 400
 
 
 @app.get("/healthz")
@@ -233,7 +313,7 @@ details summary{cursor:pointer}.kv td:first-child{color:var(--mute);width:48%}
 </style></head><body><main>
 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
   <h1><span class="dot {{ d.health }}"></span>Auto news videos</h1>
-  <span class="mute">{{ when(d.now) }} IST · refreshes every 2 min · <a href="https://github.com/{{ repo }}/actions" rel="noreferrer">GitHub Actions</a></span>
+  <span class="mute">{{ when(d.now) }} IST · refreshes every 2 min · <a href="/settings">Settings</a> · <a href="https://github.com/{{ repo }}/actions" rel="noreferrer">GitHub Actions</a></span>
 </div>
 <p class="mute" style="margin:6px 0 0">{{ d.why }}{% if d.next %} Next video goes online {{ when(d.next) }} IST.{% endif %}</p>
 {% for p in d.problems %}<p class="s-failed">{{ p }}</p>{% endfor %}
@@ -242,7 +322,7 @@ details summary{cursor:pointer}.kv td:first-child{color:var(--mute);width:48%}
   <div class="card"><h2>Last 7 days</h2><div class="big">{{ d.week.uploaded }} / {{ d.week.total }}</div>
     <div class="mute">uploaded · {{ d.week.failed }} failed{% if d.week.avg_make_min %} · {{ d.week.avg_make_min }} min to make on average{% endif %}</div>
     <div style="margin-top:8px">{% for p, n in d.week.platforms.items() %}<span class="pill">{{ PLATFORMS[p] }} {{ n }}</span> {% endfor %}</div></div>
-  <div class="card"><h2>Today (IST)</h2><table>{% for s in d.slots %}<tr><td>{{ s.time }}</td>
+  <div class="card"><h2>Today (IST) · {{ d.settings.times | length }} videos a day <a href="/settings" style="font-size:12px;font-weight:400">change</a></h2><table>{% for s in d.slots %}<tr><td>{{ s.time }}</td>
     <td class="s-{{ s.state.split(' ')[0] }}">{{ s.state }}</td><td>{% if s.rec %}{% for p, u in (s.rec.links or {}).items() %}{% if safe(u) %}<a href="{{ safe(u) }}" rel="noreferrer">{{ PLATFORMS.get(p, p) }}</a> {% endif %}{% endfor %}{% endif %}</td></tr>{% endfor %}</table></div>
   {% set m = d.latest.metrics if d.latest else None %}
   <div class="card"><h2>Last run's machine (GitHub)</h2>{% if m %}<table class="kv">
@@ -285,6 +365,45 @@ details summary{cursor:pointer}.kv td:first-child{color:var(--mute);width:48%}
 {% for r in d.runs %}<tr><td>{{ when(r.started) }}</td><td>{{ r.event }}</td>
 <td class="s-{{ r.conclusion or r.status }}">{% if r.url %}<a href="{{ r.url }}" rel="noreferrer">{{ r.conclusion or r.status }}</a>{% else %}{{ r.conclusion or r.status }}{% endif %}</td><td>{{ r.minutes }}</td></tr>
 {% else %}<tr><td colspan="4" class="mute">No runs yet.</td></tr>{% endfor %}</table></div>
+</main></body></html>"""
+
+SETTINGS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings · News videos</title>
+<style>
+:root{--bg:#0f1117;--card:#181b24;--line:#2a2f3d;--text:#e6e8ee;--mute:#9aa1b2;--green:#2fbf71;--red:#e5484d;--accent:#7aa2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,'Nirmala UI',sans-serif}
+main{max-width:640px;margin:auto;padding:20px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px}.mute{color:var(--mute)}a{color:var(--accent)}
+input{background:#0b0d12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+input[type=time]{width:140px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}
+button{background:var(--accent);color:#0b0d12;border:0;border-radius:8px;padding:9px 16px;font:600 14px system-ui;cursor:pointer}
+button.alt{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:400}.ok{color:var(--green)}.bad{color:var(--red)}
+</style></head><body><main>
+<div style="display:flex;justify-content:space-between;align-items:center"><h1>Settings</h1><a href="/">Back to dashboard</a></div>
+{% if saved %}<p class="ok">Saved. GitHub uses the new times from its next check (within 15 minutes).</p>{% endif %}
+{% if error %}<p class="bad">{{ error }}</p>{% endif %}
+{% if not s.read_ok %}<p class="bad">The saved schedule could not be read from GitHub; showing the default.</p>{% endif %}
+<form method="post" class="card">
+  <h2>Videos a day: <span id="count">{{ s.times | length }}</span></h2>
+  <p class="mute">One video goes online at each time, India time (IST), on YouTube, Facebook and Instagram.
+  Making starts up to 90 minutes before, so leave at least 20 minutes between two times.</p>
+  <div id="times">{% for t in s.times %}<div class="row"><input type="time" name="time" value="{{ t }}" required>
+  <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div>{% endfor %}</div>
+  <button type="button" class="alt" onclick="add()" style="margin-top:6px">+ Add a time</button>
+  <h2 style="margin-top:18px">News topic</h2>
+  <input name="topic" value="{{ s.topic }}" maxlength="120" placeholder="Empty = the day's top news (e.g. cricket, technology)" style="width:100%">
+  <p style="margin-top:16px"><button {% if not s.editable %}disabled title="Needs GITHUB_TOKEN"{% endif %}>Save</button></p>
+  {% if not s.editable %}<p class="mute">To save from here, add <b>GITHUB_TOKEN</b> in Render → this service → Environment: a GitHub
+  fine-grained token for {{ repo }} with the repository permission <b>Variables: Read and write</b>.</p>{% endif %}
+</form>
+<script>
+function count(){document.getElementById('count').textContent=document.querySelectorAll('#times input').length}
+function drop(b){if(document.querySelectorAll('#times input').length>1){b.parentNode.remove();count()}}
+function add(){if(document.querySelectorAll('#times input').length>={{ max_times }})return;
+ const r=document.createElement('div');r.className='row';
+ r.innerHTML='<input type="time" name="time" required><button type="button" class="alt" onclick="drop(this)">Remove</button>';
+ document.getElementById('times').appendChild(r);count();r.querySelector('input').focus()}
+</script>
 </main></body></html>"""
 
 if __name__ == "__main__":

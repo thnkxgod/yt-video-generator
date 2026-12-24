@@ -1,26 +1,19 @@
-# Free unattended news videos on GitHub's machines. Each run makes one video about a fresh news story, waits, and
-# uploads it at its exact India time to every connected platform. Errors and a status report every 2 days are mailed.
-#
-# Setup: run `python tools/github_secrets.py` on your PC once (see the README section "Auto news on GitHub").
+# Free unattended news videos on GitHub's machines: each video is about a fresh top news story, made, held and
+# uploaded at its exact India time to every connected platform. Errors and a status report every 2 days are mailed.
+# Secrets: FACTORY_SETTINGS_B64, YOUTUBE_TOKEN_B64, NOTIFY_EMAIL (see tools/github_secrets.py).
 # Scheduled runs only start from the default branch (main), so this file must be on main.
-#
-# To change the times: change the cron lines AND the matching `case` lines below. Cron is UTC = IST - 5:30.
-# GitHub starts scheduled runs late, sometimes by hours, so each time has two runs: about 3 hours and 1 hour early.
-# The first to start claims the time (factory/claim.py) and holds the video until its time; the other one stops.
 name: Auto news videos
 
+# The upload times (India time) are the repo variable AUTO_NEWS_TIMES, e.g. "05:00,06:00,17:00,18:00,18:35";
+# change them from the dashboard (Settings) or in GitHub: Settings -> Secrets and variables -> Actions -> Variables.
+# One video goes online at each time, so the number of times is the number of videos a day.
+#
+# A short check runs every 15 minutes. When a time is due (from 90 minutes before it), the check claims it in the
+# run history (factory/claim.py), makes the video, holds it and uploads it at its time; later checks see the claim
+# and stop within seconds. GitHub sometimes starts scheduled runs late, which the 90 minutes leave room for.
 on:
   schedule:
-    - cron: "27 20 * * *"   # 05:00 IST, early run
-    - cron: "35 22 * * *"   # 05:00 IST
-    - cron: "27 21 * * *"   # 06:00 IST, early run
-    - cron: "35 23 * * *"   # 06:00 IST
-    - cron: "27 8 * * *"    # 17:00 IST, early run
-    - cron: "35 10 * * *"   # 17:00 IST
-    - cron: "27 9 * * *"    # 18:00 IST, early run
-    - cron: "35 11 * * *"   # 18:00 IST
-    - cron: "7 10 * * *"    # 18:35 IST, early run
-    - cron: "10 12 * * *"   # 18:35 IST
+    - cron: "*/15 * * * *"  # check whether a video is due
     - cron: "20 3 * * *"    # 08:50 IST: status mail check (sent every 2 days)
   workflow_dispatch:
     inputs:
@@ -40,7 +33,7 @@ permissions:
 
 env:
   FACTORY_SERVER: "1"
-  AUTO_NEWS_TIMES: "05:00,06:00,17:00,18:00,18:35"
+  AUTO_NEWS_TIMES: ${{ vars.AUTO_NEWS_TIMES || '05:00,06:00,17:00,18:00,18:35' }}
   AUTO_NEWS_TOPIC: ${{ vars.AUTO_NEWS_TOPIC }}
   NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
   FACTORY_SETTINGS_B64: ${{ secrets.FACTORY_SETTINGS_B64 }}
@@ -51,25 +44,8 @@ jobs:
   video:
     if: github.event_name == 'workflow_dispatch' || github.event.schedule != '20 3 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 300
     steps:
-      - name: Which video is this
-        id: slot
-        run: |
-          case "${{ github.event.schedule }}" in
-            "27 20 * * *"|"35 22 * * *") SLOT=05:00 ;;
-            "27 21 * * *"|"35 23 * * *") SLOT=06:00 ;;
-            "27 8 * * *"|"35 10 * * *") SLOT=17:00 ;;
-            "27 9 * * *"|"35 11 * * *") SLOT=18:00 ;;
-            "7 10 * * *"|"10 12 * * *") SLOT=18:35 ;;
-            *) SLOT="${{ inputs.slot }}" ;;
-          esac
-          MODE="${{ inputs.mode }}"
-          [ -z "$MODE" ] && MODE=upload
-          echo "slot=$SLOT" >> "$GITHUB_OUTPUT"
-          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
-          echo "Video for $SLOT IST ($MODE)"
-
       - uses: actions/checkout@v4
 
       - name: Get the run history
@@ -81,29 +57,39 @@ jobs:
               && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           fi
           mkdir -p autopilot-data/runs
+          cd autopilot-data
+          git config user.name "auto-news-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Claim this time (the other run for it stops here)
+      - name: Which video is due (and claim it)
         id: claim
         env:
           AUTOPILOT_DIR: autopilot-data/runs
         run: |
-          if [ "${{ steps.slot.outputs.mode }}" = "test" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          MODE="${{ inputs.mode }}"; [ -z "$MODE" ] && MODE=upload
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          if [ "$MODE" = "test" ]; then
+            echo "slot=${{ inputs.slot }}" >> "$GITHUB_OUTPUT"; echo "go=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then WANT="${{ inputs.slot }}"; else WANT="next"; fi
           for i in 1 2 3; do
-            ANSWER=$(python3 -m factory.claim "${{ steps.slot.outputs.slot }}")
+            if [ "$WANT" = "next" ]; then ANSWER=$(python3 -m factory.claim next "$AUTO_NEWS_TIMES")
+            else ANSWER=$(python3 -m factory.claim "$WANT"); fi
             if [ "$ANSWER" = "skip" ]; then
-              echo "Another run already has ${{ steps.slot.outputs.slot }} IST: nothing to do."
+              echo "No video due now (times: $AUTO_NEWS_TIMES IST)."
               echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
             fi
+            SLOT="${ANSWER#go }"
             cd autopilot-data
-            git config user.name "auto-news-bot"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -A && git commit -q -m "Claim ${{ steps.slot.outputs.slot }} IST"
-            if git push -q origin HEAD:autopilot-data; then cd ..; echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-            # someone pushed first: take their history and look again
-            git fetch -q origin autopilot-data && git reset -q --hard origin/autopilot-data
+            git add -A && git commit -q -m "Claim $SLOT IST"
+            if git push -q origin HEAD:autopilot-data; then
+              cd ..; echo "slot=$SLOT" >> "$GITHUB_OUTPUT"; echo "go=true" >> "$GITHUB_OUTPUT"
+              echo "Making the video for $SLOT IST"; exit 0
+            fi
+            git fetch -q origin autopilot-data && git reset -q --hard origin/autopilot-data   # someone was first
             cd ..
           done
-          echo "go=true" >> "$GITHUB_OUTPUT"
+          echo "go=false" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v5
         if: steps.claim.outputs.go == 'true'
@@ -141,14 +127,14 @@ jobs:
           FACTORY_DATA: ${{ runner.temp }}/data
           AUTOPILOT_DIR: autopilot-data/runs
         run: |
-          if [ "${{ steps.slot.outputs.mode }}" = "test" ]; then
-            python -m factory.autorun slot "${{ steps.slot.outputs.slot }}" test
+          if [ "${{ steps.claim.outputs.mode }}" = "test" ]; then
+            python -m factory.autorun slot "${{ steps.claim.outputs.slot }}" test
           else
-            python -m factory.autorun slot "${{ steps.slot.outputs.slot }}"
+            python -m factory.autorun slot "${{ steps.claim.outputs.slot }}"
           fi
 
       - name: Keep the test video
-        if: always() && steps.claim.outputs.go == 'true' && steps.slot.outputs.mode == 'test'
+        if: always() && steps.claim.outputs.go == 'true' && steps.claim.outputs.mode == 'test'
         uses: actions/upload-artifact@v4
         with:
           name: test-video
@@ -164,7 +150,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet && exit 0
-          git commit -q -m "Run history: ${{ steps.slot.outputs.slot }} IST"
+          git commit -q -m "Run history: ${{ steps.claim.outputs.slot }} IST"
           for i in 1 2 3 4 5; do
             git pull -q --rebase origin autopilot-data 2>/dev/null || true
             git push -q origin HEAD:autopilot-data && exit 0

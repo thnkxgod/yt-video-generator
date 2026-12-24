@@ -1,10 +1,13 @@
 """Which India time a GitHub run is for, and whether another run already took it. Standard library only, so it
 can run before anything is installed.
 
-    python -m factory.claim 05:00      prints "go" and writes the claim, or prints "skip"
+    python -m factory.claim 05:00                  prints "go" and writes the claim, or prints "skip"
+    python -m factory.claim next "05:00,17:00"     the next time in the list that is due and free:
+                                                   prints "go HH:MM" and claims it, or prints "skip"
 
-GitHub starts scheduled runs late, sometimes by hours, so every time has two runs (about 3 hours and 1 hour early).
-The first one to start claims the time in the run history; the other one sees the claim and stops.
+A small check runs every 15 minutes. A time is due from LEAD_MIN minutes before it until LATE_MIN after it (GitHub
+sometimes starts runs late). The first check that finds it free claims it in the run history and makes its video;
+later checks see the claim and stop at once.
 """
 from datetime import datetime, timedelta, timezone
 import json
@@ -15,6 +18,8 @@ from pathlib import Path
 
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no summer time, so a fixed offset is exact
 CLAIM_HOURS = 8  # a claim older than this is from a run that died: the time is free again
+LEAD_MIN = 90    # a video takes about 20 minutes; the rest is room for GitHub starting checks late
+LATE_MIN = 120   # a time missed by more than this is skipped (the next one comes soon)
 
 
 def nearest(hhmm: str, now: float = None) -> float:
@@ -38,8 +43,34 @@ def taken(folder: Path, at: float) -> bool:
     return time.time() - record.get("started", 0) < CLAIM_HOURS * 3600 and record.get("status") != "failed"
 
 
+def times(text: str) -> list:
+    out = []
+    for part in str(text or "").replace(" ", ",").split(","):
+        bits = part.strip().split(":")
+        if len(bits) == 2 and bits[0].isdigit() and bits[1].isdigit() and int(bits[0]) < 24 and int(bits[1]) < 60:
+            out.append(f"{int(bits[0]):02d}:{int(bits[1]):02d}")
+    return sorted(set(out))
+
+
+def due(folder: Path, text: str, now: float = None) -> str:
+    """The earliest time in the list that is due now and not yet claimed, or ""."""
+    now = now or time.time()
+    found = []
+    for hhmm in times(text):
+        at = nearest(hhmm, now)
+        if at - LEAD_MIN * 60 <= now <= at + LATE_MIN * 60 and not taken(folder, at):
+            found.append((at, hhmm))
+    return min(found)[1] if found else ""
+
+
 def main(args: list) -> int:
     folder = Path(os.environ.get("AUTOPILOT_DIR") or "autopilot-data/runs")
+    if args and args[0] == "next":
+        hhmm = due(folder, args[1] if len(args) > 1 else "")
+        if not hhmm:
+            print("skip")
+            return 0
+        args = [hhmm]
     at = nearest(args[0])
     if taken(folder, at):
         print("skip")
@@ -49,7 +80,7 @@ def main(args: list) -> int:
     (folder / f"{int(at)}.json").write_text(json.dumps({
         "id": f"{int(at)}", "slot_at": at, "slot": when, "started": time.time(), "status": "claimed",
         "run": os.environ.get("GITHUB_RUN_ID", "")}, indent=1), encoding="utf-8")
-    print("go")
+    print(f"go {args[0]}")
     return 0
 
 
