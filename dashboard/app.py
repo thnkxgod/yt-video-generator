@@ -71,14 +71,33 @@ def _variable(name: str) -> str | None:
 
 
 def _set_variable(name: str, value: str) -> None:
+    """Creates or updates a repo variable. GitHub refuses empty values, so an empty one is deleted instead.
+    Right after a variable is made GitHub can still say "not found" (404) and then "already exists" (409) for a
+    few seconds, so both are tried again."""
     headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {TOKEN}", "User-Agent": "yt-news-dashboard"}
     url = f"https://api.github.com/repos/{REPO}/actions/variables"
-    res = requests.patch(f"{url}/{name}", headers=headers, json={"name": name, "value": value}, timeout=20)
-    if res.status_code == 404:
-        res = requests.post(url, headers=headers, json={"name": name, "value": value}, timeout=20)
-    if not res.ok:
-        raise RuntimeError(f"GitHub did not save {name} ({res.status_code}). The GITHUB_TOKEN needs the "
-                           "repository permission 'Variables: Read and write'.")
+    res = None
+    for attempt in range(4):
+        if not value:
+            res = requests.delete(f"{url}/{name}", headers=headers, timeout=20)
+            if res.status_code in (204, 404):
+                return
+        else:
+            res = requests.patch(f"{url}/{name}", headers=headers, json={"name": name, "value": value}, timeout=20)
+            if res.status_code == 404:
+                res = requests.post(url, headers=headers, json={"name": name, "value": value}, timeout=20)
+            if res.ok:
+                return
+        if res.status_code not in (404, 409, 500, 502, 503):
+            break
+        time.sleep(1.5 * (attempt + 1))
+    try:
+        said = res.json().get("message", "")
+    except ValueError:
+        said = res.text[:200]
+    hint = (" The GITHUB_TOKEN needs the repository permission 'Variables: Read and write'."
+            if res.status_code in (401, 403) else " Press Save again in a moment.")
+    raise RuntimeError(f"GitHub did not save {name} ({res.status_code} {said}).{hint}")
 
 
 def parse_times(text: str) -> list:
@@ -101,8 +120,18 @@ def settings() -> dict:
             "categories": cats, "editable": bool(TOKEN), "read_ok": times is not None, "why": why}
 
 
+MAX_CATEGORIES = 20
+
+
 def clean_categories(text: str) -> str:
-    return ", ".join(c for c in (" ".join(part.split()) for part in str(text or "").split(",")) if c)[:200]
+    """Comma list without blanks or repeats; whole categories only, never cut in the middle."""
+    seen, out = set(), []
+    for part in str(text or "").split(","):
+        cat = " ".join(part.split())[:60]
+        if cat and cat.lower() not in seen:
+            seen.add(cat.lower())
+            out.append(cat)
+    return ", ".join(out[:MAX_CATEGORIES])
 
 
 def _records(problems: list) -> list:
@@ -292,6 +321,8 @@ def save_settings():
         error = "Keep at least one time."
     elif mode == "categories" and not cats:
         error = "Type at least one category, or choose Random."
+    elif len([c for c in str(request.form.get("categories") or "").split(",") if c.strip()]) > MAX_CATEGORIES:
+        error = f"At most {MAX_CATEGORIES} categories."
     elif len(times) > MAX_TIMES:
         error = f"At most {MAX_TIMES} videos a day."
     else:
@@ -429,9 +460,9 @@ button.alt{background:transparent;color:var(--text);border:1px solid var(--line)
   <label class="opt"><input type="radio" name="mode" value="categories" {% if s.mode == 'categories' %}checked{% endif %} onchange="mode()">
     <span><b>From my categories</b><br><span class="mute">For each video the latest news of every category below is fetched,
     and the video is about the category with the most hyped story right now. Each video can be about a different one,
-    and the next video prefers another category than the one before.</span></span></label>
+    and the next video prefers another category than the one before. Up to 20 categories, separated by commas.</span></span></label>
   <div id="cats" style="margin:8px 0 0 28px">
-    <input name="categories" id="catbox" value="{{ s.categories }}" maxlength="200" placeholder="cricket, technology, space, human behavior" style="width:100%">
+    <input name="categories" id="catbox" value="{{ s.categories }}" maxlength="1300" placeholder="cricket, technology, space, human behavior" style="width:100%">
     <div style="margin-top:8px">{% for c in ['cricket', 'technology', 'space', 'human behavior', 'business', 'Bollywood', 'health', 'science', 'world news', 'mysteries'] %}
       <button type="button" class="alt chip" onclick="addCat('{{ c }}')">+ {{ c }}</button>{% endfor %}</div>
   </div>

@@ -6,6 +6,7 @@ Runs in two ways:
   * The app on an always-on PC, with Settings -> Auto news videos on. Never use both: each would upload its own video.
 Each video is made first, then held back and uploaded at its exact time.
 """
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -120,7 +121,7 @@ def categories() -> list:
     """The topic setting as a list: "cricket, technology, business" is three categories. Empty: the top news."""
     text = str(config.settings().get("auto_news_topic") or "")
     found = [" ".join(part.split()) for part in re.split(r"[,;|\n]+", text)]
-    return list(dict.fromkeys(c for c in found if c))[:10]
+    return list(dict.fromkeys(c for c in found if c))[:20]
 
 
 def pick_story() -> dict:
@@ -138,29 +139,34 @@ def pick_story() -> dict:
         # the same event is often told with other words: half the words shared means the same story
         return all(len(words & old) < 0.5 * max(1, min(len(words), len(old))) for old in used)
 
-    per_cat = {}
-    for cat in cats:
+    def fetch(cat):
         try:
-            found = news.top(cat, count=20 if len(cats) == 1 else 10)
+            return cat, news.top(cat, count=20 if len(cats) == 1 else 10)
         except RuntimeError as exc:  # one quiet category must not stop the video
             logs.add("autopilot", f"No news for category '{cat}': {exc}", level="warning")
-            continue
-        buzz = sum(1 for st in found if st.get("time", 0) > time.time() - 86400)  # news on it in the last day
-        found = [dict(st, category=cat, buzz=buzz) for st in found if fresh(st)]
-        # a story with a direct link can be read in full and has photos; Google-only headlines come after
-        found.sort(key=lambda st: bool(st.get("headline_only")))
-        if found:
-            per_cat[cat] = found
+            return cat, []
+
+    per_cat = {}
+    with ThreadPoolExecutor(max_workers=4) as pool:  # several categories at once, gently for the news sites
+        for cat, found in pool.map(fetch, cats):
+            buzz = sum(1 for st in found if st.get("time", 0) > time.time() - 86400)  # news on it in the last day
+            found = [dict(st, category=cat, buzz=buzz) for st in found if fresh(st)]
+            # a story with a direct link can be read in full and has photos; Google-only headlines come after
+            found.sort(key=lambda st: bool(st.get("headline_only")))
+            if found:
+                per_cat[cat] = found
     if not per_cat:
         raise RuntimeError("No fresh news story was found" + (f" for: {', '.join(cats)}" if cats != [""] else "") +
                            " (every story found was used recently, or the news sites did not answer).")
     if len(per_cat) > 1 and last in per_cat:
         per_cat.pop(last)  # variety: not the same category twice in a row
+    # the busiest categories first, one story from each, then second stories, so every category has a chance
+    ranked = sorted(per_cat.values(), key=lambda v: -v[0]["buzz"])
     choices, depth = [], 0
-    while len(choices) < 12 and any(depth < len(v) for v in per_cat.values()):
-        choices += [v[depth] for v in per_cat.values() if depth < len(v)]  # a few from every category
+    while len(choices) < 15 and any(depth < len(v) for v in ranked):
+        choices += [v[depth] for v in ranked if depth < len(v)]
         depth += 1
-    return _best(choices[:12])
+    return _best(choices[:15])
 
 
 def _best(choices: list) -> dict:
