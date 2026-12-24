@@ -77,6 +77,8 @@ def _dead(record: dict) -> bool:
     if time.time() - record.get("started", 0) > CLAIM_HOURS * 3600:
         return True
     run = record.get("rescue_run") if record.get("status") == "rescuing" else record.get("run")
+    if not run and time.time() > float(record.get("upload_at") or record.get("slot_at", 0)) + 45 * 60:
+        return True  # no run number to ask (older records): 45 minutes past its time and still not online
     return not _alive(run)
 
 
