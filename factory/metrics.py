@@ -59,6 +59,7 @@ class Sampler:
 
     def __init__(self):
         self.job = ""
+        self.on_step = None  # called with each new step's name (the run reports it live)
         self.mem_peak = self.cpu_peak = 0.0
         self.cpu_sum = self.samples = 0
         self.steps: list = []  # [name, started, ended]
@@ -92,6 +93,11 @@ class Sampler:
             if self.steps:
                 self.steps[-1][2] = time.time()
             self.steps.append([name, time.time(), 0])
+            if self.on_step:
+                try:
+                    self.on_step(name)
+                except Exception:  # reporting must never stop the video
+                    pass
 
     def mark(self, name: str):
         """A step the progress messages do not show, such as waiting for the upload time."""

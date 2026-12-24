@@ -201,7 +201,43 @@ def _when(stamp) -> str:
     return datetime.fromtimestamp(stamp, IST).strftime("%d %b, %I:%M %p") if stamp else "-"
 
 
-def _slots_today(records: list, now: float, times: list) -> list:
+def explain(rec: dict, now: float, at: float = 0, lead_h: float = 2) -> dict:
+    """Plain-words status of one video: label, colour (tone) and a detail line."""
+    hhmm = lambda t: datetime.fromtimestamp(t, IST).strftime("%H:%M")
+    if not rec:
+        if at and now < at - lead_h * 3600:
+            return {"label": "Scheduled", "tone": "grey", "detail": f"making starts about {hhmm(at - lead_h * 3600)}"}
+        if at and now < at + 1800:
+            return {"label": "Pending", "tone": "yellow", "detail": "starts at the next 15-minute check"}
+        return {"label": "Missed", "tone": "red", "detail": "no run took this time"}
+    status, stage = rec.get("status", ""), rec.get("stage", "")
+    at = rec.get("slot_at", at)
+    if rec.get("test"):
+        return {"label": "Test video", "tone": "grey", "detail": "made only, never uploaded"}
+    if status == "uploaded":
+        late = (rec.get("uploaded_at", at) - at) / 60
+        where = ", ".join(PLATFORMS.get(p, p) for p in (rec.get("links") or {}))
+        if late > 10:
+            return {"label": f"Online, {late:.0f} min late", "tone": "yellow",
+                    "detail": ("rescued from its backup · " if rec.get("rescued") else "") + where}
+        return {"label": "Online", "tone": "green", "detail": f"at {hhmm(rec.get('uploaded_at', at))} on {where}"}
+    if status == "failed":
+        return {"label": "Failed", "tone": "red", "detail": (stage + " · " if stage else "") + (rec.get("error") or "")[:200]}
+    labels = {"claimed": ("Starting", "picking the news story"), "made": ("Render complete", "video ready"),
+              "waiting": ("Ready, waiting", f"uploads at {hhmm(at)} IST"), "uploading": ("Uploading", stage or "uploading"),
+              "rescuing": ("Uploading late", stage or "uploading the backup copy")}
+    label, detail = labels.get(status, ("Making", stage or "working"))
+    if status == "making" and "Rendering" in stage:
+        label = "Rendering"
+    if status == "making" and stage:
+        detail = stage
+    quiet = (now - rec.get("stage_at", rec.get("started", now))) / 60
+    if status not in ("waiting",) and quiet > 40:
+        detail += f" · no update for {quiet:.0f} min"
+    return {"label": label, "tone": "blue", "detail": detail}
+
+
+def _slots_today(records: list, now: float, times: list, lead_h: float = 2) -> list:
     today = datetime.fromtimestamp(now, IST).date()
     out = []
     for part in times:
@@ -210,17 +246,11 @@ def _slots_today(records: list, now: float, times: list) -> list:
             continue
         at = datetime(today.year, today.month, today.day, int(found[1]), int(found[2]), tzinfo=IST).timestamp()
         rec = next((r for r in records if r.get("id") == str(int(at))), None)
-        if rec:
-            state = rec.get("status", "?")
-        elif at > now + 3600:
-            state = "later today"
-        elif at > now - 1800:
-            state = "starting soon"
-        elif not any(not r.get("test") and r.get("slot_at", 0) <= at for r in records):
-            state = "before the first run"
-        else:
-            state = "MISSED (no run)"
-        out.append({"time": f"{int(found[1]):02d}:{found[2]}", "at": at, "state": state, "rec": rec})
+        info = explain(rec, now, at, lead_h)
+        state = info["label"]
+        if not rec and state == "Missed" and not any(not r.get("test") and r.get("slot_at", 0) <= at for r in records):
+            state, info = "Before the first run", {"label": "Before the first run", "tone": "grey", "detail": ""}
+        out.append({"time": f"{int(found[1]):02d}:{found[2]}", "at": at, "state": state, "rec": rec, "info": info})
     return out
 
 
@@ -269,9 +299,24 @@ def data() -> dict:
                   for e in (r.get("logs") or []) if e.get("level") == "error" and e.get("time", 0) > now - 7 * 86400]
         errors.sort(key=lambda e: e.get("time", 0), reverse=True)
         conf = settings()
-        slots = _slots_today(records, now, conf["times"])
+        slots = _slots_today(records, now, conf["times"], conf["lead"])
+        for r in records:
+            r["info"] = explain(r, now, r.get("slot_at", 0), conf["lead"])
+        by_run = {}
+        for r in records:
+            for key in ("run", "rescue_run"):
+                if r.get(key):
+                    by_run[str(r[key])] = r
+        for run in runs:
+            rec = by_run.get(str(run["id"]))
+            if rec:
+                run["doing"] = f"{rec.get('slot', '')}: {rec['info']['label']}" + (f" · {rec['info']['detail']}" if rec["info"]["detail"] else "")
+            elif run["status"] != "completed":
+                run["doing"] = "Checking what is due"
+            else:
+                run["doing"] = "Report and clean-up" if run["event"] == "schedule" else ""
         recent = [r for r in real if r.get("slot_at", 0) <= now][:3]
-        missed = [s for s in slots if s["state"].startswith("MISSED")]
+        missed = [s for s in slots if s["state"] == "Missed"]
         if (recent and recent[0].get("status") == "failed") or missed:
             health, why = "red", "The last video failed or a time was missed."
         elif any(r.get("error") for r in recent) or any(r["conclusion"] == "failure" for r in runs[:3]):
@@ -395,6 +440,9 @@ main{max-width:1180px;margin:auto;padding:20px}h1{font-size:20px;margin:0}h2{fon
 .green{background:var(--green)}.yellow{background:var(--yellow)}.red{background:var(--red)}.grey{background:var(--grey)}
 .big{font-size:26px;font-weight:700}table{width:100%;border-collapse:collapse}td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{color:var(--mute);font-weight:500}a{color:var(--accent)}.pill{padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line);white-space:nowrap}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid}
+.t-green{color:var(--green);border-color:var(--green)}.t-blue{color:var(--accent);border-color:var(--accent)}
+.t-yellow{color:var(--yellow);border-color:var(--yellow)}.t-red{color:var(--red);border-color:var(--red)}.t-grey{color:var(--mute);border-color:var(--line)}
 .s-uploaded,.s-success{color:var(--green)}.s-failed,.s-failure,.s-MISSED{color:var(--red)}.s-waiting,.s-making,.s-in_progress,.s-queued{color:var(--yellow)}
 .bar{display:flex;height:18px;border-radius:6px;overflow:hidden;background:#222}.bar span{display:block;height:100%}
 pre{white-space:pre-wrap;word-break:break-word;background:#0b0d12;border:1px solid var(--line);padding:8px;border-radius:8px;max-height:280px;overflow:auto;font-size:12px}
@@ -412,7 +460,7 @@ details summary{cursor:pointer}.kv td:first-child{color:var(--mute);width:48%}
     <div class="mute">uploaded · {{ d.week.failed }} failed{% if d.week.avg_make_min %} · {{ d.week.avg_make_min }} min to make on average{% endif %}</div>
     <div style="margin-top:8px">{% for p, n in d.week.platforms.items() %}<span class="pill">{{ PLATFORMS[p] }} {{ n }}</span> {% endfor %}</div></div>
   <div class="card"><h2>Today (IST) · {{ d.settings.times | length }} videos a day <a href="/settings" style="font-size:12px;font-weight:400">change</a></h2><table>{% for s in d.slots %}<tr><td>{{ s.time }}</td>
-    <td class="s-{{ s.state.split(' ')[0] }}">{{ s.state }}</td><td>{% if s.rec %}{% for p, u in (s.rec.links or {}).items() %}{% if safe(u) %}<a href="{{ safe(u) }}" rel="noreferrer">{{ PLATFORMS.get(p, p) }}</a> {% endif %}{% endfor %}{% endif %}</td></tr>{% endfor %}</table></div>
+    <td><span class="tag t-{{ s.info.tone }}">{{ s.info.label }}</span>{% if s.info.detail %}<div class="mute" style="font-size:12px">{{ s.info.detail }}</div>{% endif %}</td><td>{% if s.rec %}{% for p, u in (s.rec.links or {}).items() %}{% if safe(u) %}<a href="{{ safe(u) }}" rel="noreferrer">{{ PLATFORMS.get(p, p) }}</a> {% endif %}{% endfor %}{% endif %}</td></tr>{% endfor %}</table></div>
   {% set m = d.latest.metrics if d.latest else None %}
   <div class="card"><h2>Last run's machine (GitHub)</h2>{% if m %}<table class="kv">
     <tr><td>Machine</td><td>{{ m.machine }} · {{ m.cpu_count }} CPUs</td></tr>
@@ -443,15 +491,15 @@ details summary{cursor:pointer}.kv td:first-child{color:var(--mute);width:48%}
 <td>{{ r.title or r.story or '-' }}{% if r.why %}<div class="mute">Why this story: {{ r.why }}</div>{% endif %}
 {% if safe(r.story_url) %}<div class="mute"><a href="{{ safe(r.story_url) }}" rel="noreferrer">{{ r.source or 'news source' }}</a></div>{% endif %}
 {% if r.error %}<div class="s-failed">{{ r.error }}</div>{% endif %}</td>
-<td class="s-{{ (r.status or '').split(' ')[0] }}">{{ r.status }}{% if r.made and r.started %}<div class="mute">made in {{ ((r.made - r.started) / 60) | round(1) }} min</div>{% endif %}</td>
+<td><span class="tag t-{{ r.info.tone }}">{{ r.info.label }}</span><div class="mute" style="font-size:12px">{{ r.info.detail }}</div>{% if r.made and r.started %}<div class="mute">made in {{ ((r.made - r.started) / 60) | round(1) }} min</div>{% endif %}</td>
 <td>{% for p, u in (r.links or {}).items() %}{% if safe(u) %}<a href="{{ safe(u) }}" rel="noreferrer">{{ PLATFORMS.get(p, p) }}</a><br>{% endif %}{% endfor %}</td></tr>
 {% else %}<tr><td colspan="4" class="mute">No videos yet.</td></tr>{% endfor %}</table></div>
 
 <div class="card"><h2>Errors (last 7 days)</h2>{% for e in d.errors %}<details><summary><span class="s-failed">{{ when(e.time) }}</span> · {{ e.area }} · {{ e.message }}</summary>
 <p class="mute">Video: {{ e.run }} · {{ e.story }}</p>{% if e.detail %}<pre>{{ e.detail }}</pre>{% endif %}</details>{% else %}<p class="mute">No errors.</p>{% endfor %}</div>
 
-<div class="card"><h2>GitHub runs</h2><table><tr><th>Started (IST)</th><th>Trigger</th><th>Result</th><th>Minutes</th></tr>
-{% for r in d.runs %}<tr><td>{{ when(r.started) }}</td><td>{{ r.event }}</td>
+<div class="card"><h2>GitHub runs</h2><table><tr><th>Started (IST)</th><th>What it is doing</th><th>Result</th><th>Minutes</th></tr>
+{% for r in d.runs %}<tr><td>{{ when(r.started) }}</td><td>{{ r.doing or r.event }}</td>
 <td class="s-{{ r.conclusion or r.status }}">{% if r.url %}<a href="{{ r.url }}" rel="noreferrer">{{ r.conclusion or r.status }}</a>{% else %}{{ r.conclusion or r.status }}{% endif %}</td><td>{{ r.minutes }}</td></tr>
 {% else %}<tr><td colspan="4" class="mute">No runs yet.</td></tr>{% endfor %}</table></div>
 </main></body></html>"""
