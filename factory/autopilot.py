@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 import re
+import subprocess
 import threading
 import time
 import traceback
@@ -84,6 +85,33 @@ def prune() -> int:
     return removed
 
 
+def _git(*args) -> bool:
+    """Runs git in the history folder's own repository (on GitHub, the autopilot-data clone). Never raises."""
+    repo = _history_dir().parent
+    if not (repo / ".git").exists():
+        return False
+    try:
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _sync_history() -> None:
+    """Takes the stories other runs picked meanwhile (several runs can make videos at the same time)."""
+    _git("pull", "-q", "--rebase", "origin", "autopilot-data")
+
+
+def _share_history(message: str) -> None:
+    """Pushes this run's record at once, so a run starting now does not pick the same story."""
+    _git("add", "-A")
+    if not _git("commit", "-q", "-m", message):
+        return
+    for _ in range(4):
+        if _git("push", "-q", "origin", "HEAD:autopilot-data"):
+            return
+        _sync_history()
+
+
 def _key(title: str) -> set:
     return {w for w in re.findall(r"\w{3,}", title.lower())}
 
@@ -91,6 +119,7 @@ def _key(title: str) -> set:
 def pick_story() -> dict:
     """The most important story of the moment that no recent auto video was about."""
     topic = str(config.settings().get("auto_news_topic") or "").strip()
+    _sync_history()
     stories = news.top(topic, count=20)
     used = [_key(r.get("story", "")) for r in history()
             if r.get("slot_at", 0) > time.time() - 4 * 86400 and not r.get("test")]
@@ -154,6 +183,8 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
         record.update(story=story["title"], story_url=story.get("url", ""), source=story.get("source", ""),
                       why=story.get("why", ""))
         save(record)
+        if upload:
+            _share_history(f"Story for {record['slot']}")
         job_id = store.create_job(story["title"])["id"]
         record["job"] = job_id
         sampler.job = job_id
