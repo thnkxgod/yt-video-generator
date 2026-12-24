@@ -20,7 +20,12 @@ from pathlib import Path
 from . import config, logs, metrics, news, pipeline, store
 
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no summer time, so a fixed offset is exact
-KEEP_DAYS = 30
+def keep_days() -> float:
+    """How long run records, logs and test videos are kept: repo variable AUTO_NEWS_KEEP_DAYS (1 to 7, default 3)."""
+    try:
+        return min(7.0, max(1.0, float(os.environ.get("AUTO_NEWS_KEEP_DAYS") or 3)))
+    except ValueError:
+        return 3.0
 _lock = threading.Lock()
 
 
@@ -73,14 +78,14 @@ def _save(record: dict) -> None:
 
 
 def prune() -> int:
-    """Drops records older than KEEP_DAYS, by their own date (a fresh clone gives every file a new file date)."""
+    """Drops records older than keep_days(), by their own date (a fresh clone gives every file a new file date)."""
     removed = 0
     for path in _history_dir().glob("*.json"):
         try:
             when = json.loads(path.read_text(encoding="utf-8")).get("slot_at", 0)
         except (OSError, ValueError):
             when = 0
-        if when < time.time() - KEEP_DAYS * 86400:
+        if when < time.time() - keep_days() * 86400:
             path.unlink(missing_ok=True)
             removed += 1
     return removed
@@ -228,7 +233,8 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
         store.update_job(job_id, started=time.time())
         pipeline.build(job_id)
         job = store.get_job(job_id)
-        record.update(title=job.get("title", ""), seconds=job.get("seconds"), made=time.time())
+        record.update(title=job.get("title", ""), description=job.get("description", ""), seconds=job.get("seconds"),
+                      made=time.time())
         record["video"] = str(config.JOBS / job_id / "video.mp4")
         if not upload:
             record["status"] = "made (test, not uploaded)"

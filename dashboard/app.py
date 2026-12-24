@@ -117,7 +117,16 @@ def settings() -> dict:
     mode = _variable("AUTO_NEWS_MODE") or ("categories" if topic else "random")
     cats = _variable("AUTO_NEWS_CATEGORIES") or topic
     return {"times": parse_times(times) if times else parse_times(DEFAULT_TIMES), "topic": topic, "mode": mode,
-            "categories": cats, "editable": bool(TOKEN), "read_ok": times is not None, "why": why}
+            "categories": cats, "lead": _number(_variable("AUTO_NEWS_LEAD_HOURS"), 2, 1, 5),
+            "keep": _number(_variable("AUTO_NEWS_KEEP_DAYS"), 3, 1, 7),
+            "editable": bool(TOKEN), "read_ok": times is not None, "why": why}
+
+
+def _number(text, default: int, low: int, high: int) -> int:
+    try:
+        return int(min(high, max(low, int(float(text)))))
+    except (TypeError, ValueError):
+        return default
 
 
 MAX_CATEGORIES = 20
@@ -302,7 +311,7 @@ def guard():
 @app.get("/settings")
 def settings_page():
     return render_template_string(SETTINGS_PAGE, s=settings(), saved=request.args.get("saved"), error="", repo=REPO,
-                                  max_times=MAX_TIMES)
+                                  max_times=MAX_TIMES, cleaned=request.args.get("cleaned", ""))
 
 
 @app.post("/settings")
@@ -315,6 +324,8 @@ def save_settings():
     mode = "categories" if request.form.get("mode") == "categories" else "random"
     cats = clean_categories(request.form.get("categories"))
     topic = cats if mode == "categories" else ""  # what the GitHub runs read
+    lead = _number(request.form.get("lead"), 2, 1, 5)
+    keep = _number(request.form.get("keep"), 3, 1, 7)
     error = ""
     if not TOKEN:
         error = "Add a GITHUB_TOKEN on Render (see the note below) so the dashboard can save."
@@ -332,14 +343,29 @@ def save_settings():
             _set_variable("AUTO_NEWS_MODE", mode)
             _set_variable("AUTO_NEWS_CATEGORIES", cats)  # kept while Random is chosen
             _set_variable("AUTO_NEWS_TOPIC", topic)
+            _set_variable("AUTO_NEWS_LEAD_HOURS", str(lead))
+            _set_variable("AUTO_NEWS_KEEP_DAYS", str(keep))
             with _lock:
                 _cache["at"] = 0  # the next page shows the new schedule
             return redirect("/settings?saved=1", 303)
         except (RuntimeError, requests.RequestException) as exc:
             error = str(exc)
     return render_template_string(SETTINGS_PAGE, s={"times": times, "topic": topic, "mode": mode, "categories": cats,
-                                                    "editable": bool(TOKEN), "read_ok": True},
+                                                    "lead": lead, "keep": keep, "editable": bool(TOKEN), "read_ok": True},
                                   saved="", error=error, repo=REPO, max_times=MAX_TIMES), 400
+
+
+@app.post("/cleanup")
+def cleanup_now():
+    origin = request.headers.get("Origin") or request.headers.get("Referer") or ""
+    if urlparse(origin).netloc != request.host:
+        return Response("Refused: the request did not come from this dashboard.", 403)
+    if not TOKEN:
+        return redirect("/settings?cleaned=notoken", 303)
+    res = requests.post(f"https://api.github.com/repos/{REPO}/actions/workflows/{WORKFLOW}/dispatches", timeout=20,
+                        headers={"Accept": "application/vnd.github+json", "Authorization": f"Bearer {TOKEN}"},
+                        json={"ref": "main", "inputs": {"slot": "00:00", "mode": "cleanup"}})
+    return redirect(f"/settings?cleaned={'1' if res.status_code == 204 else res.status_code}", 303)
 
 
 @app.get("/healthz")
@@ -438,13 +464,15 @@ SETTINGS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><m
 main{max-width:640px;margin:auto;padding:20px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
 h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px}.mute{color:var(--mute)}a{color:var(--accent)}
 input{background:#0b0d12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
-input[type=time]{width:140px}.opt{display:flex;gap:10px;align-items:flex-start;margin:10px 0;cursor:pointer}
+input[type=time]{width:140px}select{background:#0b0d12;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}.opt{display:flex;gap:10px;align-items:flex-start;margin:10px 0;cursor:pointer}
 .opt input{margin-top:5px}.chip{padding:4px 10px;font-size:13px;margin:0 4px 6px 0;border-radius:999px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}
 button{background:var(--accent);color:#0b0d12;border:0;border-radius:8px;padding:9px 16px;font:600 14px system-ui;cursor:pointer}
 button.alt{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:400}.ok{color:var(--green)}.bad{color:var(--red)}
 </style></head><body><main>
 <div style="display:flex;justify-content:space-between;align-items:center"><h1>Settings</h1><a href="/">Back to dashboard</a></div>
-{% if saved %}<p class="ok">Saved. GitHub uses the new times from its next check (within 15 minutes).</p>{% endif %}
+{% if saved %}<p class="ok">Saved. GitHub uses the new settings from its next check (within 15 minutes).</p>{% endif %}
+{% if cleaned == '1' %}<p class="ok">Clean-up started on GitHub: old data is gone in about 2 minutes.</p>
+{% elif cleaned %}<p class="bad">The clean-up could not be started ({{ cleaned }}). The GITHUB_TOKEN needs "Actions: Read and write".</p>{% endif %}
 {% if error %}<p class="bad">{{ error }}</p>{% endif %}
 {% if not s.read_ok %}<p class="bad">The saved schedule could not be read from GitHub; showing the default.
 {% if s.why %}<br>Reason: {{ s.why }}{% endif %}</p>{% endif %}
@@ -467,9 +495,23 @@ button.alt{background:transparent;color:var(--text);border:1px solid var(--line)
     <div style="margin-top:8px">{% for c in ['cricket', 'technology', 'space', 'human behavior', 'business', 'Bollywood', 'health', 'science', 'world news', 'mysteries'] %}
       <button type="button" class="alt chip" onclick="addCat('{{ c }}')">+ {{ c }}</button>{% endfor %}</div>
   </div>
+  <h2 style="margin-top:18px">Make each video early</h2>
+  <p class="mute">Making starts this long before its upload time; the finished video waits and goes online exactly on time.
+  Earlier is safer when GitHub starts late; later means fresher news. GitHub allows at most 5 hours.</p>
+  <select name="lead">{% for h in range(1, 6) %}<option value="{{ h }}" {% if h == s.lead %}selected{% endif %}>{{ h }} hour{{ 's' if h > 1 }} before</option>{% endfor %}</select>
+  <h2 style="margin-top:18px">Keep old data for</h2>
+  <p class="mute">Every night, run records, GitHub run logs and test videos older than this are deleted.
+  Videos on YouTube, Facebook and Instagram are never deleted.</p>
+  <select name="keep">{% for d in range(1, 8) %}<option value="{{ d }}" {% if d == s.keep %}selected{% endif %}>{{ d }} day{{ 's' if d > 1 }}</option>{% endfor %}</select>
   <p style="margin-top:16px"><button {% if not s.editable %}disabled title="Needs GITHUB_TOKEN"{% endif %}>Save</button></p>
   {% if not s.editable %}<p class="mute">To save from here, add <b>GITHUB_TOKEN</b> in Render → this service → Environment: a GitHub
   fine-grained token for {{ repo }} with the repository permission <b>Variables: Read and write</b>.</p>{% endif %}
+</form>
+<form method="post" action="/cleanup" class="card" onsubmit="return confirm('Delete run records, GitHub logs and test videos older than {{ s.keep }} day(s) now? Uploaded videos stay.')">
+  <h2>Clear old data now</h2>
+  <p class="mute">Deletes, right now, everything older than {{ s.keep }} day{{ 's' if s.keep > 1 }} (the setting above): run records,
+  GitHub run logs and test videos. It also happens by itself every night after the daily report.</p>
+  <button class="alt" {% if not s.editable %}disabled{% endif %}>Clear old data now</button>
 </form>
 <script>
 function useCats(){document.querySelector('input[name=mode][value=categories]').checked=true;mode()}

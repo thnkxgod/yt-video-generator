@@ -8,7 +8,7 @@ name: Auto news videos
 # change them from the dashboard (Settings) or in GitHub: Settings -> Secrets and variables -> Actions -> Variables.
 # One video goes online at each time, so the number of times is the number of videos a day.
 #
-# A short check runs every 15 minutes. When a time is due (from 90 minutes before it), the check claims it in the
+# A short check runs every 15 minutes. When a time is due (from AUTO_NEWS_LEAD_HOURS before it, default 2), it claims it in the
 # run history (factory/claim.py), makes the video, holds it and uploads it at its time; later checks see the claim
 # and stop within seconds. GitHub sometimes starts scheduled runs late, which the 90 minutes leave room for.
 on:
@@ -22,19 +22,22 @@ on:
         required: true
         default: "05:00"
       mode:
-        description: "test = only make the video (download it from the run), upload = really upload it, report = send today's report mail now"
+        description: "test = only make the video (download it from the run), upload = really upload it, report = send today's report mail now, cleanup = delete old data now"
         required: true
         default: test
         type: choice
-        options: [test, upload, report]
+        options: [test, upload, report, cleanup]
 
 permissions:
   contents: write   # saves the run history to the autopilot-data branch
+  actions: write    # the nightly clean-up deletes old runs, logs and test videos
 
 env:
   FACTORY_SERVER: "1"
   AUTO_NEWS_TIMES: ${{ vars.AUTO_NEWS_TIMES || '05:00,06:00,17:00,18:00,18:35' }}
   AUTO_NEWS_TOPIC: ${{ vars.AUTO_NEWS_TOPIC }}
+  AUTO_NEWS_LEAD_HOURS: ${{ vars.AUTO_NEWS_LEAD_HOURS || '2' }}
+  AUTO_NEWS_KEEP_DAYS: ${{ vars.AUTO_NEWS_KEEP_DAYS || '3' }}
   NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
   FACTORY_SETTINGS_B64: ${{ secrets.FACTORY_SETTINGS_B64 }}
   YOUTUBE_TOKEN_B64: ${{ secrets.YOUTUBE_TOKEN_B64 }}
@@ -42,9 +45,9 @@ env:
 
 jobs:
   video:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'report') || (github.event_name == 'schedule' && github.event.schedule != '30 15 * * *')
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'report' && inputs.mode != 'cleanup') || (github.event_name == 'schedule' && github.event.schedule != '30 15 * * *')
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 355   # GitHub's limit is 360: up to 5 hours of holding plus making
     steps:
       - uses: actions/checkout@v4
 
@@ -167,7 +170,7 @@ jobs:
           python -m factory.autorun broken "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   status:
-    if: github.event.schedule == '30 15 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'report')
+    if: github.event.schedule == '30 15 * * *' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'report' || inputs.mode == 'cleanup'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -183,25 +186,28 @@ jobs:
       - name: Install
         run: pip install -q -r requirements.txt
       - name: Daily report mail (21:00 IST)
+        if: inputs.mode != 'cleanup'
         env:
           FACTORY_DATA: ${{ runner.temp }}/data
           AUTOPILOT_DIR: autopilot-data/runs
         run: |
           python -m factory.autorun setup
           python -m factory.autorun daily ${{ inputs.mode == 'report' && 'now' || '' }}
-      - name: Clean up old history (records older than 30 days were removed above)
+      - name: Delete old data (run records, GitHub runs with their logs, test videos)
         env:
           FACTORY_DATA: ${{ runner.temp }}/data
           AUTOPILOT_DIR: autopilot-data/runs
-        run: python -m factory.autorun prune
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m factory.autorun cleanup
       - name: Save, and keep the history branch small
         run: |
           cd autopilot-data
           [ -d .git ] || exit 0
           git config user.name "auto-news-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # every Sunday the branch is rebuilt as one commit, so old run files do not pile up in git history
-          if [ "$(date -u +%u)" = "7" ]; then
+          # every 3rd day (and on a clean-up asked for by hand) the branch is rebuilt as one commit,
+          # so deleted run files do not stay in git history
+          if [ $(( 10#$(date -u +%j) % 3 )) = 0 ] || [ "${{ inputs.mode }}" = "cleanup" ]; then
             git checkout -q --orphan fresh && git add -A && git commit -q -m "History (rebuilt $(date -u +%F))"
             git push -q -f origin HEAD:autopilot-data && exit 0
           fi

@@ -34,7 +34,7 @@ def ready() -> bool:
     return bool(account.get("SMTP_EMAIL") and account.get("SMTP_APP_PASSWORD") and recipient())
 
 
-def send(subject: str, body: str, account: dict = None) -> None:
+def send(subject: str, body: str, account: dict = None, html: str = "") -> None:
     """Raises RuntimeError with a plain reason when the mail could not be sent."""
     account = account or keys.first("email")
     sender, password = account.get("SMTP_EMAIL", "").strip(), account.get("SMTP_APP_PASSWORD", "").replace(" ", "")
@@ -46,6 +46,8 @@ def send(subject: str, body: str, account: dict = None) -> None:
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"] = subject, f"YT Video Generator <{sender}>", to
     msg.set_content(body)
+    if html:
+        msg.add_alternative(html, subtype="html")  # mail apps show this; the plain text is the fallback
     errors = []
     for port in (465, 587):  # some hosts close one of the two
         try:
@@ -183,9 +185,7 @@ def daily_text(day: datetime) -> str:
     """The day's report: every video, its topic, where it went online, and what went wrong."""
     from . import autopilot, pipeline  # both import this module
 
-    start, end = day.timestamp(), (day + timedelta(days=1)).timestamp()
-    runs = sorted((r for r in autopilot.history() if start <= r.get("slot_at", 0) < end and not r.get("test")
-                   and str(r.get("id", "")).isdigit()), key=lambda r: r["slot_at"])
+    runs = _day_runs(day)
     planned = [t for t in str(config.settings().get("auto_news_times") or "").split(",") if t.strip()]
     made = [r for r in runs if r.get("made")]
     up = [r for r in runs if r.get("status") == "uploaded"]
@@ -200,6 +200,8 @@ def daily_text(day: datetime) -> str:
         lines.append(f"{n}. {when} | {r.get('status', '?')} | {r.get('title') or r.get('story') or '(no story picked)'}")
         if r.get("category"):
             lines.append(f"   Category: {r['category']}")
+        if r.get("description"):
+            lines.append("   Description: " + r["description"].replace("\n", " ")[:400])
         if r.get("story") and r.get("story") != r.get("title"):
             lines.append(f"   News story: {r['story']}")
         for p, url in (r.get("links") or {}).items():
@@ -222,6 +224,89 @@ def daily_text(day: datetime) -> str:
     return "\n".join(lines)
 
 
+def _day_runs(day: datetime) -> list:
+    from . import autopilot
+    start, end = day.timestamp(), (day + timedelta(days=1)).timestamp()
+    return sorted((r for r in autopilot.history() if start <= r.get("slot_at", 0) < end and not r.get("test")
+                   and str(r.get("id", "")).isdigit()), key=lambda r: r["slot_at"])
+
+
+def daily_html(day: datetime) -> str:
+    """The same report as daily_text, laid out for a mail app. Every text from news or AI is escaped."""
+    from html import escape
+    from . import pipeline
+
+    runs = _day_runs(day)
+    planned = [t.strip() for t in str(config.settings().get("auto_news_times") or "").split(",") if t.strip()]
+    now = datetime.now(IST)
+    done = {datetime.fromtimestamp(r["slot_at"], IST).strftime("%H:%M") for r in runs}
+    missed = [t for t in planned if t not in done and (day.date() < now.date() or t < now.strftime("%H:%M"))]
+    up = sum(r.get("status") == "uploaded" for r in runs)
+    bad = [r for r in runs if r.get("status") == "failed" or r.get("error")]
+    counts = {p: sum(1 for r in runs if (r.get("links") or {}).get(p)) for p in pipeline.PLATFORMS}
+    colour = {"uploaded": "#1f9d55", "failed": "#d64545"}
+    ok = not bad and not missed and bool(runs)
+    safe = lambda u: escape(u) if isinstance(u, str) and u.startswith(("https://", "http://")) else ""
+
+    def tile(label, value, tint="#111827"):
+        return (f'<td style="padding:10px 14px;background:#f3f4f6;border-radius:10px;text-align:center">'
+                f'<div style="font-size:22px;font-weight:700;color:{tint}">{value}</div>'
+                f'<div style="font-size:12px;color:#6b7280">{label}</div></td>')
+
+    cards = []
+    for r in runs:
+        when = datetime.fromtimestamp(r["slot_at"], IST).strftime("%I:%M %p")
+        status = r.get("status", "?")
+        links = " &nbsp;·&nbsp; ".join(
+            f'<a href="{safe(u)}" style="color:#2563eb;text-decoration:none;font-weight:600">{escape(pipeline.PLATFORMS.get(p, p))}</a>'
+            for p, u in (r.get("links") or {}).items() if safe(u))
+        desc = escape(r.get("description") or "").replace("\n", "<br>")
+        cards.append(f"""
+<div style="border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;margin:0 0 12px">
+  <div style="font-size:13px;color:#6b7280">{when} IST
+    <span style="float:right;color:{colour.get(status, '#b7791f')};font-weight:700;text-transform:uppercase">{escape(status)}</span></div>
+  <div style="font-size:16px;font-weight:700;margin:6px 0;color:#111827">{escape(r.get('title') or r.get('story') or '(no story picked)')}</div>
+  {f'<div style="font-size:12px;margin-bottom:6px"><span style="background:#eef2ff;color:#4338ca;padding:2px 8px;border-radius:999px">{escape(r["category"])}</span></div>' if r.get('category') else ''}
+  {f'<div style="font-size:14px;color:#374151;margin:6px 0">{desc}</div>' if desc else ''}
+  {f'<div style="font-size:12px;color:#6b7280;margin:6px 0">News story: {escape(r["story"])}</div>' if r.get('story') and r.get('story') != r.get('title') else ''}
+  {f'<div style="font-size:12px;color:#6b7280;margin:6px 0">Why this story: {escape(r["why"])}</div>' if r.get('why') else ''}
+  <div style="margin-top:8px;font-size:14px">{links or '<span style="color:#6b7280">Not online</span>'}</div>
+  {f'<div style="margin-top:8px;padding:8px 10px;background:#fef2f2;color:#b91c1c;border-radius:8px;font-size:13px">Problem: {escape(r["error"][:500])}</div>' if r.get('error') else ''}
+</div>""")
+    errors = [e for r in runs for e in (r.get("logs") or []) if e.get("level") == "error"]
+    error_rows = "".join(
+        f'<div style="margin:0 0 10px"><div style="font-size:13px;color:#b91c1c;font-weight:600">'
+        f'{escape(datetime.fromtimestamp(e.get("time", 0), IST).strftime("%I:%M %p"))} · {escape(e.get("area", ""))}: '
+        f'{escape(e.get("message", ""))}</div>'
+        f'<pre style="white-space:pre-wrap;font-size:11px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;'
+        f'padding:8px;margin:4px 0 0;color:#374151">{escape((e.get("detail") or "")[-1200:])}</pre></div>'
+        for e in errors[:10])
+    banner = ('<div style="background:#ecfdf5;color:#065f46;padding:10px 14px;border-radius:10px;font-weight:600">'
+              'Everything worked today.</div>' if ok else
+              '<div style="background:#fef2f2;color:#991b1b;padding:10px 14px;border-radius:10px;font-weight:600">'
+              'Something needs attention: please fix the problems below.</div>')
+    return f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;background:#f3f4f6;font-family:Segoe UI,Arial,'Nirmala UI',sans-serif">
+<div style="max-width:640px;margin:0 auto;padding:20px">
+ <div style="background:#ffffff;border-radius:14px;padding:20px 22px">
+  <div style="font-size:12px;color:#6b7280;letter-spacing:.5px;text-transform:uppercase">Daily report · India time</div>
+  <div style="font-size:22px;font-weight:700;color:#111827;margin:4px 0 14px">{escape(day.strftime('%A, %d %B %Y'))}</div>
+  {banner}
+  <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:8px;margin:12px 0">
+   <tr>{tile('Planned', len(planned))}{tile('Made', sum(1 for r in runs if r.get('made')))}</tr>
+   <tr>{tile('Uploaded', up, '#1f9d55')}{tile('Problems', len(bad), '#d64545' if bad else '#111827')}</tr></table>
+  <div style="font-size:13px;color:#374151;margin-bottom:16px">
+   {' &nbsp;·&nbsp; '.join(f'{escape(pipeline.PLATFORMS[p])}: <b>{n}</b>' for p, n in counts.items())}</div>
+  <div style="font-size:15px;font-weight:700;color:#111827;margin:0 0 10px">Videos</div>
+  {''.join(cards) or '<div style="color:#6b7280;margin-bottom:12px">No video was made today. Please check the dashboard and GitHub Actions.</div>'}
+  {f'<div style="padding:10px 14px;background:#fffbeb;color:#92400e;border-radius:10px;font-size:13px;margin-bottom:12px">No video ran for: {escape(", ".join(missed))} (GitHub did not start the run in time).</div>' if missed else ''}
+  {f'<div style="font-size:15px;font-weight:700;color:#111827;margin:16px 0 10px">Errors and logs</div>{error_rows}' if error_rows else ''}
+  <div style="font-size:13px;color:#6b7280;margin-top:16px;border-top:1px solid #e5e7eb;padding-top:12px">
+   Tomorrow's upload times (IST): <b>{escape(', '.join(planned))}</b><br>
+   Dashboard: <a href="https://yt-news-dashboard.onrender.com" style="color:#2563eb">yt-news-dashboard.onrender.com</a></div>
+ </div></div></body></html>"""
+
+
 def send_daily(force: bool = False) -> bool:
     """Sends the day's report once (a second start of the same report does nothing)."""
     from . import autopilot
@@ -231,7 +316,7 @@ def send_daily(force: bool = False) -> bool:
         return False
     text = daily_text(day)
     send(f"[Video server] Daily report {day.strftime('%d %b')}: "
-         f"{text.split('Uploaded: ')[1].split()[0]} uploaded", text)
+         f"{text.split('Uploaded: ')[1].split()[0]} uploaded", text, html=daily_html(day))
     autopilot._save({"id": key, "slot_at": time.time(), "status_at": time.time()})
     return True
 
