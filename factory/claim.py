@@ -104,7 +104,8 @@ def stuck(folder: Path, now: float = None) -> str:
         except (OSError, ValueError):
             continue
         due = float(record.get("upload_at") or record.get("slot_at", 0))
-        if not (str(record.get("id", "")).isdigit() and record.get("backup") and now - 86400 < due):
+        rid = str(record.get("id", ""))
+        if not ((rid.isdigit() or rid.startswith("custom-")) and record.get("backup") and now - 86400 < due):
             continue
         if (not record.get("links") and record.get("status") in ("made", "waiting", "rescuing")
                 and due <= now and _dead(record)):
@@ -136,6 +137,20 @@ def due(folder: Path, text: str, now: float = None) -> str:
 
 def main(args: list) -> int:
     folder = Path(os.environ.get("AUTOPILOT_DIR") or "autopilot-data/runs")
+    if args and args[0] == "custom":  # "Create" on the dashboard: in place of a scheduled time, or extra
+        rid = args[1]
+        record = _record(folder, rid)
+        if record and (record.get("status") in ("uploaded", "scheduled") or (record.get("status") in ACTIVE and not _dead(record))):
+            print("skip")
+            return 0
+        at = float(rid) if rid.isdigit() else time.time()
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{rid}.json").write_text(json.dumps({
+            "id": rid, "slot_at": at, "slot": datetime.fromtimestamp(at, IST).strftime("%d %b %H:%M IST"),
+            "started": time.time(), "status": "claimed", "kind": "custom", "run": os.environ.get("GITHUB_RUN_ID", "")},
+            indent=1), encoding="utf-8")
+        print(f"go {rid}")
+        return 0
     if args and args[0] == "take":  # "Upload now" on the dashboard: this run uploads the finished video at once
         record = _record(folder, args[1])
         if not record or record.get("status") in ("uploaded", "deleted") or not record.get("backup"):

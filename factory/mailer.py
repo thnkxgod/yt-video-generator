@@ -228,7 +228,8 @@ def _day_runs(day: datetime) -> list:
     from . import autopilot
     start, end = day.timestamp(), (day + timedelta(days=1)).timestamp()
     return sorted((r for r in autopilot.history() if start <= r.get("slot_at", 0) < end and not r.get("test")
-                   and str(r.get("id", "")).isdigit()), key=lambda r: r["slot_at"])
+                   and (str(r.get("id", "")).isdigit() or str(r.get("id", "")).startswith("custom-"))),
+                  key=lambda r: r["slot_at"])  # a skipped time stays in: it is not "missed"
 
 
 def daily_html(day: datetime) -> str:

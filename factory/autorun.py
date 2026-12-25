@@ -34,9 +34,10 @@ def setup() -> None:
     changes = {"render_mode": "huggingface" if has_hf else "local",  # the GitHub machine renders when no Space is set
                "motion": "off", "with_short": "off", "publish_mode": "review", "daily_auto_videos": 0}
     for env, key in (("NOTIFY_EMAIL", "notify_email"), ("AUTO_NEWS_TOPIC", "auto_news_topic"),
-                     ("AUTO_NEWS_TIMES", "auto_news_times")):
+                     ("AUTO_NEWS_TIMES", "auto_news_times"), ("AUTO_CONTENT_CATEGORIES", "auto_content_categories")):
         if os.environ.get(env, "").strip():
             changes[key] = os.environ[env].strip()
+    changes["auto_mode"] = "content" if os.environ.get("AUTO_NEWS_MODE", "").strip() == "content" else "news"
     config.save_settings(changes)
     print("Settings ready. Render:", changes["render_mode"], "| email to:", "set" if mailer.recipient() else "NOT SET")
 
@@ -104,6 +105,12 @@ def main(args: list) -> int:
             else:
                 print("Email is not set up; no status mail.")
             return 0
+        if command == "custom":
+            from . import autopilot
+            spec = json.loads(os.environ.get("CUSTOM_JOB") or "{}")
+            record = autopilot.run_custom(args[1], spec)
+            print(json.dumps({k: record.get(k) for k in ("slot", "status", "title", "links", "error")}, ensure_ascii=False, indent=1))
+            return 0 if record.get("status") in ("uploaded", "scheduled", "made") else 1
         if command == "rescue":
             from . import autopilot
             record = autopilot.rescue(args[1])

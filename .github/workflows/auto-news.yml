@@ -27,6 +27,10 @@ on:
         default: test
         type: choice
         options: [test, upload, report, cleanup]
+      job:
+        description: "Only for a video made from the dashboard (filled in by the dashboard)"
+        required: false
+        default: ""
 
 permissions:
   contents: write   # saves the run history to the autopilot-data branch
@@ -36,6 +40,8 @@ env:
   FACTORY_SERVER: "1"
   AUTO_NEWS_TIMES: ${{ vars.AUTO_NEWS_TIMES || '05:00,06:00,17:00,18:00,18:35' }}
   AUTO_NEWS_TOPIC: ${{ vars.AUTO_NEWS_TOPIC }}
+  AUTO_NEWS_MODE: ${{ vars.AUTO_NEWS_MODE }}
+  AUTO_CONTENT_CATEGORIES: ${{ vars.AUTO_CONTENT_CATEGORIES }}
   AUTO_NEWS_LEAD_HOURS: ${{ vars.AUTO_NEWS_LEAD_HOURS || '2' }}
   AUTO_NEWS_KEEP_DAYS: ${{ vars.AUTO_NEWS_KEEP_DAYS || '3' }}
   NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
@@ -80,6 +86,7 @@ jobs:
             case "$WANT" in
               next) ANSWER=$(python3 -m factory.claim next "$AUTO_NEWS_TIMES") ;;
               rescue:*) ANSWER=$(python3 -m factory.claim take "${WANT#rescue:}") ;;   # "Upload now" on the dashboard
+              custom:*) ANSWER=$(python3 -m factory.claim custom "${WANT#custom:}") ;;  # "Create" on the dashboard
               *) ANSWER=$(python3 -m factory.claim "$WANT") ;;
             esac
             if [ "$ANSWER" = "skip" ]; then
@@ -141,9 +148,12 @@ jobs:
           FACTORY_DATA: ${{ runner.temp }}/data
           AUTOPILOT_DIR: autopilot-data/runs
           GITHUB_TOKEN: ${{ github.token }}   # keeps a backup copy of the finished video until it is online
+          CUSTOM_JOB: ${{ inputs.job }}
         run: |
           if [ -n "${{ steps.claim.outputs.rescue }}" ]; then
             python -m factory.autorun rescue "${{ steps.claim.outputs.rescue }}"
+          elif [ -n "$CUSTOM_JOB" ]; then
+            python -m factory.autorun custom "${{ steps.claim.outputs.slot }}"
           elif [ "${{ steps.claim.outputs.mode }}" = "test" ]; then
             python -m factory.autorun slot "${{ steps.claim.outputs.slot }}" test
           else

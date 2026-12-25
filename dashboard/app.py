@@ -117,7 +117,8 @@ def settings() -> dict:
     topic = _variable("AUTO_NEWS_TOPIC") or ""
     mode = _variable("AUTO_NEWS_MODE") or ("categories" if topic else "random")
     cats = _variable("AUTO_NEWS_CATEGORIES") or topic
-    return {"times": parse_times(times) if times else parse_times(DEFAULT_TIMES), "topic": topic, "mode": mode,
+    content = _variable("AUTO_CONTENT_CATEGORIES") or "mythology, amazing facts, science, technology, AI"
+    return {"content": content,"times": parse_times(times) if times else parse_times(DEFAULT_TIMES), "topic": topic, "mode": mode,
             "categories": cats, "lead": _number(_variable("AUTO_NEWS_LEAD_HOURS"), 2, 1, 5),
             "keep": _number(_variable("AUTO_NEWS_KEEP_DAYS"), 3, 1, 7),
             "editable": bool(TOKEN), "read_ok": times is not None, "why": why}
@@ -224,6 +225,8 @@ def explain(rec: dict, now: float, at: float = 0, lead_h: float = 2) -> dict:
         return {"label": "Online", "tone": "green", "detail": f"at {hhmm(rec.get('uploaded_at', at))} on {where}"}
     if status == "failed":
         return {"label": "Failed", "tone": "red", "detail": (stage + " · " if stage else "") + (rec.get("error") or "")[:200]}
+    if status == "skipped":
+        return {"label": "Skipped", "tone": "grey", "detail": stage or "skipped by you"}
     if status == "scheduled":
         return {"label": "Scheduled", "tone": "blue", "detail": stage or f"goes public at {hhmm(at)} IST"}
     labels = {"claimed": ("Starting", "picking the news story"), "made": ("Render complete", "video ready"),
@@ -284,7 +287,7 @@ def data() -> dict:
         now = time.time()
         try:
             records = [r for r in _records(problems)  # videos only, not the mail notes
-                       if str(r.get("id", "")).isdigit() or str(r.get("id", "")).startswith("test-")]
+                       if str(r.get("id", "")).isdigit() or str(r.get("id", "")).startswith(("test-", "custom-"))]
         except requests.RequestException as exc:
             problems.append(f"GitHub could not be reached: {exc}")
             records = []
@@ -406,8 +409,9 @@ def save_settings():
     if urlparse(origin).netloc != request.host:
         return Response("Refused: the request did not come from this dashboard.", 403)
     times = parse_times(" ".join(request.form.getlist("time")))
-    mode = "categories" if request.form.get("mode") == "categories" else "random"
+    mode = request.form.get("mode") if request.form.get("mode") in ("categories", "content") else "random"
     cats = clean_categories(request.form.get("categories"))
+    content = clean_categories(request.form.get("content"))
     topic = cats if mode == "categories" else ""  # what the GitHub runs read
     lead = _number(request.form.get("lead"), 2, 1, 5)
     keep = _number(request.form.get("keep"), 3, 1, 7)
@@ -418,6 +422,8 @@ def save_settings():
         error = "Keep at least one time."
     elif mode == "categories" and not cats:
         error = "Type at least one category, or choose Random."
+    elif mode == "content" and not content:
+        error = "Type at least one niche category for content videos."
     elif len([c for c in str(request.form.get("categories") or "").split(",") if c.strip()]) > MAX_CATEGORIES:
         error = f"At most {MAX_CATEGORIES} categories."
     elif len(times) > MAX_TIMES:
@@ -427,6 +433,7 @@ def save_settings():
             _set_variable("AUTO_NEWS_TIMES", ",".join(times))
             _set_variable("AUTO_NEWS_MODE", mode)
             _set_variable("AUTO_NEWS_CATEGORIES", cats)  # kept while Random is chosen
+            _set_variable("AUTO_CONTENT_CATEGORIES", content)
             _set_variable("AUTO_NEWS_TOPIC", topic)
             _set_variable("AUTO_NEWS_LEAD_HOURS", str(lead))
             _set_variable("AUTO_NEWS_KEEP_DAYS", str(keep))
@@ -435,7 +442,7 @@ def save_settings():
             return redirect("/settings?saved=1", 303)
         except (RuntimeError, requests.RequestException) as exc:
             error = str(exc)
-    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "topic": topic, "mode": mode, "categories": cats,
+    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "topic": topic, "mode": mode, "categories": cats, "content": content,
                  "lead": lead, "keep": keep, "editable": bool(TOKEN), "read_ok": True},
                  saved="", error=error, max_times=MAX_TIMES, cleaned=""), 400
 
@@ -624,6 +631,87 @@ def waiting_action(rid: str, action: str):
     return redirect(f"/waiting?fresh=1&msg={requests.utils.quote(msg)}", 303)
 
 
+def _free_slots(now: float) -> list:
+    """Scheduled times of today and tomorrow that no video has taken yet: [(id, label)]."""
+    conf = settings()
+    taken = {str(r.get("id")) for r in (data().get("records") or [])}
+    out = []
+    for day in (0, 1):
+        base = datetime.fromtimestamp(now, IST).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=day)
+        for t in conf["times"]:
+            h, m = (int(x) for x in t.split(":"))
+            at = (base + timedelta(hours=h, minutes=m)).timestamp()
+            if at > now + 25 * 60 and str(int(at)) not in taken:
+                out.append((str(int(at)), ("Today " if day == 0 else "Tomorrow ") + t))
+    return out
+
+
+@app.get("/create")
+def create_page():
+    return _page("create", CREATE, "Create", slots=_free_slots(time.time()), msg=request.args.get("msg", ""))
+
+
+@app.post("/create")
+def create_video():
+    if not _same_site():
+        return Response("Refused: the request did not come from this dashboard.", 403)
+    topic = " ".join(str(request.form.get("topic") or "").split())[:300]
+    if not topic:
+        return redirect("/create?msg=Type a topic first.", 303)
+    when = request.form.get("when", "now")
+    upload_at, rid = 0.0, f"custom-{int(time.time())}"
+    if when == "slot":
+        rid = str(request.form.get("slot") or "")
+        if rid not in {i for i, _ in _free_slots(time.time())}:
+            return redirect("/create?msg=That time is not free any more. Choose another.", 303)
+        upload_at = float(rid)
+    elif when == "at":
+        try:
+            upload_at = datetime.strptime(str(request.form.get("at") or ""), "%Y-%m-%dT%H:%M").replace(tzinfo=IST).timestamp()
+        except ValueError:
+            return redirect("/create?msg=Choose a date and time.", 303)
+        if upload_at < time.time() + 60:
+            return redirect("/create?msg=Choose a time in the future, or Upload now.", 303)
+    elif when == "keep":
+        upload_at = -1
+    job = {"topic": topic, "kind": "news" if request.form.get("kind") == "news" else "content",
+           "instructions": str(request.form.get("instructions") or "")[:3000], "upload_at": upload_at}
+    res = _api("POST", f"/actions/workflows/{WORKFLOW}/dispatches",
+               json={"ref": "main", "inputs": {"slot": f"custom:{rid}", "mode": "upload", "job": json.dumps(job, ensure_ascii=False)}})
+    if res.status_code != 204:
+        return redirect(f"/create?msg={requests.utils.quote(f'GitHub did not start it ({res.status_code}).')}", 303)
+    with _lock:
+        _cache["at"] = 0
+    msg = {"slot": "Started: it replaces that scheduled video and goes online at its time.",
+           "at": "Started: it goes online at the time you chose.", "keep": "Started: it appears in the Waiting tab in about 25 minutes.",
+           }.get(when, "Started: it goes online in about 25 minutes.")
+    return redirect(f"/create?msg={requests.utils.quote(msg)}", 303)
+
+
+@app.post("/skip/<rid>")
+def skip_slot(rid: str):
+    """Skips (or brings back) one scheduled time: its auto video is not made."""
+    if not _same_site() or not rid.isdigit():
+        return Response("Refused.", 403)
+    import base64 as b64
+    path = f"/contents/runs/{rid}.json"
+    cur = _api("GET", path, params={"ref": "autopilot-data"})
+    if cur.ok:  # bring it back, only if it is still just skipped
+        meta = cur.json()
+        rec = json.loads(b64.b64decode(meta["content"]))
+        if rec.get("status") == "skipped":
+            _api("DELETE", path, json={"message": "Dashboard: unskip", "sha": meta["sha"], "branch": "autopilot-data"})
+    else:
+        at = float(rid)
+        rec = {"id": rid, "slot_at": at, "slot": datetime.fromtimestamp(at, IST).strftime("%d %b %H:%M IST"),
+               "status": "skipped", "stage": "Skipped by you on the dashboard", "started": time.time()}
+        _api("PUT", path, json={"message": "Dashboard: skip", "branch": "autopilot-data",
+                                "content": b64.b64encode(json.dumps(rec, indent=1).encode()).decode()})
+    with _lock:
+        _cache["at"] = 0
+    return redirect("/", 303)
+
+
 LOGIN_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Log in · News videos</title>
 <script>(function(){var t=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.dataset.theme=t})()</script>
@@ -672,7 +760,7 @@ SETTINGS_BODY = """
   <div id="times">{% for t in s.times %}<div class="row"><input type="time" name="time" value="{{ t }}" required>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div>{% endfor %}</div>
   <button type="button" class="alt" onclick="add()" style="margin-top:6px">+ Add a time</button>
-  <h2 style="margin-top:18px">Which news</h2>
+  <h2 style="margin-top:18px">Which videos</h2>
   <label class="opt"><input type="radio" name="mode" value="random" {% if s.mode != 'categories' %}checked{% endif %} onchange="mode()">
     <span><b>Random</b><br><span class="mute">The latest top news of India, whatever it is about.</span></span></label>
   <label class="opt"><input type="radio" name="mode" value="categories" {% if s.mode == 'categories' %}checked{% endif %} onchange="mode()">
@@ -683,6 +771,14 @@ SETTINGS_BODY = """
     <input name="categories" id="catbox" value="{{ s.categories }}" maxlength="1300" placeholder="cricket, technology, space, human behavior" style="width:100%">
     <div style="margin-top:8px">{% for c in ['cricket', 'technology', 'space', 'human behavior', 'business', 'Bollywood', 'health', 'science', 'world news', 'mysteries'] %}
       <button type="button" class="alt chip" onclick="addCat('{{ c }}')">+ {{ c }}</button>{% endfor %}</div>
+  </div>
+  <label class="opt"><input type="radio" name="mode" value="content" {% if s.mode == 'content' %}checked{% endif %} onchange="mode()">
+    <span><b>Content from my niche</b> (not news)<br><span class="mute">For each video a fresh, specific topic is found in your
+    niche categories below, taking them in turn: a surprising fact, a story, a mystery, a new discovery. Every topic ever
+    used is remembered, so no topic is ever repeated. Mythology is told as respectful storytelling.</span></span></label>
+  <div style="margin:8px 0 0 28px">
+    <input name="content" id="contentbox" value="{{ s.content }}" maxlength="1300" placeholder="mythology, amazing facts, science, technology, AI" style="width:100%"
+      oninput="document.querySelector('input[name=mode][value=content]').checked=true;mode()">
   </div>
   <h2 style="margin-top:18px">Make each video early</h2>
   <p class="mute">Making starts this long before its upload time; the finished video waits and goes online exactly on time.
@@ -705,7 +801,9 @@ SETTINGS_BODY = """
 <script>
 function useCats(){document.querySelector('input[name=mode][value=categories]').checked=true;mode()}
 function mode(){const on=document.querySelector('input[name=mode][value=categories]').checked;
- document.getElementById('cats').style.opacity=on?1:.6}
+ document.getElementById('cats').style.opacity=on?1:.6;
+ const c=document.querySelector('input[name=mode][value=content]').checked;
+ document.getElementById('contentbox').parentNode.style.opacity=c?1:.6}
 function addCat(c){const b=document.getElementById('catbox');useCats();
  const have=b.value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
  if(!have.includes(c.toLowerCase()))b.value=(b.value.trim()?b.value.trim().replace(/,$/,'')+', ':'')+c;b.focus()}
@@ -762,6 +860,7 @@ button:disabled{opacity:.45;cursor:default}input[type=time]{width:140px}
 <nav><div class="navin">
  <span class="brand"><span class="dot {{ d.health }}"></span>News videos</span>
  <a class="tab {{ 'on' if tab == 'overview' }}" href="/">Overview</a>
+ <a class="tab {{ 'on' if tab == 'create' }}" href="/create">Create</a>
  <a class="tab {{ 'on' if tab == 'videos' }}" href="/videos">Videos</a>
  <a class="tab {{ 'on' if tab == 'waiting' }}" href="/waiting">Waiting{% if waiting_count %}<span class="badge">{{ waiting_count }}</span>{% endif %}</a>
  <a class="tab {{ 'on' if tab == 'errors' }}" href="/errors">Errors{% if d.errors %}<span class="badge red">{{ d.errors | length }}</span>{% endif %}</a>
@@ -778,6 +877,32 @@ button:disabled{opacity:.45;cursor:default}input[type=time]{width:140px}
  <a href="https://github.com/{{ repo }}/actions" rel="noreferrer">GitHub Actions</a></p>
 </main></body></html>"""
 
+CREATE = """
+<h1>Create a video</h1>
+<p class="mute" style="margin:0">Your own topic, made and uploaded by the same system (about 25 minutes to make).</p>
+{% if msg %}<div class="note">{{ msg }}</div>{% endif %}
+<form method="post" class="card" style="max-width:760px">
+  <h2>Topic</h2>
+  <input name="topic" required maxlength="300" placeholder="e.g. Why Saturn's rings are disappearing" style="width:100%">
+  <h2 style="margin-top:16px">Kind of video</h2>
+  <label class="opt"><input type="radio" name="kind" value="content" checked><span><b>Content</b><br><span class="mute">Facts, a story or an explanation about the topic.</span></span></label>
+  <label class="opt"><input type="radio" name="kind" value="news"><span><b>Latest news</b><br><span class="mute">What the news of the last days says about the topic, with the news photos.</span></span></label>
+  <h2 style="margin-top:16px">Your instructions (optional)</h2>
+  <textarea name="instructions" rows="3" maxlength="3000" placeholder="Points to include, an ending, a tone... or your own full script" style="width:100%;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit"></textarea>
+  <h2 style="margin-top:16px">When it goes online</h2>
+  {% if slots %}<label class="opt"><input type="radio" name="when" value="slot"><span><b>In place of a scheduled video</b>
+    <select name="slot" style="margin-left:6px" onclick="this.closest('label').querySelector('input').checked=true">{% for i, label in slots %}<option value="{{ i }}">{{ label }}</option>{% endfor %}</select><br>
+    <span class="mute">The auto video of that time is skipped. YouTube's daily limit stays safe.</span></span></label>{% endif %}
+  <label class="opt"><input type="radio" name="when" value="now" checked><span><b>Now</b> (extra video, online in about 25 minutes)</span></label>
+  <label class="opt"><input type="radio" name="when" value="at"><span><b>At a time</b> (extra video)
+    <input type="datetime-local" name="at" style="margin-left:6px" onclick="this.closest('label').querySelector('input').checked=true"></span></label>
+  <label class="opt"><input type="radio" name="when" value="keep"><span><b>Keep it in Waiting</b><br><span class="mute">I watch it first and upload or schedule it from the Waiting tab.</span></span></label>
+  <p class="mute" style="font-size:12px">Extra videos count toward YouTube's limit of about 6 uploads a day, which the 5 scheduled videos already use most of.
+  Times are India time (IST).</p>
+  <p><button>Create video</button></p>
+</form>
+"""
+
 OVERVIEW = """
 <h1>Overview</h1>
 <p class="mute" style="margin:0">{{ d.why }}{% if d.next %} Next video goes online {{ when(d.next) }} IST.{% endif %}</p>
@@ -789,7 +914,9 @@ OVERVIEW = """
    <table>{% for s in d.slots %}<tr><td style="width:60px"><b>{{ s.time }}</b></td>
     <td><span class="tag t-{{ s.info.tone }}">{{ s.info.label }}</span>{% if s.info.detail %}<div class="mute" style="font-size:12px">{{ s.info.detail }}</div>{% endif %}</td>
     <td>{% if s.rec %}{{ s.rec.title or s.rec.story or '' }}{% endif %}</td>
-    <td style="white-space:nowrap">{% if s.rec %}{% for p, u in (s.rec.links or {}).items() %}{% if safe(u) %}<a href="{{ safe(u) }}" rel="noreferrer">{{ PLATFORMS.get(p, p) }}</a> {% endif %}{% endfor %}{% endif %}</td></tr>{% endfor %}</table></div>
+    <td style="white-space:nowrap">{% if s.rec %}{% for p, u in (s.rec.links or {}).items() %}{% if safe(u) %}<a href="{{ safe(u) }}" rel="noreferrer">{{ PLATFORMS.get(p, p) }}</a> {% endif %}{% endfor %}{% endif %}
+     {% if (not s.rec and s.at > d.now + 1500) or (s.rec and s.rec.status == 'skipped') %}<form method="post" action="/skip/{{ s.at | int }}" style="display:inline">
+      <button class="alt" style="padding:3px 10px;font-size:12px">{{ 'Unskip' if s.rec else 'Skip' }}</button></form>{% endif %}</td></tr>{% endfor %}</table></div>
 </div>
 {% if waiting_count %}<div class="note">{{ waiting_count }} finished video{{ 's' if waiting_count > 1 }} waiting to go online. <a href="/waiting">See them</a></div>{% endif %}
 """
