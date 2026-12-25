@@ -20,10 +20,10 @@ from .youtube import UploadCancelled, _AbortFile
 
 # No version in the address: Meta then uses the version the user's own app was made with.
 GRAPH = "https://graph.facebook.com"
+IG_MAX_BYTES = 300 * 1024 * 1024
 GRAPH_VIDEO = "https://graph-video.facebook.com"
 AI_NOTE = "Voice and visuals in this video are AI generated."
-IG_MAX_BYTES = 300 * 1024 * 1024
-IG_CHUNK_BYTES = 2 * 1024 * 1024  # 2 MB chunks finish in ~5-10s so slow uplinks never hit Meta's ~40s timeout
+IG_CHUNK_BYTES = IG_MAX_BYTES  # the whole file in one request, as Meta documents; a broken send resumes from Meta's offset
 IG_CHUNK_RETRIES = 4
 POLL_SEC, POLL_TRIES = 5, 90  # Instagram is given 7.5 minutes to pull and process a video
 FIELDS = {"facebook": ("FACEBOOK_PAGE_ID", "FACEBOOK_PAGE_TOKEN"),
@@ -341,7 +341,7 @@ def _upload_ig_chunks(uri: str, token: str, video: Path, cancel_check=None, on_p
             if not chunk:
                 break
             try:
-                _send("POST", uri, "Instagram did not receive the video", timeout=120,
+                _send("POST", uri, "Instagram did not receive the video", timeout=900,
                       data=_AbortFile(io.BytesIO(chunk), cancel_check),
                       headers={"Authorization": f"OAuth {token}", "offset": str(offset), "file_size": str(size)})
                 offset += len(chunk)
@@ -414,34 +414,66 @@ def _create_and_poll_ig(user: str, token: str, video: Path, text: str, cancel_ch
     return _poll_ig_container(auth, box["id"], cancel_check=cancel_check)
 
 
+def _video_seconds(path: Path) -> float:
+    out = subprocess.run([motion._ffmpeg(), "-i", str(path)], capture_output=True, text=True, errors="replace").stderr
+    found = re.search(r"Duration: (\d+):(\d+):([\d.]+)", out)
+    return int(found[1]) * 3600 + int(found[2]) * 60 + float(found[3]) if found else 0.0
+
+
+def _check_ig_length(media_id: str, token: str, expected: float) -> None:
+    """Instagram once kept only the first 11-15 seconds of each Reel (its download through a tunnel broke off).
+    After posting, its own copy is measured; a short one is reported at once (the API cannot delete it)."""
+    try:
+        info = _send("GET", f"{GRAPH}/{media_id}", "Instagram media", headers={"Authorization": f"Bearer {token}"},
+                     params={"fields": "media_url"})
+        with tempfile.TemporaryDirectory(prefix="ig_check_") as td:
+            copy = Path(td) / "ig.mp4"
+            copy.write_bytes(requests.get(info["media_url"], timeout=180).content)
+            got = _video_seconds(copy)
+    except (RuntimeError, KeyError, requests.RequestException, OSError):
+        return  # could not check; the upload itself worked
+    if expected and got and got < expected * 0.9:
+        logs.add("upload instagram", f"Instagram kept only {got:.0f} of {expected:.0f} seconds of the Reel",
+                 "Please delete this Reel on Instagram and post the video again (the API cannot delete it).")
+
+
 def upload_instagram(video: Path, title: str, description: str, cancel_check=None, on_progress=None) -> str:
-    """Publishes the video as a Reel in untouched original 1080p quality (with crisp 1080p yuv420p fallback)."""
+    """Publishes the video as a Reel. It is first made into Instagram's own format, then sent straight to Instagram's
+    upload server (resumable). The tunnel way, where Instagram downloads the file itself, lost the end of videos."""
     user, token = _account("instagram")
     if video.stat().st_size > IG_MAX_BYTES:
         raise RuntimeError(f"This video is {video.stat().st_size // 2 ** 20} MB; Instagram takes at most 300 MB.")
     auth = {"Authorization": f"Bearer {token}"}
     text = caption(title, description)
-    box_id = ""
+    expected = _video_seconds(video)
     with tempfile.TemporaryDirectory(prefix="ig_upload_") as td:
+        if on_progress:
+            on_progress(0.0, "Preparing the video for Instagram (1080p)")
         try:
-            box_id = _create_and_poll_ig(user, token, video, text, cancel_check=cancel_check, on_progress=on_progress)
-        except UploadCancelled:
-            raise
-        except RuntimeError as exc:
-            msg = str(exc)
-            retriable = _is_transient_ig_error(msg) or "could not process the video" in msg
-            if not retriable:
-                raise
-            if on_progress:
-                on_progress(0.0, "Optimizing video format for Instagram (1080p HD)")
+            ready = _encode_1080p(video, Path(td) / "reel_1080p.mp4", crf=18, max_kbps=6000, audio_kbps=192)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            logs.add("upload instagram", f"Could not prepare the video, sending it as it is: {exc}", level="warning")
+            ready = video
+        box_id = ""
+        for attempt in range(3):  # each try is a new container: a failed one cannot be reused
             try:
-                candidate = _encode_1080p(video, Path(td) / "reel_1080p.mp4", crf=18, max_kbps=4500, audio_kbps=192)
-            except (OSError, RuntimeError, subprocess.SubprocessError):
-                raise exc
-            time.sleep(2)
-            box_id = _create_and_poll_ig(user, token, candidate, text, cancel_check=cancel_check, on_progress=on_progress)
+                box = _send("POST", f"{GRAPH}/{user}/media", "Instagram refused the upload", headers=auth,
+                            data={"media_type": "REELS", "upload_type": "resumable", "caption": text})
+                _upload_ig_chunks(box["uri"], token, ready, cancel_check=cancel_check, on_progress=on_progress)
+                if on_progress:
+                    on_progress(1.0, "Waiting for Instagram to process the video")
+                box_id = _poll_ig_container(auth, box["id"], cancel_check=cancel_check)
+                break
+            except UploadCancelled:
+                raise
+            except RuntimeError as exc:
+                if attempt == 2 or not (_is_transient_ig_error(str(exc)) or "could not process the video" in str(exc)):
+                    raise
+                logs.add("upload instagram", f"Upload try {attempt + 1} failed, trying again: {exc}", level="warning")
+                time.sleep(10)
     posted = _send("POST", f"{GRAPH}/{user}/media_publish", "Instagram did not publish the video", headers=auth,
                    data={"creation_id": box_id})
+    _check_ig_length(posted["id"], token, expected)
     try:
         return _send("GET", f"{GRAPH}/{posted['id']}", "Instagram link", headers=auth,
                      params={"fields": "permalink"})["permalink"]
