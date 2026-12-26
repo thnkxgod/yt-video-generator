@@ -1,0 +1,76 @@
+{
+ "id": "1798203900",
+ "slot_at": 1798203900.0,
+ "slot": "25 Dec 18:35 IST",
+ "started": 1798203666.1693406,
+ "status": "uploaded",
+ "run": "51778145217",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798203714.1562123,
+ "story": "अगर AI बना इंसानों का दुश्मन तो इन 3 देशों में मचेगी सबसे ज्यादा तबाही! क्या लिस्ट में भारत भी? रिपोर्ट ने बढ़ाई चिंता",
+ "story_url": "https://news.google.com/rss/articles/CBMiuAFBVV95cUxPUGRuNURZNmhjclZOeFAzbTAteFVTeW5kNFpDZHdxV2dMb2FSVkRzSFY4R3N0ZmlTR1gyaWZ4aktzSVBFZ05LTmxGMExtb1luZG1kZUNnRlJlbDlsbWxkRGVxWU5PMzJnQ1hCMTd1SHAxNmZRQ0xzR1poM3AyV2tBMjlRbnFpWW90bGNaWmpjd3F6Z1pwZkN5Rng0Nk9GbXlzNmxJb3cwenpYVVB6Vi1GWU43SE9rb0hH?oc=5",
+ "source": "DNA India",
+ "why": "Deepfake AI viral misinformation and top trends directly impact ordinary people.",
+ "category": "artificial intelligence facts",
+ "kind": "news",
+ "job": "6895d20184",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2161.1,
+  "sdk": "gradio-free"
+ },
+ "title": "AI बगावत: सबसे पहले कौन से तीन देश तबाह होंगे?",
+ "description": "नई report ने चौंकाने वाला सच सामने रखा है कि AI बगावत में सबसे पहले कौन सी महाशक्तियां ढहेंगी और भारत इस list में कहां खड़ा है। देखिए पूरी हकीकत।\n\n#ArtificialIntelligence #TechNews #IndiaTech #HiddenFacts",
+ "seconds": 55.9,
+ "made": 1798199303.6705334,
+ "video": "/home/runner/work/_temp/data/jobs/6895d20184/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/W2tVltOBUTA",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1761641369037302",
+  "instagram": "https://www.instagram.com/reel/DhX2DjlScAs/"
+ },
+ "later": [],
+ "scheduled_for": 1798203900.0,
+ "uploaded_at": 1798203983.018996,
+ "finished": 1798203984.9621716,
+ "metrics": {
+  "machine": "GitHub Actions 1000000188",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 8.5,
+  "cpu_peak_pct": 97.1,
+  "ram_total_gb": 15.33,
+  "ram_peak_used_gb": 1.94,
+  "app_peak_gb": 0.13,
+  "tools_peak_gb": 0.42,
+  "gpu": "none",
+  "disk_free_gb": 94.4,
+  "seconds": 271,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798203984.9616623,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 25 Dec 18:35 IST video went online 1 minutes late",
+   "detail": ""
+  },
+  {
+   "time": 1798203920.6685636,
+   "level": "warning",
+   "area": "upload instagram",
+   "message": "Upload try 1 failed, trying again: Instagram did not receive the video: Request processing failed",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "51788974560",
+ "rescue_started": 1798203714.1562095,
+ "rescued": true
+}

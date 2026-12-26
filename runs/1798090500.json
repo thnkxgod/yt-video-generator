@@ -1,0 +1,93 @@
+{
+ "id": "1798090500",
+ "slot_at": 1798090500.0,
+ "slot": "24 Dec 11:05 IST",
+ "started": 1798089038.7371,
+ "status": "uploaded",
+ "test": false,
+ "story": "घने कोहरे की चपेट में दिल्ली-NCR, मौसम विभाग ने जारी किया रेड अलर्ट, कई उड़ानें भी रद्द",
+ "story_url": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxNajhQNDFVSzRzRlZxTEpKSERTUGpiRmZ5eWtzY0JYdXVmNFV4Z0JoY2tyYlh0XzU3QkhxNHRJUGljLUhpRDBrc2lrSG5PZC1PaWdpZTMwXzkydVhER2VIbDRKcmhBSWYzRVJhS3p5czlfSzl5OTdJbVJCd3hialBtNFlCNDN6MU05UW80VVRuR3NGZkNVb1h6c3lqcVhzRng5aFdYN28wUUx3V280MlFFUmd6VDBOdnpnMHhkUWI4X3JaMFdtbGdoNl91WWotVVYxMHRjR3V3dGzSAd4BQVVfeXFMTlRONkE2UF9YY1RZQkJmYy16clpGWmpXMXd0QmpRUUR1Q3oyZUd0d29paEVBVFN0TXFkTVQxOEI1S1F3b0Z5WGljUjdmS2pMNjVmNzRCdkJPRjRBbWtvVGtoU190UTFrcm9nRVRKNVFMaVRZYkJfLWZmRVZudnpQb3Y3ZUR5cllKRmV2STlyeVJwb1pjc1VrRE93dGVabDV2Ry1TZEdTRVdUNVhib3hiakVUUDhjVF9XUTQ4R0pGVUhOMEVFdlRwRkNfLVltOHVPSTVOS2M2SUkzTDY1LWVB?oc=5",
+ "source": "AajTak",
+ "why": "Red alert fog in Delhi-NCR causing flight cancellations directly impacts millions of commuters.",
+ "job": "ea329f98b9",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2219.7,
+  "sdk": "gradio-free"
+ },
+ "title": "Delhi Fog Red Alert: एक सौ पचास + Flights Delayed, बीस + Cancelled",
+ "seconds": 55.4,
+ "made": 1798089915.724082,
+ "video": "/home/runner/work/_temp/data/jobs/ea329f98b9/video.mp4",
+ "links": {
+  "youtube": "https://youtu.be/4Y7f0WQjYXg",
+  "instagram": "https://www.instagram.com/reel/DhUdrH3sv5t/",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1040583719106181"
+ },
+ "finished": 1798090528.7817082,
+ "metrics": {
+  "machine": "GitHub Actions 1000000012",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 0.7,
+  "cpu_peak_pct": 53.9,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.05,
+  "app_peak_gb": 0.6,
+  "tools_peak_gb": 0.86,
+  "gpu": "none",
+  "disk_free_gb": 90.4,
+  "seconds": 1490,
+  "steps": [
+   {
+    "name": "Search news",
+    "seconds": 3
+   },
+   {
+    "name": "Write script",
+    "seconds": 105
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 36
+   },
+   {
+    "name": "Place news photos",
+    "seconds": 3
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 33
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 681
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 7
+   },
+   {
+    "name": "Wait for upload time",
+    "seconds": 554
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 6
+   },
+   {
+    "name": "Upload Instagram",
+    "seconds": 48
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 5
+   }
+  ]
+ },
+ "logs": []
+}

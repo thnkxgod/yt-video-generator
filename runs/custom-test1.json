@@ -1,0 +1,66 @@
+{
+ "id": "custom-test1",
+ "kind": "custom",
+ "slot_at": 1798173265.4956717,
+ "started": 1798175198.3813555,
+ "status": "uploaded",
+ "run": "51725254477",
+ "story": "Why do we dream?",
+ "category": "Your topic",
+ "slot": "Your video · waiting for you",
+ "upload_at": 1798286880.0,
+ "stage": "Online (late) on YouTube, Instagram, Facebook",
+ "stage_at": 1798175229.8783772,
+ "job": "6935d9b592",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2183.7,
+  "sdk": "gradio-free"
+ },
+ "title": "सपने हमें क्यों आते हैं? दिमाग़ का असली सच",
+ "description": "क्या बुरे सपने किसी अनहोनी का इशारा होते हैं या दिमाग़ की कोई गुप्त तैयारी? जानिए क्यों हमारा brain सोते वक़्त हमें डराता है।\n\n#brainfacts #dreams #hindifacts #psychology #hiddenfacts",
+ "seconds": 40.0,
+ "made": 1798173939.66384,
+ "backup": true,
+ "finished": 1798175312.2817225,
+ "metrics": {
+  "machine": "GitHub Actions 1000000155",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 22.6,
+  "cpu_peak_pct": 96.3,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.85,
+  "app_peak_gb": 0.13,
+  "tools_peak_gb": 0.41,
+  "gpu": "none",
+  "disk_free_gb": 90.6,
+  "seconds": 82,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798175312.2810504,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The Your video · waiting for you video went online 34 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescheduled": true,
+ "rescue_run": "51729267386",
+ "early": false,
+ "rescue_started": 1798175229.8783755,
+ "links": {
+  "youtube": "https://youtu.be/zcceV0SkjZo",
+  "instagram": "https://www.instagram.com/reel/DhW_XG-s6Vl/",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1538875434764341"
+ },
+ "later": [],
+ "uploaded_at": 1798175310.2599046,
+ "rescued": true
+}

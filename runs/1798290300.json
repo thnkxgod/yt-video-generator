@@ -1,0 +1,69 @@
+{
+ "id": "1798290300",
+ "slot_at": 1798290300.0,
+ "slot": "26 Dec 18:35 IST",
+ "started": 1798290052.998433,
+ "status": "uploaded",
+ "run": "51941401530",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798290086.9960637,
+ "story": "उर्वशी साकरिया मर्डर मिस्ट्री: लंदन के पार्क में हत्या कर किसने दफनाया? कातिलों का सुराग देने वाले को मिलेंगे 23 लाख - gujarati woman urvashi sakaria murdered in london 23 lakh reward for information",
+ "story_url": "https://news.google.com/rss/articles/CBMi1AFBVV95cUxOOWswVWlwR19SekdHMVFqQTNTODd6TkdBRVZkTFVxSVcydktOeWdkSXVOa3JyV1BxZDBOSlRKQ3VRWkMyajM5Z0lIVEk1VjltcW5BS2tTRUlNZHVIbm5NLWk1U3dwd3BxNzYtTnFLSHFESU0tRE5hX1Q3LV9VdnFvWmtNOVY0WFdibHRqNGRwbzExUGxLelpoTlNMWWNXbGhPTEFYd1RGV1lhc2NBMmEtekM2RElqNDVGUHNieFRxY1JrbkYwbGJHY0hKVkFQYkVab2ZicA?oc=5",
+ "source": "Jagran",
+ "why": "High mystery and reward hook appeals to true crime viewers.",
+ "category": "space facts mysteries facts",
+ "kind": "news",
+ "job": "f9a8f6f100",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1991.4,
+  "sdk": "gradio-free"
+ },
+ "title": "लंदन मर्डर मिस्ट्री: उर्वशी के कातिल पर तेईस लाख का इनाम!",
+ "description": "लंदन के पार्क में मिली गुजरात की उर्वशी साकरिया की लाश ने सबको झकझोर दिया है। पुलिस अब कातिल तक पहुँचने के लिए एक बड़े इनाम की मदद ले रही है। #UrvashiSakaria #LondonMurder #JusticeForUrvashi #CrimeMystery #UKNews",
+ "seconds": 57.9,
+ "made": 1798285597.2750397,
+ "video": "/home/runner/work/_temp/data/jobs/f9a8f6f100/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/etRAmOqUNhA",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1907509197239658",
+  "instagram": "https://www.instagram.com/reel/DhaadLhzHyq/"
+ },
+ "later": [],
+ "scheduled_for": 1798290300.0,
+ "uploaded_at": 1798290177.5929317,
+ "finished": 1798290179.4985237,
+ "metrics": {
+  "machine": "GitHub Actions 1000000290",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 37.2,
+  "cpu_peak_pct": 97.2,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.92,
+  "app_peak_gb": 0.13,
+  "tools_peak_gb": 0.41,
+  "gpu": "none",
+  "disk_free_gb": 90.6,
+  "seconds": 93,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798290179.4978063,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 26 Dec 18:35 IST video went online -2 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "51951285615",
+ "rescue_started": 1798290086.9960606,
+ "rescued": true
+}

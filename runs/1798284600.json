@@ -1,0 +1,69 @@
+{
+ "id": "1798284600",
+ "slot_at": 1798284600.0,
+ "slot": "26 Dec 17:00 IST",
+ "started": 1798283730.4996853,
+ "status": "uploaded",
+ "run": "51928474783",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798283762.448176,
+ "story": "CM Kamal Yojana की पहली किस्त का इंतजार, साइबर ठगों से भी रहें सावधान",
+ "story_url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxNczJyUmd1cVYwVm5oaHFLUUx5S3BwN1NvUGVCdG5SejVJOVhwYTVjd1ZMeTgwVWdFdVk3ZEkyeXhNclFfVmdoOVpqanZzT2pNOHZrQkpLS1BNSGZXUTdOY2NkN3lhVkRqZFlpa0lRaUZvTzNSLTRVTkg0bXFZZU9zMHdMVXE5OFB6VFVYTVhkMDBzTU54U3M1TTJIODg4UUZ4QzZKZFIyc1hhRE9CS1V3NTVOOHdsN21wUVhhTlgwbjM0MkHSAcgBQVVfeXFMT3JmWVg1WE5NZkNYNWVUMWFPb1JkdGdSOG9GVE5TWjQ2bnhncFF6Ty0wQjlsa09vSFVFSDdHZEYwSjdsV1g2TG9qYURBNU1CYnVwTnU1SnBrMzhRa21OMmdOa3lnMkpzVDduLUx6N2dBODNuQlRXcVJFbW5IOGdjVXZ3Ym0wN293Ml9uTUhQY01HMkFvdWhlYWtQaGs4Ym1ITnRCTXhsYnBKR295VHJ3YmlfUEhjaXhoOXJZZ01zYmUxQWFuOUtob0I?oc=5",
+ "source": "AajTak",
+ "why": "Cyber fraud warning on CM Kamal Yojana installment impacts many ordinary people directly.",
+ "category": "technology facts",
+ "kind": "news",
+ "job": "e1d70926eb",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1614.8,
+  "sdk": "gradio-free"
+ },
+ "title": "CM Kamal Yojana: Message आया और पैसा गायब?",
+ "description": "CM Kamal Yojana की पहली किस्त का इंतज़ार कर रहे हैं? जानिए क्यों message आने के बाद भी पैसा bank account में नहीं पहुँचा और cyber ठगों से कैसे बचें। आपका पैसा आपके Aadhar card का पीछा कर रहा है।\n\n#CMKamalYojana #AadharCard #UPNews #CyberSecurity #DBT",
+ "seconds": 52.2,
+ "made": 1798278299.7021701,
+ "video": "/home/runner/work/_temp/data/jobs/e1d70926eb/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/duHCaWnoQd0",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1712715400517939",
+  "instagram": "https://www.instagram.com/reel/DhaOYwRoI25/"
+ },
+ "later": [],
+ "scheduled_for": 1798284600.0,
+ "uploaded_at": 1798283850.8592443,
+ "finished": 1798283852.6437252,
+ "metrics": {
+  "machine": "GitHub Actions 1000000283",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 31.9,
+  "cpu_peak_pct": 96.3,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.03,
+  "app_peak_gb": 0.12,
+  "tools_peak_gb": 0.41,
+  "gpu": "none",
+  "disk_free_gb": 90.6,
+  "seconds": 90,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798283852.6430347,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 26 Dec 17:00 IST video went online -12 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "51939776067",
+ "rescue_started": 1798283762.4481726,
+ "rescued": true
+}

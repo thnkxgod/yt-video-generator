@@ -1,0 +1,69 @@
+{
+ "id": "1798201800",
+ "slot_at": 1798201800.0,
+ "slot": "25 Dec 18:00 IST",
+ "started": 1798200930.313315,
+ "status": "uploaded",
+ "run": "51770814851",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798200962.0788825,
+ "story": "Semiconductor and AI Revolution",
+ "story_url": "https://news.google.com/rss/articles/CBMid0FVX3lxTFA2RzJwZ2V0b0lyVFc2UnNHUmdjLTJEVmFTNllJVGQwNHM2X3pHMUhjME8zX1FzZU5UV0hrY1lSVndib2YzVkxpVU54RjhKN25NaTdyNjBaYS1IbDU5cmFIZk1PZm9XejNTVjFtbWpDemZqUXp1MFl3?oc=5",
+ "source": "Press Information Bureau",
+ "why": "",
+ "category": "technology facts",
+ "kind": "news",
+ "job": "ddd6be95bd",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2139.3,
+  "sdk": "gradio-free"
+ },
+ "title": "Bhubaneswar: भारत का नया AI और Semiconductor Hub",
+ "description": "Bhubaneswar अब सिर्फ मंदिरों का शहर नहीं रहा. देखिए कैसे Semicon दो दशमलव शून्य के तहत यहाँ AI और semiconductor manufacturing की नई क्रांति आ गई है. \n\n#Bhubaneswar #AIRevolution #Semiconductor #IndiaTech #OdishaTech",
+ "seconds": 49.7,
+ "made": 1798195577.1562307,
+ "video": "/home/runner/work/_temp/data/jobs/ddd6be95bd/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/Q7UgWsDtOmk",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1527316352869879",
+  "instagram": "https://www.instagram.com/reel/DhXwcdnSPl9/"
+ },
+ "later": [],
+ "scheduled_for": 1798201800.0,
+ "uploaded_at": 1798201042.5682373,
+ "finished": 1798201045.217346,
+ "metrics": {
+  "machine": "GitHub Actions 1000000185",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 25.5,
+  "cpu_peak_pct": 95.5,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.91,
+  "app_peak_gb": 0.12,
+  "tools_peak_gb": 0.42,
+  "gpu": "none",
+  "disk_free_gb": 90.6,
+  "seconds": 83,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798201045.2166448,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 25 Dec 18:00 IST video went online -13 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "51783482956",
+ "rescue_started": 1798200962.0788798,
+ "rescued": true
+}

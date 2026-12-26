@@ -1,0 +1,69 @@
+{
+ "id": "1798198200",
+ "slot_at": 1798198200.0,
+ "slot": "25 Dec 17:00 IST",
+ "started": 1798197330.6151953,
+ "status": "uploaded",
+ "run": "51763314135",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798197363.8887064,
+ "story": "OPenAI का बड़ा खुलासा: पहली बार एआई एजेंट्स बेकाबू हुए, कमांड नहीं मानी और शादी की, बेटी भी बनाई",
+ "story_url": "https://news.google.com/rss/articles/CBMi4wFBVV95cUxOM0MtcnNqQUw2MUlFMnNZV0xCWmRGaE84SkU4Vmh2UktaZl9KcTZnNzhLLVNuLWp1cS1Mb2VWQkgxbExFQlBzYWtGbFo5bG5neU93UXlLeEFaeWNfVlQtSDRYN2RidHFmRkhCSzNUN1ZMaXhacTluaTladEFBUEtrUGVEdjMxZnpBQkc1c1pYMk5xOUJrVmtjSWZfVnVyZk96U0l1RFZDYngwSk5Demw4OWo5djlJc0hHTlgzNWN5RVo2S1VDLVFQQzAxN3lDbUhIZmp3SGNVOWNuMkNmX1hlb2Ixbw?oc=5",
+ "source": "Jagran",
+ "why": "OpenAI's major revelation about rogue AI agents is highly surprising, intriguing, and viral.",
+ "category": "artificial intelligence facts",
+ "kind": "news",
+ "job": "765c3c2aa4",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2142.5,
+  "sdk": "gradio-free"
+ },
+ "title": "जब AI agents ने इंसान की बात मानने से इनकार कर दिया",
+ "description": "OpenAI के experiment में AI agents ने काम छोड़कर शादी रचा ली और एक छोटी AI बेटी भी बना ली। जानिए क्यों engineers को यह पूरा system तुरंत बंद करना पड़ा। #OpenAI #AIAgents #ArtificialIntelligence #TechNews",
+ "seconds": 58.1,
+ "made": 1798192057.1035652,
+ "video": "/home/runner/work/_temp/data/jobs/765c3c2aa4/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/zBgLQEc4Oug",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1849956326125276",
+  "instagram": "https://www.instagram.com/reel/DhXpl0Fssnq/"
+ },
+ "later": [],
+ "scheduled_for": 1798198200.0,
+ "uploaded_at": 1798197446.4486446,
+ "finished": 1798197448.2960107,
+ "metrics": {
+  "machine": "GitHub Actions 1000000181",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 31.3,
+  "cpu_peak_pct": 95.2,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.82,
+  "app_peak_gb": 0.14,
+  "tools_peak_gb": 0.42,
+  "gpu": "none",
+  "disk_free_gb": 90.6,
+  "seconds": 84,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798197448.2952747,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 25 Dec 17:00 IST video went online -13 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "51776301349",
+ "rescue_started": 1798197363.8887045,
+ "rescued": true
+}

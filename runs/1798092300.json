@@ -1,0 +1,104 @@
+{
+ "id": "1798092300",
+ "slot_at": 1798092300.0,
+ "slot": "24 Dec 11:35 IST",
+ "started": 1798089362.3494685,
+ "status": "uploaded",
+ "test": false,
+ "story": "जन्म लेते ही बदल गईं हिंदू-मुस्लिम परिवार की बच्चियां, जानिए क्या बोला कलकत्ता हाई कोर्ट",
+ "story_url": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxPcTdqX0ZfeUJfWm1VN01URGZ5YlZhYXFTVVBQdmwxaTkwTzA5Vk5QZWN5TUVTR2FfX1MxZ3F1eGFPRGhweV84SmNkLUhzNjZFSUV0SlhreW9fbGNsRXhCNUlZZUloY3FFX3AtOHJ5a1NsZGhSTVRSbG5NVEVqVVBxVkdIcHRrWUI0UHk3S3pyYnA5RldDNEFYRnFRRkotbFVRRjB4NVRIam4zQmpKdjJSY3MxTDc3d2RNNDN4eHdpZ2pRTHVNSExZeE5HNzlpX25FSUM1U2VuWdIB3AFBVV95cUxObEd5c0NiVEdjbFA5U24tMXdZbTlVZlMwcWUyQ194UDZONlpNS2MtYTBSSUh1alFiNmNyaEkxS1VqQUZPQm1mUU43VDIyOGMyeExELWVQdGhnaEJtYVNJa0phOW1iRjN6UzRZNzNKNzljTXhfZnBHWHAtV0V0N1AtZU9YRERsNTVtUDZ5TS1qeUQxZHM5STRzdWZfUmQtZjNsNlR4d1JGZHo4Qk9peG1RdHVmSGZoYzJfLUZFeS1jbTlhZHN2M0RFODFURENFUnY4cEJWcDlvVVhpNGg4?oc=5",
+ "source": "AajTak",
+ "why": "An Indian bus driver in Singapore ramming 45 vehicles and being shot by police is a shocking, high-impact global story.",
+ "job": "966da686b7",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2220.5,
+  "sdk": "gradio-free"
+ },
+ "title": "DNA report से खुलासा: hospital में बदलीं हिंदू-मुस्लिम बच्चियां!",
+ "seconds": 34.4,
+ "made": 1798090283.194834,
+ "video": "/home/runner/work/_temp/data/jobs/966da686b7/video.mp4",
+ "links": {
+  "youtube": "https://youtu.be/POTzdIa-Ywk",
+  "instagram": "https://www.instagram.com/reel/DhUhMBcPWHt/",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1867350567811444"
+ },
+ "finished": 1798092365.682912,
+ "metrics": {
+  "machine": "GitHub Actions 1000000016",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 1.0,
+  "cpu_peak_pct": 66.9,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.98,
+  "app_peak_gb": 0.35,
+  "tools_peak_gb": 0.84,
+  "gpu": "none",
+  "disk_free_gb": 90.4,
+  "seconds": 3003,
+  "steps": [
+   {
+    "name": "Search news",
+    "seconds": 3
+   },
+   {
+    "name": "Write script",
+    "seconds": 264
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 9
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 21
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 606
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 15
+   },
+   {
+    "name": "Wait for upload time",
+    "seconds": 1987
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 6
+   },
+   {
+    "name": "Upload Instagram",
+    "seconds": 87
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 2
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798089597.709423,
+   "level": "warning",
+   "area": "gemini",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 2h40m2.301910891s.\",\n  "
+  },
+  {
+   "time": 1798089594.9773152,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.6-flash did not answer in time; trying the next Gemini model",
+   "detail": ""
+  }
+ ]
+}

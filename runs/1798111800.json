@@ -1,0 +1,282 @@
+{
+ "id": "1798111800",
+ "slot_at": 1798111800.0,
+ "slot": "24 Dec 17:00 IST",
+ "started": 1798108268.2210083,
+ "status": "uploading",
+ "run": "51566034583",
+ "test": false,
+ "stage": "Uploading to Instagram",
+ "stage_at": 1798111818.3058732,
+ "story": "AI is giving people an extreme case of future shock",
+ "story_url": "https://www.technologyreview.com/2026/12/24/1151655/book-review-ai-giving-extreme-future-shock/",
+ "source": "MIT Technology Review",
+ "why": "High-buzz AI topic with strong emotional and psychological appeal for hidden facts content.",
+ "category": "AI & Technology",
+ "job": "9446917cca",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 859.8,
+  "sdk": "gradio-free"
+ },
+ "title": "AI: आज़ादी या इंसानी जान से खिलवाड़?",
+ "description": "एक Professor छुट्टी मना रहे थे और AI उनका सारा काम कर रहा था। लेकिन फिर वैज्ञानिकों ने अचानक इस्तीफा क्यों दिया? जानिए AI की दुनिया का वो सच जो कंपनियां आपसे छुपा रही हैं।\n\n#future #technology #hiddenfacts #scary #JacobCoxon",
+ "seconds": 58.1,
+ "made": 1798109362.3190491,
+ "video": "/home/runner/work/_temp/data/jobs/9446917cca/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/ASotXSjM-Ig",
+  "instagram": "https://www.instagram.com/reel/DhVGTm0hdzf/",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1905878437328280"
+ },
+ "uploaded_at": 1798111817.9076498,
+ "finished": 1798111820.0672746,
+ "metrics": {
+  "machine": "GitHub Actions 1000000058",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 0.5,
+  "cpu_peak_pct": 73.8,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.97,
+  "app_peak_gb": 0.52,
+  "tools_peak_gb": 0.85,
+  "gpu": "none",
+  "disk_free_gb": 90.4,
+  "seconds": 3552,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 354
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 21
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 162
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 534
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 32
+   },
+   {
+    "name": "Wait for upload time",
+    "seconds": 2386
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 9
+   },
+   {
+    "name": "Upload Instagram",
+    "seconds": 38
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 3
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798108739.8293827,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (ada7e5c1-f4d2-4e53-b1b8-d0125dc8f445)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108739.828341,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (ada7e5c1-f4d2-4e53-b1b8-d0125dc8f445)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108735.2965403,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (486c0b83-f557-4511-a490-c5ec49d5e9d2)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108735.2954793,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (486c0b83-f557-4511-a490-c5ec49d5e9d2)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108706.7948446,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (ef40e13b-2452-4853-9c26-83a87613a37f)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108706.79387,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (ef40e13b-2452-4853-9c26-83a87613a37f)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108658.938895,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (0f7af112-837b-4408-a3d4-fecbc2d59710)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108658.937931,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (0f7af112-837b-4408-a3d4-fecbc2d59710)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108658.6005847,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (0b5e6f72-f639-4f7f-b0dc-f251e0527177)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108658.5996537,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (0b5e6f72-f639-4f7f-b0dc-f251e0527177)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108658.3572378,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (5ee123de-4fbf-4e2c-bbdb-b55d6e2c6632)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108658.3564107,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (5ee123de-4fbf-4e2c-bbdb-b55d6e2c6632)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108654.512167,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (4af8c3b0-4781-4cd8-82a0-8aac42317126)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108654.511144,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (ead3572b-9dfd-4db1-a56c-5c634b5a2d27)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108654.5111642,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (4af8c3b0-4781-4cd8-82a0-8aac42317126)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108654.5099006,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (ead3572b-9dfd-4db1-a56c-5c634b5a2d27)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108654.3412545,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (f41ab0cf-cdee-4ef1-b551-3a290eb3ad28)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108654.3403769,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (f41ab0cf-cdee-4ef1-b551-3a290eb3ad28)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108653.9600167,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (cec92da5-304a-4474-b95e-0989f593340d)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108653.9593673,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (cec92da5-304a-4474-b95e-0989f593340d)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108653.9524128,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (87e5c703-19c9-4398-bc84-1f893a88187d)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108653.9515843,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (87e5c703-19c9-4398-bc84-1f893a88187d)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798108568.924563,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-flash-latest did not answer in time; trying the next Gemini model",
+   "detail": ""
+  },
+  {
+   "time": 1798108269.7014165,
+   "level": "warning",
+   "area": "news",
+   "message": "News list could not be loaded: 429 Client Error: Too Many Requests for url: https://news.google.com/rss/search?q=human+behavior+when%3A7d&hl=hi&gl=IN&ceid=IN%3Ahi",
+   "detail": ""
+  },
+  {
+   "time": 1798108269.2233212,
+   "level": "warning",
+   "area": "news",
+   "message": "News list could not be loaded: 429 Client Error: Too Many Requests for url: https://news.google.com/rss/search?q=Esports+Gaming+when%3A7d&hl=hi&gl=IN&ceid=IN%3Ahi",
+   "detail": ""
+  },
+  {
+   "time": 1798108269.1184597,
+   "level": "warning",
+   "area": "news",
+   "message": "News list could not be loaded: 429 Client Error: Too Many Requests for url: https://news.google.com/rss/search?q=Politics+%26+Elections+when%3A7d&hl=hi&gl=IN&ceid=IN%3Ahi",
+   "detail": ""
+  },
+  {
+   "time": 1798108268.8723552,
+   "level": "warning",
+   "area": "news",
+   "message": "News list could not be loaded: 429 Client Error: Too Many Requests for url: https://news.google.com/rss/search?q=AI+%26+Technology+when%3A7d&hl=hi&gl=IN&ceid=IN%3Ahi",
+   "detail": ""
+  }
+ ]
+}

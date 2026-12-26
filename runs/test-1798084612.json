@@ -1,0 +1,26 @@
+{
+ "id": "test-1798084612",
+ "slot_at": 1798111800.0,
+ "slot": "24 Dec 17:00 IST",
+ "started": 1798084612.3130023,
+ "status": "made (test, not uploaded)",
+ "test": true,
+ "story": "CAT 2026 Result Out; 12 Candidates Secure 100 Percentile, 24 Score 99.99 | Check Details",
+ "story_url": "https://www.msn.com/en-in/news/other/cat-2026-result-out-12-candidates-secure-100-percentile-24-score-9999-check-details/ar-AA2kbYvo",
+ "source": "News18 on MSN",
+ "why": "High-stakes national exam results with extreme performance stats create instant curiosity and broad appeal.",
+ "job": "f962b975b5",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2044.9,
+  "sdk": "gradio-free"
+ },
+ "title": "CAT में सौ Percentile के बाद भी IIM Call पक्की क्यों नहीं?",
+ "seconds": 50.2,
+ "made": 1798085448.238039,
+ "video": "/home/runner/work/_temp/data/jobs/f962b975b5/video.mp4"
+}

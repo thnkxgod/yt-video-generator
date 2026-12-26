@@ -1,0 +1,86 @@
+{
+ "id": "1798115400",
+ "slot_at": 1798115400.0,
+ "slot": "24 Dec 18:00 IST",
+ "started": 1798104375.2321916,
+ "status": "uploaded",
+ "test": false,
+ "story": "How Far Can AI Go? Anthropic Had To Tell Claude Not To Kill Humans",
+ "story_url": "https://www.msn.com/en-in/news/other/how-far-can-ai-go-anthropic-had-to-tell-claude-not-to-kill-humans/ar-AA2keXLW",
+ "source": "Times Now on MSN",
+ "why": "High fear-factor and shocking AI safety reveal directly connects with hidden facts channel style.",
+ "category": "AI & Technology",
+ "job": "666b673fa9",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 877.1,
+  "sdk": "gradio-free"
+ },
+ "title": "AI के नए खौफनाक rules: Claude को मिली सख्त चेतावनी",
+ "seconds": 42.5,
+ "made": 1798105651.0048854,
+ "video": "/home/runner/work/_temp/data/jobs/666b673fa9/video.mp4",
+ "links": {
+  "youtube": "https://youtu.be/tTpJeDpI8VU",
+  "instagram": "https://www.instagram.com/reel/DhVNNw0Bijk/",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1794850648239775"
+ },
+ "finished": 1798115445.6509914,
+ "metrics": {
+  "machine": "GitHub Actions 1000000042",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 0.4,
+  "cpu_peak_pct": 54.1,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.29,
+  "app_peak_gb": 0.47,
+  "tools_peak_gb": 1.0,
+  "gpu": "none",
+  "disk_free_gb": 90.4,
+  "seconds": 11070,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 129
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 21
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 39
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 1062
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 12
+   },
+   {
+    "name": "Wait for upload time",
+    "seconds": 9719
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 6
+   },
+   {
+    "name": "Upload Instagram",
+    "seconds": 66
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 3
+   }
+  ]
+ },
+ "logs": []
+}

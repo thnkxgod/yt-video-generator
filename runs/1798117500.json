@@ -1,0 +1,161 @@
+{
+ "id": "1798117500",
+ "slot_at": 1798117500.0,
+ "slot": "24 Dec 18:35 IST",
+ "started": 1798104509.830758,
+ "status": "uploaded",
+ "test": false,
+ "story": "From Bengal's big upset to Vijay's rise: Five moments that turned Indian politics upside down in 2026",
+ "story_url": "https://www.cnbctv18.com/india/politics/indian-politics-2026-big-vijay-tvk-bjp-west-bengal-election-delimitation-20059694.htm",
+ "source": "CNBCTV18",
+ "why": "High-buzz political turning points of 2026 strongly fit the hidden facts audience.",
+ "category": "Politics & Elections",
+ "job": "2c7c385fbd",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1016.0,
+  "sdk": "gradio-free"
+ },
+ "title": "दो हज़ार छब्बीस के पाँच बड़े political झटके",
+ "seconds": 38.3,
+ "made": 1798105755.05561,
+ "video": "/home/runner/work/_temp/data/jobs/2c7c385fbd/video.mp4",
+ "links": {
+  "youtube": "https://youtu.be/0H5s7OXF8BQ",
+  "instagram": "https://www.instagram.com/reel/DhVRLA2hgFo/",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/2223519458375474"
+ },
+ "finished": 1798117529.7256238,
+ "metrics": {
+  "machine": "GitHub Actions 1000000043",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 0.7,
+  "cpu_peak_pct": 50.2,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.97,
+  "app_peak_gb": 0.38,
+  "tools_peak_gb": 0.86,
+  "gpu": "none",
+  "disk_free_gb": 90.4,
+  "seconds": 13020,
+  "steps": [
+   {
+    "name": "Search news",
+    "seconds": 9
+   },
+   {
+    "name": "Write script",
+    "seconds": 288
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 36
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 81
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 807
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 12
+   },
+   {
+    "name": "Wait for upload time",
+    "seconds": 11716
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 6
+   },
+   {
+    "name": "Upload Instagram",
+    "seconds": 48
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 5
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798104856.3031757,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (3ba7dd5f-d3bd-4c70-9785-371580c3bf36)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798104856.3021612,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (3ba7dd5f-d3bd-4c70-9785-371580c3bf36)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798104855.160561,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (004a9ee3-3c58-467d-b880-9bff67f4b0cd)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798104855.1596615,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (004a9ee3-3c58-467d-b880-9bff67f4b0cd)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798104853.9878638,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (08b81992-2155-4494-88a6-d09d941631e2)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798104853.987139,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (08b81992-2155-4494-88a6-d09d941631e2)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798104853.9825652,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (356e095e-dbde-477e-85ff-6dd2e8216a96)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798104853.9818132,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (356e095e-dbde-477e-85ff-6dd2e8216a96)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798104853.975744,
+   "level": "warning",
+   "area": "pictures",
+   "message": "Cloudflare @cf/black-forest-labs/flux-1-schnell returned 429",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (8d236d39-6779-4e3e-afca-560774c66ad6)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798104853.9749205,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (8d236d39-6779-4e3e-afca-560774c66ad6)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  }
+ ]
+}

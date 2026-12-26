@@ -1,0 +1,68 @@
+{
+ "id": "1798155000",
+ "slot_at": 1798155000.0,
+ "slot": "25 Dec 05:00 IST",
+ "started": 1798154132.8097732,
+ "status": "uploaded",
+ "run": "51670407553",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798154164.4217823,
+ "story": "ओमान तट के पास तेल टैंकर पर हमला, 2 भारतीय नाविक लापता; विदेश मंत्रालय ने की हमले की निंदा",
+ "story_url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxQOEMzN05RTlg5ZmJzRmJHbkpHRF9FTVREVklzc2xpVHdzdTBnY2NWbHdhNFFPZ1FxTGhiTFhJNkJYVXNBVXZkOXJvQUQ2UlJEdzVjX293X29FbjJMMENfQnFEQkRoTGE1Z2RFR0ZRQ1JBenlnelZkLWY2OGM5WHVGRlNLQ0MxRU1lelJoZzRjOHd2STZzOENNQ3dzLU1zMjhheVp4bEltLUVOWUtTYkJ3a2swbw?oc=5",
+ "source": "Jagran",
+ "why": "High-impact international incident involving missing Indian sailors that will spark massive viewer interest.",
+ "category": "",
+ "job": "2999a1b017",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1999.7,
+  "sdk": "gradio-free"
+ },
+ "title": "ओमान के पास तेल टैंकर पर हमला: दो भारतीय नाविक लापता!",
+ "description": "ओमान तट के पास तेल टैंकर MT Al Tarf पर हुए प्रोजेक्टाइल हमले में दो भारतीय नाविक लापता हो गए हैं। जानिए इस घटना और विदेश मंत्रालय के कड़े बयान के बारे में पूरी जानकारी। #Oman #IndianSailors #MaritimeSecurity #HindiNews",
+ "seconds": 47.8,
+ "made": 1798148760.3922257,
+ "video": "/home/runner/work/_temp/data/jobs/2999a1b017/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/BVc5i1pjeEA",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/2389088385177288",
+  "instagram": "https://www.instagram.com/reel/DhWXKG7B8pC/"
+ },
+ "later": [],
+ "scheduled_for": 1798155000.0,
+ "uploaded_at": 1798154213.9802403,
+ "finished": 1798154215.9174914,
+ "metrics": {
+  "machine": "GitHub Actions 1000000122",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 2.0,
+  "cpu_peak_pct": 16.2,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.63,
+  "app_peak_gb": 0.06,
+  "tools_peak_gb": 0.06,
+  "gpu": "none",
+  "disk_free_gb": 90.6,
+  "seconds": 51,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798154215.9167788,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 25 Dec 05:00 IST video went online -13 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "51684669005",
+ "rescue_started": 1798154164.4217794,
+ "rescued": true
+}

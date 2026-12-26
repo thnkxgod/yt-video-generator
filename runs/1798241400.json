@@ -1,0 +1,69 @@
+{
+ "id": "1798241400",
+ "slot_at": 1798241400.0,
+ "slot": "26 Dec 05:00 IST",
+ "started": 1798240529.9402235,
+ "status": "uploaded",
+ "run": "51850828272",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798240563.3117757,
+ "story": "एआई से टेक्नोलॉजी सेवा उद्योग में 400 अरब डॉलर तक की वृद्धि की उम्मीद",
+ "story_url": "https://news.google.com/rss/articles/CBMirAFBVV95cUxNa3JaM2laRkg3UENHVkdkTVF4bklXLTdxNGtDX3ktYVNDVFdxc0RUZm5FQXE3ZWhhM2h2Tkk4eVhZUEdfTV9wU2xwSVJ6SDZZbHZodFZlbENKZkFqT0d6dnM2bG1RVGNEZFNNRlR0T2VzQ0F2SUNkZHlKZTRFX3BiUy1ETC1xUTFKTzZrQVEtRThfenVHWEFlZDUzR092VTlhQ3ZPT1pSWE54OHUw?oc=5",
+ "source": "DD News",
+ "why": "AI tech growth of 400 billion dollars has massive global impact and high viewer interest.",
+ "category": "technology facts",
+ "kind": "news",
+ "job": "f05a547218",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2074.0,
+  "sdk": "gradio-free"
+ },
+ "title": "AI से IT industry में चार सौ अरब dollars का धमाका!",
+ "description": "सब सोच रहे थे कि AI आने से technology services खत्म हो जाएगी, लेकिन नई रिपोर्ट ने पूरी कहानी बदल दी। देखिए कैसे AI अब पूरे industry में चार सौ अरब dollars की नई ग्रोथ ला रहा है और Sundar Pichai का भारत के लिए क्या प्लान है।\n\n#ArtificialIntelligence #TechNewsHindi #SundarPichai #IndianIT #TechEconomy",
+ "seconds": 43.8,
+ "made": 1798235127.29314,
+ "video": "/home/runner/work/_temp/data/jobs/f05a547218/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/je-z9nWp6N4",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/2720947088377314",
+  "instagram": "https://www.instagram.com/reel/DhY7-wZJ-tV/"
+ },
+ "later": [],
+ "scheduled_for": 1798241400.0,
+ "uploaded_at": 1798240631.2494829,
+ "finished": 1798240633.124203,
+ "metrics": {
+  "machine": "GitHub Actions 1000000233",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 37.3,
+  "cpu_peak_pct": 97.3,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.87,
+  "app_peak_gb": 0.09,
+  "tools_peak_gb": 0.41,
+  "gpu": "none",
+  "disk_free_gb": 90.6,
+  "seconds": 70,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798240633.1235075,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 26 Dec 05:00 IST video went online -13 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "51862815855",
+ "rescue_started": 1798240563.3117733,
+ "rescued": true
+}

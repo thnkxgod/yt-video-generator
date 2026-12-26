@@ -1,0 +1,118 @@
+{
+ "id": "1798091400",
+ "slot_at": 1798091400.0,
+ "slot": "24 Dec 11:20 IST",
+ "started": 1798089195.9000616,
+ "status": "uploaded",
+ "test": false,
+ "story": "'बोइंग खरीदने के लिए धन्यवाद', मुंबई-न्यूयॉर्क रूट पर नए विमान उतारने पर ट्रंप ने की एअर इंडिया की तारीफ",
+ "story_url": "https://news.google.com/rss/articles/CBMirwFBVV95cUxNWlVqalN6NG1yeldrd2d0bFlQN3k5Q0h3dGxJOUJacnVIcy1zV3NwS0djVjlBLTJVSlZGb25VOE9aaFRPRDg4eHFueFJfMHpOd2szRHJNSHRuRXlnUVFlVS1TVEZSWXY5bkJRR2pOalNEMEZPZXoxcEdGM3JyZndsNTVUM0lwR25GU3V6NUZ0SFU1ZXRlVGxjYi1kbVYyUG1zUHI4UlA3R1BNR19kc3ZJ?oc=5",
+ "source": "Jagran",
+ "why": "Trump praising Air India for buying Boeing on the Mumbai-New York route has massive viral and national appeal.",
+ "job": "0372421ef2",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2221.1,
+  "sdk": "gradio-free"
+ },
+ "title": "Trump ने Air India को क्यों कहा Thank You? | Boeing Deal",
+ "seconds": 52.7,
+ "made": 1798090686.8647203,
+ "video": "/home/runner/work/_temp/data/jobs/0372421ef2/video.mp4",
+ "links": {
+  "youtube": "https://youtu.be/1omP-7mqnYo",
+  "instagram": "https://www.instagram.com/reel/DhUfZEcA_4_/",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/2328378554612758"
+ },
+ "finished": 1798091427.7837281,
+ "metrics": {
+  "machine": "GitHub Actions 1000000015",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 0.6,
+  "cpu_peak_pct": 54.7,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.93,
+  "app_peak_gb": 0.27,
+  "tools_peak_gb": 0.87,
+  "gpu": "none",
+  "disk_free_gb": 90.3,
+  "seconds": 2232,
+  "steps": [
+   {
+    "name": "Search news",
+    "seconds": 3
+   },
+   {
+    "name": "Write script",
+    "seconds": 156
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 504
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 33
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 777
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 12
+   },
+   {
+    "name": "Wait for upload time",
+    "seconds": 685
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 3
+   },
+   {
+    "name": "Upload Instagram",
+    "seconds": 51
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 2
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798089811.7627728,
+   "level": "warning",
+   "area": "gemini",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 2h36m28.238320742s.\",\n "
+  },
+  {
+   "time": 1798089811.6646724,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.7-flash did not answer in time; trying the next Gemini model",
+   "detail": ""
+  },
+  {
+   "time": 1798089659.895104,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.6-flash did not answer in time; trying the next Gemini model",
+   "detail": ""
+  },
+  {
+   "time": 1798089509.765101,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-flash-latest did not answer in time; trying the next Gemini model",
+   "detail": ""
+  }
+ ]
+}

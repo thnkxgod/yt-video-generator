@@ -1,0 +1,69 @@
+{
+ "id": "1798245000",
+ "slot_at": 1798245000.0,
+ "slot": "26 Dec 06:00 IST",
+ "started": 1798244129.3060355,
+ "status": "uploaded",
+ "run": "51857739434",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798244157.612147,
+ "story": "Year Ender 2026 : Top फैक्ट चेक ट्रेंड में रहा 'डीपफेक' का बोलबाला, सेना के जवानों और दिग्गज नेताओं के AI वीडियो से फैलाया गया भ्रम- how deepfake ai fake videos 2026 top trends viral misinformation news",
+ "story_url": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxOM0lidmpGaVZva0Nyc1J1TXNqdDFpREhjdVFTVk00cUU5cG0zZmVEWUVtTy1nMGZON3BoUGozbGJGMzlnU1RTN3JrdV9qOTZmRzZ0SVBQZnN4aGp3WHNzeTR2UjE5b3RvSGdDMk85d1Z1QnVYa1lZZFNUVjhXbVJ3ZXRtR2pBVHY0dUhfSXo2ekxXT29GRmlTbUNBYXhkQWVrdFBRUi1UdGVxTFl4LU5nclBDMkxwb0RmV3ktRGxNWEhkUQ?oc=5",
+ "source": "Vishvas News Fact Check Hindi",
+ "why": "Deepfake AI trends and misinformation impact everyone and have high viral curiosity right now.",
+ "category": "artificial intelligence facts",
+ "kind": "news",
+ "job": "98c3890a1e",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2143.5,
+  "sdk": "gradio-free"
+ },
+ "title": "दो हज़ार छब्बीस Deepfake Trend: Army और politicians के fake video का सच",
+ "description": "दो हज़ार छब्बीस में Deepfake AI ने कैसे confusion फैलाया? देखिए कैसे Army jawans और politicians के fake video दिखाकर लोगों को बेवकूफ बनाया गया। इस साल के सबसे बड़े fact check का खुलासा।\n\n#deepfake #factcheck #दोहज़ारछब्बीसtrends #ai #misinformation",
+ "seconds": 39.0,
+ "made": 1798238473.4093072,
+ "video": "/home/runner/work/_temp/data/jobs/98c3890a1e/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/lqQ3xQ7-Wco",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/4920550671510175",
+  "instagram": "https://www.instagram.com/reel/DhZC0Ewhtpw/"
+ },
+ "later": [],
+ "scheduled_for": 1798245000.0,
+ "uploaded_at": 1798244227.2816591,
+ "finished": 1798244229.4666927,
+ "metrics": {
+  "machine": "GitHub Actions 1000000237",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 19.4,
+  "cpu_peak_pct": 93.2,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.95,
+  "app_peak_gb": 0.11,
+  "tools_peak_gb": 0.42,
+  "gpu": "none",
+  "disk_free_gb": 90.6,
+  "seconds": 72,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798244229.466009,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 26 Dec 06:00 IST video went online -13 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "51869453499",
+ "rescue_started": 1798244157.6121454,
+ "rescued": true
+}

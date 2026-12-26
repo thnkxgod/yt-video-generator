@@ -1,0 +1,69 @@
+{
+ "id": "1798288200",
+ "slot_at": 1798288200.0,
+ "slot": "26 Dec 18:00 IST",
+ "started": 1798287331.407643,
+ "status": "uploaded",
+ "run": "51934946912",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798287367.4034486,
+ "story": "AI Impact on Jobs in India: क्या AI खत्म कर रहा है नौकरियां? सरकार ने संसद में दिया बड़ा जवाब, IT सेक्टर में 1.35 लाख नई भर्तियां",
+ "story_url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE14dW15dW14elZJQld6VnlhV191YmZyTWdYczFRRE1nY3MzT051WEVQS0dQTWFPOTl4ODduemRwanlfMkVZVFBoVWNVNkk0Z240MG5OYWF6bHNVenVfaGx0ZGpTNXE?oc=5",
+ "source": "News Watch India",
+ "why": "Directly impacts ordinary people's jobs and features an official government reply in parliament.",
+ "category": "artificial intelligence facts",
+ "kind": "news",
+ "job": "f2aca270b0",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1884.4,
+  "sdk": "gradio-free"
+ },
+ "title": "क्या AI सच में आपकी नौकरी छीन रहा है? संसद का जवाब",
+ "description": "संसद में सरकार ने AI और नौकरियों पर सबसे बड़ा सच बताया है। IT सेक्टर में लाखों नई भर्तियों का सच क्या है? जानिए कैसे तकनीक आपका भविष्य बदलेगी।\n\n#AIJobs #IndiaIT #CareerGrowth #TechNews #Jobs दो हज़ार छब्बीस",
+ "seconds": 46.9,
+ "made": 1798281876.7111049,
+ "video": "/home/runner/work/_temp/data/jobs/f2aca270b0/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/ghBXYYN85rc",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1645238156844328",
+  "instagram": "https://www.instagram.com/reel/DhaVQn3sFeM/"
+ },
+ "later": [],
+ "scheduled_for": 1798288200.0,
+ "uploaded_at": 1798287442.0548182,
+ "finished": 1798287444.621282,
+ "metrics": {
+  "machine": "GitHub Actions 1000000287",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 36.3,
+  "cpu_peak_pct": 97.0,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.01,
+  "app_peak_gb": 0.09,
+  "tools_peak_gb": 0.42,
+  "gpu": "none",
+  "disk_free_gb": 90.6,
+  "seconds": 77,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798287444.6200569,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 26 Dec 18:00 IST video went online -13 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "51946269125",
+ "rescue_started": 1798287367.4034457,
+ "rescued": true
+}

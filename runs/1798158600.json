@@ -1,0 +1,68 @@
+{
+ "id": "1798158600",
+ "slot_at": 1798158600.0,
+ "slot": "25 Dec 06:00 IST",
+ "started": 1798157732.0685666,
+ "status": "uploaded",
+ "run": "51678691794",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798157767.8053164,
+ "story": "CAT 2026 Result Out; 12 Candidates Secure 100 Percentile, 24 Score 99.99 | Check Details",
+ "story_url": "https://www.msn.com/en-in/news/other/cat-2026-result-out-12-candidates-secure-100-percentile-24-score-9999-check-details/ar-AA2kbYvo",
+ "source": "News18 on MSN",
+ "why": "CAT 2026 results impact a massive number of aspirants nationwide, making it highly engaging.",
+ "category": "",
+ "job": "a36115166c",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2023.9,
+  "sdk": "gradio-free"
+ },
+ "title": "CAT दो हज़ार छब्बीस में सौ percentile पर भी IIM call क्यों नहीं मिलती?",
+ "description": "CAT दो हज़ार छब्बीस के result में बारह toppers ने सौ percentile हासिल किए हैं। जानिए क्यों इतने बड़े score के बाद भी top IIMs की interview call रुक जाती है। #CATResult #IIMAdmission #MBAIndia",
+ "seconds": 62.1,
+ "made": 1798152387.1102993,
+ "video": "/home/runner/work/_temp/data/jobs/a36115166c/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/VVsmy1gqIkY",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1064144206732196",
+  "instagram": "https://www.instagram.com/reel/DhWeCPlBG9A/"
+ },
+ "later": [],
+ "scheduled_for": 1798158600.0,
+ "uploaded_at": 1798157819.647718,
+ "finished": 1798157821.7026384,
+ "metrics": {
+  "machine": "GitHub Actions 1000000127",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 1.4,
+  "cpu_peak_pct": 8.2,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.76,
+  "app_peak_gb": 0.06,
+  "tools_peak_gb": 0.06,
+  "gpu": "none",
+  "disk_free_gb": 90.6,
+  "seconds": 54,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798157821.7019246,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 25 Dec 06:00 IST video went online -13 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "51692393324",
+ "rescue_started": 1798157767.8053138,
+ "rescued": true
+}
