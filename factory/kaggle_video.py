@@ -75,6 +75,8 @@ def _kaggle(*args, timeout=300) -> str:
 
 
 def _user() -> str:
+    if os.environ.get("KAGGLE_USERNAME"):
+        return os.environ["KAGGLE_USERNAME"].strip()
     out = _kaggle("config", "view")
     found = re.search(r"username:\s*(\S+)", out)
     if not found or found[1] == "None":
