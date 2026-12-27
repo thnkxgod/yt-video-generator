@@ -7,7 +7,7 @@ from pathlib import Path
 
 import requests
 
-from . import config, keys, store
+from . import config, keys, logs, store
 
 REDIRECT = "http://127.0.0.1:5050/oauth/callback"
 TOKEN_FILE = config.DATA / "youtube_token.json"
@@ -132,8 +132,14 @@ def upload(video: Path, thumbnail: Path, meta: dict, publish_at: float = 0.0, ca
         raise RuntimeError(f"Upload failed: {done.text[:300]}")
     video_id = done.json()["id"]
     if thumbnail.is_file():  # needs a phone-verified channel; failure is not fatal
-        requests.post(f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={video_id}",
-                      headers={**_headers(), "Content-Type": "image/jpeg"}, data=thumbnail.read_bytes(), timeout=60)
+        try:
+            res = requests.post(f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={video_id}",
+                                headers={**_headers(), "Content-Type": "image/jpeg"}, data=thumbnail.read_bytes(), timeout=60)
+            if not res.ok:
+                logs.add("upload youtube", f"YouTube did not take the thumbnail ({res.status_code})", res.text[:400],
+                         level="warning")
+        except requests.RequestException as exc:
+            logs.add("upload youtube", f"The thumbnail could not be sent: {exc}", level="warning")
     return video_id
 
 
