@@ -25,7 +25,7 @@ const TINTS: Record<string, string> = {
 
 const FONT = "'Nirmala UI', 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
 const YELLOW = "#ffd60a";
-const OVERLAP = 8;
+const OVERLAP = 12; // frames two pictures overlap: a slower, softer dissolve
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const outline = (px: number): React.CSSProperties => ({ WebkitTextStroke: `${px}px #0a0a10`, paintOrder: "stroke fill" });
 
@@ -64,13 +64,13 @@ const Scene: React.FC<{ shot: Shot; index: number }> = ({ shot, index }) => {
     : shot.words.map((w) => w.from - shot.from).find((at) => at >= length * 0.45 && at <= length * 0.75);
   const closer = middle !== undefined ? interpolate(frame, [middle, middle + 24], [0, 1], { ...clamp, easing: Easing.inOut(Easing.sin) }) : 0;
   const enter = index === 0 ? 1 : spring({ frame, fps, config: { damping: 200 }, durationInFrames: OVERLAP });
-  // Smooth, classic transitions: always a soft cross-dissolve, with only a touch of movement. Nothing flashy.
+  // Smooth, classic light transitions: a soft dissolve out of blur, with a warm glow passing over the cut (LightLeak).
+  const soft = (1 - enter) * 8;
   const transition: React.CSSProperties = [
-    { opacity: enter, scale: `${1.05 - 0.05 * enter}` }, // dissolve with a gentle settle
-    { opacity: enter, filter: `blur(${(1 - enter) * 5}px)` }, // dissolve from soft focus
-    { opacity: enter, translate: `0 ${(1 - enter) * 3}%` }, // dissolve with a slight rise
-    { opacity: enter }, // plain dissolve
-  ][index % 4];
+    { opacity: enter, filter: `blur(${soft}px) brightness(${1 + (1 - enter) * 0.35})`, scale: `${1.04 - 0.04 * enter}` },
+    { opacity: enter, filter: `blur(${soft}px) brightness(${1 + (1 - enter) * 0.35})` },
+    { opacity: enter, filter: `blur(${soft}px) brightness(${1 + (1 - enter) * 0.35})`, translate: `0 ${(1 - enter) * 2}%` },
+  ][index % 3];
 
   return (
     <AbsoluteFill style={{ overflow: "hidden", ...transition }}>
@@ -143,18 +143,15 @@ const Grain: React.FC = () => {
   );
 };
 
-/** A sweep of warm light over every cut. */
+/** A soft glow of warm light over every cut: a wide, blurred light leak that blooms and fades (no hard edges). */
 const LightLeak: React.FC<{ index: number }> = ({ index }) => {
   const frame = useCurrentFrame();
-  const x = interpolate(frame, [0, 18], [-60, 130], clamp);
-  const color = ["255,170,60", "255,80,140", "80,200,255"][index % 3];
+  const x = interpolate(frame, [0, 22], [-20, 120], { ...clamp, easing: Easing.inOut(Easing.sin) });
+  const glow = interpolate(frame, [0, 7, 22], [0, 0.5, 0], { ...clamp, easing: Easing.inOut(Easing.sin) });
+  const color = ["255,190,110", "255,140,170", "150,200,255"][index % 3];
   return (
-    <AbsoluteFill
-      style={{
-        mixBlendMode: "screen", opacity: interpolate(frame, [0, 5, 18], [0, 0.3, 0], clamp),
-        background: `linear-gradient(105deg, transparent ${x - 30}%, rgba(${color},0.9) ${x}%, transparent ${x + 30}%)`,
-      }}
-    />
+    <AbsoluteFill style={{ mixBlendMode: "screen", opacity: glow, filter: "blur(40px)",
+      background: `radial-gradient(ellipse 70% 90% at ${x}% 40%, rgba(${color},0.95), rgba(${color},0.35) 40%, transparent 70%)` }} />
   );
 };
 
@@ -172,7 +169,7 @@ export const Reel: React.FC<Props> = ({ frames, shots, music = "music.wav", musi
         </Sequence>
       ))}
       {shots.slice(1).map((shot, i) => (
-        <Sequence key={`l${i}`} from={Math.max(0, shot.from - 2)} durationInFrames={20}>
+        <Sequence key={`l${i}`} from={Math.max(0, shot.from - 6)} durationInFrames={24}>
           <LightLeak index={i} />
         </Sequence>
       ))}
