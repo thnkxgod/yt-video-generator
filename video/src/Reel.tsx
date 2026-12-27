@@ -63,16 +63,16 @@ const Scene: React.FC<{ shot: Shot; index: number }> = ({ shot, index }) => {
     : shot.words.map((w) => w.from - shot.from).find((at) => at >= length * 0.45 && at <= length * 0.75);
   const closer = middle !== undefined && frame >= middle;
   const enter = index === 0 ? 1 : spring({ frame, fps, config: { damping: 200 }, durationInFrames: OVERLAP });
+  // Clean, documentary-style transitions (no spins or flips): zoom through, whip pan, push, and a soft flash.
+  const blur = (1 - enter) * 14;
   const transition: React.CSSProperties = [
-    { opacity: enter, scale: `${1.4 - 0.4 * enter}` },
-    { translate: `0 ${(1 - enter) * 100}%` },
-    { clipPath: `circle(${enter * 120}% at 50% 45%)` },
-    { translate: `${(1 - enter) * 100}% 0` },
-    { clipPath: `polygon(0 0, ${enter * 220}% 0, ${enter * 220 - 100}% 100%, 0 100%)` }, // diagonal wipe
-    { opacity: enter, scale: `${0.6 + 0.4 * enter}`, rotate: `${(1 - enter) * -9}deg` }, // spin in
-    { clipPath: `inset(${(1 - enter) * 50}% 0 ${(1 - enter) * 50}% 0)` }, // curtain opening
-    { opacity: enter, transform: `perspective(2000px) rotateY(${(1 - enter) * 70}deg)` }, // flip
-  ][index % 8];
+    { opacity: enter, scale: `${1.35 - 0.35 * enter}`, filter: `blur(${blur}px)` }, // zoom through
+    { translate: `${(1 - enter) * 100}% 0`, filter: `blur(${blur}px)` }, // whip pan from the right
+    { opacity: enter, translate: `0 ${(1 - enter) * 12}%` }, // soft push up
+    { opacity: enter, filter: `brightness(${1 + (1 - enter) * 2.2}) blur(${blur * 0.5}px)` }, // flash cut
+    { translate: `${(enter - 1) * 100}% 0`, filter: `blur(${blur}px)` }, // whip pan from the left
+    { opacity: enter, scale: `${0.88 + 0.12 * enter}` }, // gentle zoom in
+  ][index % 6];
 
   return (
     <AbsoluteFill style={{ overflow: "hidden", ...transition }}>
@@ -131,6 +131,20 @@ const Captions: React.FC<{ words: Word[] }> = ({ words }) => {
   );
 };
 
+/** A fine moving film grain and soft dark corners: the clean "cinema" look of documentary channels. */
+const Grain: React.FC = () => {
+  const frame = useCurrentFrame();
+  const shift = (frame * 37) % 100;
+  return (
+    <>
+      <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,0.42) 100%)" }} />
+      <AbsoluteFill style={{ opacity: 0.07, mixBlendMode: "overlay", backgroundSize: "180px 180px",
+        backgroundPosition: `${shift}px ${(shift * 7) % 100}px`,
+        backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")" }} />
+    </>
+  );
+};
+
 /** A sweep of warm light over every cut. */
 const LightLeak: React.FC<{ index: number }> = ({ index }) => {
   const frame = useCurrentFrame();
@@ -167,6 +181,7 @@ export const Reel: React.FC<Props> = ({ frames, shots, music = "music.wav", musi
       <AbsoluteFill style={{ boxShadow: "inset 0 0 220px 40px rgba(0,0,0,0.55)" }} />
       {TINTS[musicMood] ? <AbsoluteFill style={{ background: TINTS[musicMood], opacity: 0.16, mixBlendMode: "soft-light" }} /> : null}
       <AbsoluteFill style={{ background: "linear-gradient(rgba(0,0,0,0.4), transparent 22%, transparent 55%, rgba(0,0,0,0.7))" }} />
+      <Grain />
       <Captions words={shots.flatMap((s) => s.words)} />
       <div style={{ position: "absolute", top: 0, left: 0, height: 12, background: YELLOW, width: (width * frame) / frames }} />
     </AbsoluteFill>

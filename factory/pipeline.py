@@ -310,12 +310,12 @@ def _build(job_id: str) -> None:
 
     if job.get("short_of"):
         _say(job_id, 10, "Recording voice")
-        total, timings = voice.narrate(script["lines"], job_dir)
+        total, timings = voice.narrate(script["lines"], job_dir, script.get("music", ""))
         media = _borrow_pictures(job["short_of"], script["lines"], job_dir)
     else:
         _say(job_id, 10, "Recording voice & creating visuals")
         with ThreadPoolExecutor(max_workers=2) as pool:
-            voice_fut = pool.submit(voice.narrate, script["lines"], job_dir)
+            voice_fut = pool.submit(voice.narrate, script["lines"], job_dir, script.get("music", ""))
             visual_fut = pool.submit(
                 visuals.fetch_all, job_id, script, job_dir,
                 lambda i, n: _say(job_id, 11 + int(19 * i / n), f"Recording voice & creating visual {i}/{n}"),
@@ -338,6 +338,9 @@ def _build(job_id: str) -> None:
         shot["to"] = shots[i + 1]["from"] if i + 1 < len(shots) else total_frames
 
     events = [(shot["from"] / FPS, voice.CUTS[i % len(voice.CUTS)]) for i, shot in enumerate(shots[1:])]
+    if len(shots) > 4:  # the story beats: a hit when the story starts after the hook, tension rising before the turn
+        events.append((shots[1]["from"] / FPS, "impact"))
+        events.append((shots[int(len(shots) * 0.7)]["from"] / FPS, "riser"))
     for shot, line in zip(shots, script["lines"]):
         graphic = line.get("graphic")
         if graphic:
@@ -357,7 +360,8 @@ def _build(job_id: str) -> None:
     width, height = config.FRAMES[aspect]
     thumb = script.get("thumb") or {}
     thumb_image = ""
-    if thumb.get("scene") and not job.get("news"):  # news keeps the story's real photo: no made-up faces for real events
+    # a picture made only for the thumbnail: off by default (the owner liked the video's own picture better)
+    if thumb.get("scene") and not job.get("news") and config.settings().get("thumb_picture") == "made":
         _say(job_id, 96, "Making the thumbnail picture")
         if visuals.thumbnail_picture(job_id, thumb["scene"], job_dir / "thumb_bg.jpg"):
             thumb_image = "thumb_bg.jpg"

@@ -185,7 +185,7 @@ def _gemini_speaker(s: dict):
                                     "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice_name}}},
                                 },
                             },
-                            timeout=45,
+                            timeout=45 if len(text) < 600 else 180,
                         )
                     except requests.RequestException as exc:
                         last_err = f"network error ({type(exc).__name__})"
@@ -291,9 +291,89 @@ def _align(clip: np.ndarray, offset: float, text: str) -> list:
             for i, w in enumerate(words)]
 
 
-def narrate(lines: list, job_dir: Path):
+# How the whole script is read in one go: one storyteller, one flow. Gemini's own prompt format: the notes are
+# followed, and only the part under "#### TRANSCRIPT" is spoken (a plain direction before the text was read aloud).
+DIRECTION = {
+    "hi": """# AUDIO PROFILE: A gripping Hindi documentary storyteller
+## THE SCENE: Telling one story to a friend for a popular Indian YouTube Short.
+### DIRECTOR'S NOTES
+Style: one continuous story in one flow, {feel}, suspense rising, stress on the key words.
+Pacing: natural short pauses only between sentences; never restart the tone on a new line.
+#### TRANSCRIPT
+""",
+    "en": """# AUDIO PROFILE: A gripping documentary storyteller
+## THE SCENE: Telling one story to a friend for a popular YouTube Short.
+### DIRECTOR'S NOTES
+Style: one continuous story in one flow, {feel}, suspense rising, stress on the key words.
+Pacing: natural short pauses only between sentences; never restart the tone on a new line.
+#### TRANSCRIPT
+""",
+}
+FEEL = {"mystery": "mysterious and dramatic", "sad": "emotional and heartfelt", "energetic": "excited and energetic",
+        "calm": "warm and calm", "devotional": "reverent and awe-struck", "facts": "curious and surprising"}
+
+
+def _sentence_cuts(clip: np.ndarray, lines: list) -> list:
+    """Where each sentence starts in one long recording: the quiet gaps nearest to where the text says they should be.
+    Returns len(lines)+1 sample positions, or [] when the gaps do not fit the sentences."""
+    hop = SR // 100
+    n = len(clip) // hop
+    if n < 50 or len(lines) < 2:
+        return [0, len(clip)] if len(lines) == 1 else []
+    rms = np.sqrt(np.mean(clip[: n * hop].reshape(n, hop) ** 2, axis=1))
+    quiet = rms < max(0.006, 0.06 * float(np.percentile(rms, 95)))
+    gaps, start = [], None  # (middle frame, length) of every quiet stretch of at least 90 ms
+    for i, q in enumerate(np.append(quiet, False)):
+        if q and start is None:
+            start = i
+        elif not q and start is not None:
+            if i - start >= 9:
+                gaps.append(((start + i) // 2, i - start))
+            start = None
+    weights = np.array([sum(_weight(w) for w in str(ln["say"]).split()) for ln in lines], float)
+    expected = np.cumsum(weights)[:-1] / weights.sum() * n
+    cuts, last = [0], 0
+    for want in expected:
+        # the nearest gap after the previous cut, preferring longer gaps (a sentence end) over short ones
+        near = [(abs(m - want) - 4 * length, m) for m, length in gaps if m > last + 30 and abs(m - want) < 0.35 * n / len(lines) + 60]
+        if not near:
+            return []
+        last = min(near)[1]
+        cuts.append(last)
+    return [c * hop for c in cuts] + [len(clip)]
+
+
+def _narrate_whole(lines: list, job_dir: Path, s: dict, mood: str = ""):
+    """Gemini reads the whole script in one go, so it sounds like one story told in one breath, not separate lines."""
+    speak = _gemini_speaker({**s, "voice_speed": s["voice_speed"]})
+    lang = "hi" if any(re.search(r"[\u0900-\u097F]", str(ln["say"])) for ln in lines) else "en"
+    script = "\n".join(str(ln["say"]).strip() for ln in lines)
+    clip = _trim(speak(DIRECTION[lang].format(feel=FEEL.get(mood, "curious and dramatic")) + script, ""))
+    clip = (clip / (np.max(np.abs(clip)) or 1) * 0.92).astype(np.float32)
+    cuts = _sentence_cuts(clip, lines)
+    if not cuts:
+        raise RuntimeError("the sentences could not be found in the one-go recording")
+    lead = 0.15
+    timings = []
+    for i, line in enumerate(lines):
+        a, b = cuts[i], cuts[i + 1]
+        part = clip[a:b]
+        words = _align(part, lead + a / SR, line["say"])
+        timings.append({"start": lead + a / SR, "end": lead + b / SR, "words": words})
+    audio = np.concatenate([np.zeros(int(lead * SR), np.float32), clip, np.zeros(int(0.5 * SR), np.float32)])
+    _write(job_dir / "narration.wav", audio)
+    return len(audio) / SR, timings
+
+
+def narrate(lines: list, job_dir: Path, mood: str = ""):
     """Returns (total_seconds, per-line timing) and writes narration.wav."""
-    speak = _speaker(config.settings())
+    s = config.settings()
+    if s["voice_engine"] == "gemini" and s.get("voice_flow", "story") == "story":
+        try:
+            return _narrate_whole(lines, job_dir, s, mood)
+        except RuntimeError as exc:  # sentence by sentence still makes a good video
+            logs.add("voice", f"One-go narration did not work, reading sentence by sentence: {exc}", level="warning")
+    speak = _speaker(s)
     chunks = [np.zeros(int(0.15 * SR), np.float32)]  # tiny lead-in: the hook must start at once
     cursor = 0.15
     timings = []
@@ -316,11 +396,92 @@ def narrate(lines: list, job_dir: Path):
 # played in turn on picture changes, so that two cuts in a row never sound the same
 CUTS = ("whoosh", "swish", "shimmer", "thump")
 # Effects support the voice and must never tire the viewer: all are played soft, and never on top of each other.
-SOFTNESS = {"whoosh": 0.55, "swish": 0.45, "shimmer": 0.6, "thump": 0.35, "tick": 0.5, "pop": 0.45, "ding": 0.55, "boom": 0.4}
+SOFTNESS = {"whoosh": 0.55, "swish": 0.45, "shimmer": 0.6, "thump": 0.35, "tick": 0.5, "pop": 0.45, "ding": 0.55, "boom": 0.4,
+            "impact": 0.55, "riser": 0.42}
+SFX_FOLDER = config.ROOT / "sfx"  # optional real sound files: sfx/<kind>/*.wav|mp3 are used instead of the made ones
+
+
+def _fftconv(x: np.ndarray, h: np.ndarray) -> np.ndarray:
+    size = len(x) + len(h) - 1
+    n = 1 << (size - 1).bit_length()
+    return np.fft.irfft(np.fft.rfft(x, n) * np.fft.rfft(h, n), n)[:size]
+
+
+def _reverb(x: np.ndarray, seconds: float = 0.7, mix: float = 0.28) -> np.ndarray:
+    """A soft room tail, so a sound does not stop dead (a clean convolution reverb)."""
+    n = int(seconds * SR)
+    tail = np.random.default_rng(11).standard_normal(n) * np.exp(-np.arange(n) / SR * 6.5)
+    wet = _fftconv(x, tail / np.sqrt(np.sum(tail ** 2)))[: len(x) + n]
+    wet = np.pad(wet, (0, len(x) + n - len(wet)))
+    out = np.concatenate([x, np.zeros(n, np.float32)]) * (1 - mix) + wet * mix
+    return (out / (np.max(np.abs(out)) or 1) * np.max(np.abs(x))).astype(np.float32)
+
+
+def _sweep_noise(seconds: float, lo: float, hi: float, seed: int) -> np.ndarray:
+    """Noise whose brightness glides from lo to hi Hz: the body of a whoosh or a riser (short-time FFT filter)."""
+    size, hop = 1024, 512
+    n = int(seconds * SR)
+    noise = np.random.default_rng(seed).standard_normal(n + size)
+    win = np.hanning(size)
+    freqs = np.fft.rfftfreq(size, 1 / SR)
+    frames = (n + hop - 1) // hop
+    cut = np.geomspace(lo, hi, frames)
+    out = np.zeros(n + size)
+    for k in range(frames):
+        seg = noise[k * hop: k * hop + size] * win
+        gain = 1 / (1 + (freqs / cut[k]) ** 4)
+        out[k * hop: k * hop + size] += np.fft.irfft(np.fft.rfft(seg) * gain, size) * win
+    out = out[:n]
+    return out / (np.max(np.abs(out)) or 1)
+
+
+@functools.lru_cache(maxsize=None)
+def _real(kind: str) -> tuple:
+    """Real sound files for an effect, decoded once (empty when there are none)."""
+    folder = SFX_FOLDER / kind
+    if not folder.is_dir():
+        return ()
+    found = []
+    for f in sorted(folder.iterdir()):
+        if f.suffix.lower() in (".wav", ".mp3", ".ogg", ".m4a"):
+            try:
+                raw = subprocess.run([_ffmpeg(), "-v", "error", "-i", str(f), "-t", "4", "-ac", "1", "-ar", str(SR),
+                                      "-f", "s16le", "-"], capture_output=True, check=True).stdout
+                clip = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
+                if len(clip):
+                    found.append(clip / (np.max(np.abs(clip)) or 1) * 0.6)
+            except (OSError, subprocess.SubprocessError):
+                pass
+    return tuple(found)
+
+
+def _ffmpeg() -> str:
+    from . import motion
+    return motion._ffmpeg()
 MIN_GAP = 0.8  # seconds between two effects
 
 
-def _effect(kind: str) -> np.ndarray:
+@functools.lru_cache(maxsize=64)
+def _effect(kind: str, n: int = 0) -> np.ndarray:
+    real = _real(kind)
+    if real:
+        return real[n % len(real)]
+    if kind == "whoosh":  # air rushing past: brightness up then down, with a room tail
+        sec = 0.55
+        body = np.concatenate([_sweep_noise(sec * 0.6, 300, 6000, 3 + n), _sweep_noise(sec * 0.4, 6000, 500, 5 + n)])
+        t = np.arange(len(body)) / SR
+        return _reverb((body * np.sin(np.pi * t / sec) ** 2 * 0.5).astype(np.float32), 0.5, 0.22)
+    if kind == "impact":  # a cinematic hit: deep body, a crack on top, a long tail
+        t = np.arange(int(1.2 * SR)) / SR
+        sub = np.sin(2 * np.pi * (58 * t - 18 * t * t)) * np.exp(-t * 3.2)
+        crack = _sweep_noise(1.2, 4000, 300, 9) * np.exp(-t * 22)
+        return _reverb(((sub * 0.9 + crack * 0.5) * np.minimum(1, t / 0.003) * 0.7).astype(np.float32), 1.2, 0.3)
+    if kind == "riser":  # tension building before a reveal: rising tone and air, getting louder, then cut
+        sec = 1.6
+        t = np.arange(int(sec * SR)) / SR
+        tone = np.sin(2 * np.pi * (180 * t + (900 - 180) / (2 * sec) * t * t))
+        air = _sweep_noise(sec, 400, 9000, 13)
+        return (((tone * 0.35 + air * 0.65) * (t / sec) ** 2.2) * 0.55).astype(np.float32)
     t = np.arange(int(0.45 * SR)) / SR
     if kind == "tick":  # a number counting up
         out = np.zeros(int(1.2 * SR), np.float32)
@@ -362,12 +523,12 @@ def effects_track(path: Path, total: float, events: list) -> None:
     for when, kind in sorted(events, key=lambda e: (e[1] in CUTS, e[0])):
         if all(abs(when - other) >= MIN_GAP for other, _ in kept):
             kept.append((when, kind))
-    track = np.zeros(int(total * SR) + 1, np.float32)
-    for when, kind in kept:
-        sound = _effect(kind) * SOFTNESS[kind]
-        lead = {"whoosh": 0.17, "swish": 0.2}.get(kind, 0)  # these build up before the cut
+    track = np.zeros(int(total * SR) + 3 * SR, np.float32)
+    for n, (when, kind) in enumerate(kept):
+        sound = _effect(kind, n % 4) * SOFTNESS[kind]
+        lead = {"whoosh": 0.3, "swish": 0.2, "riser": 1.55}.get(kind, 0)  # these build up before the moment
         a = max(0, int((when - lead) * SR))
         b = min(len(track), a + len(sound))
         if b > a:
             track[a:b] += sound[: b - a]
-    _write(path, track)
+    _write(path, track[: int(total * SR) + 1])

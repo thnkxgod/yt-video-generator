@@ -336,6 +336,12 @@ def _delivery(s: dict) -> str:
 - Every line is one or more COMPLETE sentences and ends with {ends}. Never split a sentence across two lines,
   and never stop a sentence halfway. If it does not fit, write a shorter sentence.
 - Read each line aloud in your head: it must flow in one go. No brackets, quotes, dashes, slashes, emojis or lists.
+- The lines are ONE story told by one storyteller, read in one breath, never a list of separate facts. Each line
+  carries on from the one before: link them with natural spoken bridges where they fit (for example in Hindi
+  "और फिर…", "लेकिन यहीं…", "यही वजह है कि…", "अब सोचिए…", "पर असली सवाल ये है…"; in English "And then…", "But here's
+  the thing…", "That's why…"). Never start a new line as if the topic began again, and never repeat what was just said.
+- Make it dramatic like a great storyteller: a hook that pulls in, tension that keeps rising, a turn or reveal near
+  the end, and a satisfying payoff. Short punchy sentences at tense moments, a slightly longer one to explain.
 {VOICE_STYLE.get(engine, VOICE_STYLE["supertonic"])}"""
 
 
@@ -754,7 +760,12 @@ What keeps viewers watching:
 {HOOK_RULES}
 {STORY_RULES}
 - One idea per line, one complete sentence of 4 to 16 words, everyday speech. Mix short and long: a very short line hits hardest.
-- No filler, no repeating, no "as we know". The last line is the ending itself: no goodbye, no summary, no "comment below".
+- No filler, no repeating, no "as we know". Tell the WHOLE story: every key point from the start to the end, in order,
+  so nothing important is missing and nothing jumps.
+- End with exactly two lines: first ONE strong, specific question about this story that makes viewers want to answer
+  in the comments (a choice, a guess or their own experience; never "are you ready?"), then ONE short warm line
+  asking them to subscribe for more such stories (in Hindi for example "ऐसी ही और कहानियों के लिए चैनल को अभी
+  सब्सक्राइब कर लीजिए।"). No other goodbye or summary.
 
 {_idea_text(idea)}
 - Accuracy comes before drama. Use the widely known, mainstream version of a story or fact. Never invent events,
@@ -877,8 +888,9 @@ def _write_long(topic: str, duration: int, aspect: str, draft: dict, keep, say, 
                      "The first line pulls the viewer in again with something new and surprising.")
         if number == total - 1:
             ending = ("This is the LAST part: " + (f"now clearly answer the question raised at the start ({mystery}). " if mystery else "")
-                      + "Then one payoff sentence that echoes the opening line, and a final line inviting a comment "
-                        "with a real question the viewer can answer.")
+                      + "Then one payoff sentence that echoes the opening line, then ONE strong, specific question the "
+                        "viewer will want to answer in the comments, and a last short warm line asking them to subscribe "
+                        "for more such stories.")
         else:
             ending = ("Do not conclude the video. The last line of this part makes the viewer want the next one, "
                       "with something true that is still to come. Do not say 'next part'.")
