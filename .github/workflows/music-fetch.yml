@@ -1,33 +1,52 @@
-# One-off helper: downloads background songs on GitHub's fast network and keeps them as a run artifact.
+# One-off helper: downloads background songs on GitHub's fast network, makes them small (mono, max 130 s) and adds
+# them to music.zip in the private draft release "music-library". music/library.json (in the repo) has their notes.
 name: Fetch music
 on:
   workflow_dispatch:
     inputs:
-      titles:
-        description: "Kevin MacLeod titles, separated by |"
+      songs:
+        description: "category/Title pairs, separated by |  (e.g. sad/Sad Trio|devotional/Dhaka)"
         required: true
 permissions:
-  contents: read
+  contents: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
+      SONGS: ${{ inputs.songs }}
     steps:
-      - name: Download
-        env:
-          TITLES: ${{ inputs.titles }}
+      - name: Get the library
         run: |
-          mkdir songs
-          IFS='|' read -ra list <<< "$TITLES"
-          for t in "${list[@]}"; do
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg >/dev/null
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name=="music-library") | .id')
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq '.[] | select(.name=="music.zip") | .id')
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+            -o music.zip "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$asset"
+          mkdir lib && unzip -q music.zip -d lib && echo "before: $(find lib -name '*.mp3' | wc -l) songs"
+          echo "RELEASE=$id" >> "$GITHUB_ENV"; echo "OLD_ASSET=$asset" >> "$GITHUB_ENV"
+      - name: Download and add the songs
+        run: |
+          IFS='|' read -ra list <<< "$SONGS"
+          for pair in "${list[@]}"; do
+            cat="${pair%%/*}"; t="${pair#*/}"
             f=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "$t")
-            curl -sS --retry 3 -r 0-5200000 -o "songs/$t.mp3" -w "%{http_code} %{speed_download} $t\n" \
-              "https://incompetech.com/music/royalty-free/mp3-royaltyfree/$f.mp3" &
+            curl -sS --retry 3 -r 0-5200000 -o "raw-$t.mp3" "https://incompetech.com/music/royalty-free/mp3-royaltyfree/$f.mp3" &
           done
           wait
-          ls -la songs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: songs
-          path: songs
-          retention-days: 1
+          for pair in "${list[@]}"; do
+            cat="${pair%%/*}"; t="${pair#*/}"
+            name=$(python3 -c "import sys; t=sys.argv[1]; print(t.replace(' ','_').replace('-','').replace('__','_')+'.mp3')" "$t")
+            mkdir -p "lib/$cat"
+            ffmpeg -y -v error -err_detect ignore_err -i "raw-$t.mp3" -t 130 -ac 1 -ar 44100 -b:a 96k "lib/$cat/$name" \
+              && echo "added $cat/$name" || echo "FAILED $t"
+          done
+          echo "after: $(find lib -name '*.mp3' | wc -l) songs"
+      - name: Replace music.zip
+        run: |
+          (cd lib && zip -q -0 -r ../new.zip .)
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$OLD_ASSET"
+          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" --data-binary @new.zip \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE/assets?name=music.zip" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('name'), d.get('size'), d.get('state'))"
