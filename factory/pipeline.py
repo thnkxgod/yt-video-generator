@@ -11,7 +11,7 @@ import threading
 import time
 import traceback
 
-from . import cloud_render, config, director, logs, models, motion, music, news, social, speed, store, upload_times, visuals, voice, writer, youtube
+from . import cloud_render, config, director, kaggle_video, logs, models, motion, music, news, social, speed, store, upload_times, visuals, voice, writer, youtube
 
 FPS = 30
 _queue: "queue.Queue[str]" = queue.Queue()
@@ -286,7 +286,7 @@ def _build(job_id: str) -> None:
                 job["topic"], job.get("duration", 0), aspect, job.get("draft"),
                 keep=lambda draft: store.update_job(job_id, draft=draft),
                 say=lambda i, n: _say(job_id, 2 + int(8 * i / n), f"Writing part {i}/{n}" if i else "Planning the whole video"),
-                instructions=job.get("instructions") or "")
+                instructions=(job.get("instructions") or "") + (VIDEO_SCENES if job.get("video_mode") else ""))
         script["model"] = writer.used
         store.update_job(job_id, script=script, draft=None)
 
@@ -312,6 +312,25 @@ def _build(job_id: str) -> None:
         _say(job_id, 10, "Recording voice")
         total, timings = voice.narrate(script["lines"], job_dir, script.get("music", ""))
         media = _borrow_pictures(job["short_of"], script["lines"], job_dir)
+    elif job.get("video_mode"):  # video mode: the voice first, then an AI clip as long as each line (Kaggle GPU)
+        _say(job_id, 10, "Recording voice")
+        total, timings = voice.narrate(script["lines"], job_dir, script.get("music", ""))
+        _say(job_id, 14, "Making AI video clips on Kaggle (about 1 hour)")
+        try:
+            media = kaggle_video.make_clips(
+                job_id, script["lines"], [t["end"] - t["start"] for t in timings], job_dir, aspect,
+                lambda waited: _say(job_id, 14 + min(14, int(waited / 300)), f"Making AI video clips on Kaggle ({int(waited // 60)} min)"),
+                model=str(job.get("video_model") or config.settings().get("video_model") or "ltx"))
+        except RuntimeError as exc:
+            logs.add("video mode", f"No AI clips, the video uses pictures instead: {exc}", level="warning", job=job_id)
+            media = [None] * len(script["lines"])
+        missing = [i for i, m in enumerate(media) if m is None]
+        if missing:  # a line without a clip gets a picture, so the video is never left with a gap
+            _say(job_id, 29, f"Making pictures for {len(missing)} lines without a clip")
+            pictures = visuals.fetch_all(job_id, {**script, "lines": [script["lines"][i] for i in missing]}, job_dir,
+                                         lambda i, n: None, aspect)
+            for i, item in zip(missing, pictures):
+                media[i] = item
     else:
         _say(job_id, 10, "Recording voice & creating visuals")
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -572,6 +591,13 @@ def _scheduler() -> None:
             traceback.print_exc()
             logs.add("scheduler", str(exc), traceback.format_exc())
         time.sleep(1800)
+
+
+# Video mode's script: every line's picture is a short moving shot made by a video model, so it is described as one.
+VIDEO_SCENES = ("\n\nThis video is made of AI VIDEO CLIPS, not still pictures. For every line, describe in \"show\" ONE "
+                "short moving shot of 4-6 seconds: one clear subject, what moves (people walking, wind in the sand, "
+                "fire flickering, water flowing, crowds) and one slow camera move (slow push in, slow pan, drone "
+                "glide). Keep each shot simple and physically natural; no text, no fast action, no many characters.")
 
 
 def _youtube_copy(job_dir: Path) -> Path:

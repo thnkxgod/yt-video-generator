@@ -44,6 +44,12 @@ def setup() -> None:
             changes["duration_sec"] = seconds
     except ValueError:
         pass
+    changes["make_mode"] = "video" if os.environ.get("AUTO_VISUAL_MODE", "").strip() == "video" else "photo"
+    changes["video_model"] = os.environ.get("AUTO_VIDEO_MODEL", "").strip() or "ltx"
+    try:
+        changes["video_per_day"] = min(4, max(1, int(os.environ.get("AUTO_VIDEO_PER_DAY") or 1)))
+    except ValueError:
+        changes["video_per_day"] = 1
     when = os.environ.get("AUTO_NEWS_WHEN", "").strip()
     changes["news_window"] = when if when in ("recent", "today", "upcoming", "all") else "recent"
     config.save_settings(changes)

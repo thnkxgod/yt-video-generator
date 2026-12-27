@@ -36,7 +36,10 @@ def times() -> list:
         found = re.fullmatch(r"(\d{1,2})[:.](\d{2})", part.strip())
         if found and int(found[1]) < 24 and int(found[2]) < 60:
             out.append((int(found[1]), int(found[2])))
-    return sorted(set(out))
+    out = sorted(set(out))
+    if config.settings().get("make_mode") == "video":  # fewer videos: AI clips take about an hour each
+        out = out[: min(4, max(1, int(config.settings().get("video_per_day") or 1)))]
+    return out
 
 
 def slot_at(hhmm: str, now: float = None) -> float:
@@ -446,10 +449,10 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
         if content:  # an evergreen topic: the usual story-led script, with the angle the AI chose
             store.update_job(job_id, instructions=f"Topic angle: {story.get('angle', '')}\nUse only real, checkable facts.",
                              aspect=s["aspect"], duration=s["duration_sec"], with_short=False, motion=False, news=False,
-                             auto=True, auto_slot_at=at)
+                             auto=True, auto_slot_at=at, video_mode=s.get("make_mode") == "video")
         else:
             store.update_job(job_id, instructions="", aspect=s["aspect"], duration=s["duration_sec"], with_short=False,
-                             motion=False, news=True, news_pick=story, auto=True, auto_slot_at=at)
+                             motion=False, news=True, news_pick=story, auto=True, auto_slot_at=at, video_mode=s.get("make_mode") == "video")
         store.update_job(job_id, started=time.time())
         pipeline.build(job_id)
         job = store.get_job(job_id)
@@ -566,7 +569,9 @@ def run_custom(rid: str, spec: dict) -> dict:
         record["render_worker"] = _worker_health()
         store.update_job(job_id, instructions=str(spec.get("instructions") or "")[:6000], aspect=s["aspect"],
                          duration=int(spec.get("duration") or s["duration_sec"]), with_short=False, motion=False,
-                         news=news_kind, auto=True, auto_slot_at=at)
+                         news=news_kind, auto=True, auto_slot_at=at,
+                         video_mode=(spec.get("visual") or s.get("make_mode")) == "video",
+                         video_model=str(spec.get("video_model") or s.get("video_model") or "ltx"))
         store.update_job(job_id, started=time.time())
         pipeline.build(job_id)
         job = store.get_job(job_id)
@@ -589,7 +594,11 @@ def run_custom(rid: str, spec: dict) -> dict:
             return _schedule(record, job_id, at, connected, sampler, _save)
         if at > time.time() + 30:
             time.sleep(at - 30 - time.time())
-        store.update_job(job_id, privacy=s.get("auto_news_privacy") or "public", publish_to=connected, publish_at=0.0)
+        if spec.get("platforms"):  # a choice of platforms on Create (e.g. only YouTube for a private test)
+            connected = [p for p in connected if p in spec["platforms"]] or connected
+        privacy = spec.get("privacy") if spec.get("privacy") in ("public", "private", "unlisted") else None
+        store.update_job(job_id, privacy=privacy or s.get("auto_news_privacy") or "public", publish_to=connected,
+                         publish_at=0.0)
         _stage(record, "Uploading", "uploading")
         pipeline.publish(job_id)
         posts = pipeline.posts(store.get_job(job_id))

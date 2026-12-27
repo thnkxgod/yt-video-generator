@@ -26,6 +26,10 @@ DEFAULTS = {
     "animations": "on",                 # on | off
     "motion": "off",                    # on: pictures move with depth (made on this PC, takes longer)
     "music": "auto",                    # auto | devotional | mystery | energetic | calm | sad | off
+    "make_mode": "photo",               # photo: made pictures with motion | video: AI video clips (Kaggle GPU)
+    "video_model": "ltx",               # video mode's model: ltx (fast) | wan (better motion, slower)
+    "video_per_day": 1,                 # video mode makes only the first 1-4 times of the day
+    "thumb_picture": "video",           # video: the thumbnail uses a picture of the video | made: one made for it
     "language": "hi",
     "with_short": "off",                # on: after each video also make a short about it, with the same pictures
     "short_sec": 45,

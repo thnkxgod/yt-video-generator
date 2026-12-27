@@ -123,6 +123,9 @@ def settings() -> dict:
             "keep": _number(_variable("AUTO_NEWS_KEEP_DAYS"), 3, 1, 7),
             "length": _number(_variable("AUTO_VIDEO_SECONDS"), DEFAULT_LENGTH, 30, 120),
             "when": (_variable("AUTO_NEWS_WHEN") or "recent") if (_variable("AUTO_NEWS_WHEN") or "recent") in NEWS_WHEN else "recent",
+            "make": "video" if _variable("AUTO_VISUAL_MODE") == "video" else "photo",
+            "model": _variable("AUTO_VIDEO_MODEL") if _variable("AUTO_VIDEO_MODEL") in VIDEO_MODELS else "ltx",
+            "per_day": _number(_variable("AUTO_VIDEO_PER_DAY"), 1, 1, 4),
             "editable": bool(TOKEN), "read_ok": times is not None, "why": why}
 
 
@@ -135,6 +138,9 @@ def _number(text, default: int, low: int, high: int) -> int:
 
 MAX_CATEGORIES = 20
 LENGTHS = [30, 40, 50, 60, 75, 90, 105, 120]  # seconds, up to 2 minutes
+# Video mode: AI video clips made on Kaggle's free GPU (about 30 hours a week, about an hour per video)
+VIDEO_MODELS = {"ltx": ("LTX-Video", "Fast. Good for most stories."),
+                "wan": ("Wan 2.1", "Smoother, more natural motion, but slower.")}
 DEFAULT_LENGTH = 35
 
 
@@ -458,6 +464,9 @@ def save_settings():
     keep = _number(request.form.get("keep"), 3, 1, 7)
     when = request.form.get("when") if request.form.get("when") in NEWS_WHEN else "recent"
     length = _number(request.form.get("length"), DEFAULT_LENGTH, 30, 120)
+    make = "video" if request.form.get("make") == "video" else "photo"
+    model = request.form.get("model") if request.form.get("model") in VIDEO_MODELS else "ltx"
+    per_day = _number(request.form.get("per_day"), 1, 1, 4)
     error = ""
     if not TOKEN:
         error = "Add a GITHUB_TOKEN on Render (see the note below) so the dashboard can save."
@@ -482,12 +491,15 @@ def save_settings():
             _set_variable("AUTO_NEWS_KEEP_DAYS", str(keep))
             _set_variable("AUTO_NEWS_WHEN", when)
             _set_variable("AUTO_VIDEO_SECONDS", str(length))
+            _set_variable("AUTO_VISUAL_MODE", make)
+            _set_variable("AUTO_VIDEO_MODEL", model)
+            _set_variable("AUTO_VIDEO_PER_DAY", str(per_day))
             with _lock:
                 _cache["at"] = 0  # the next page shows the new schedule
             return redirect("/settings?saved=1", 303)
         except (RuntimeError, requests.RequestException) as exc:
             error = str(exc)
-    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length,
+    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length, "make": make, "model": model, "per_day": per_day,
                  "lead": lead, "keep": keep, "editable": bool(TOKEN), "read_ok": True},
                  saved="", error=error, max_times=MAX_TIMES, cleaned=""), 400
 
@@ -559,7 +571,7 @@ def _page(tab: str, body: str, title: str, **ctx):
     if waiting is None:
         waiting = len(pending()) if TOKEN else 0
     return render_template_string(LAYOUT.replace("%%BODY%%", body), tab=tab, title=title, d=d, when=_when, safe=_safe,
-                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
+                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, VIDEO_MODELS=VIDEO_MODELS, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
 
 
 @app.get("/")
@@ -767,7 +779,11 @@ def create_video():
         upload_at = -1
     job = {"topic": topic, "kind": "news" if request.form.get("kind") == "news" else "content",
            "instructions": str(request.form.get("instructions") or "")[:3000], "upload_at": upload_at,
-           "duration": _number(request.form.get("length"), 60, 30, 120)}
+           "duration": _number(request.form.get("length"), 60, 30, 120),
+           "visual": "video" if request.form.get("visual") == "video" else "photo",
+           "video_model": request.form.get("video_model") if request.form.get("video_model") in VIDEO_MODELS else "ltx"}
+    if request.form.get("where") == "private":
+        job.update(privacy="private", platforms=["youtube"])
     res = _api("POST", f"/actions/workflows/{WORKFLOW}/dispatches",
                json={"ref": "main", "inputs": {"slot": f"custom:{rid}", "mode": "upload", "job": json.dumps(job, ensure_ascii=False)}})
     if res.status_code != 204:
@@ -883,6 +899,16 @@ SETTINGS_BODY = """
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg> How long each video is</h2>
   <p class="mute">From 30 seconds to 2 minutes. Longer videos take a little longer to make.</p>
   <select name="length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == s.length %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if s.length not in LENGTHS %}<option value="{{ s.length }}" selected>{{ length_label(s.length) }}</option>{% endif %}</select>
+  <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg> How the videos are made</h2>
+  <label class="opt"><input type="radio" name="make" value="photo" {% if s.make != 'video' %}checked{% endif %}>
+    <span><b>Photo mode</b><br><span class="mute">AI pictures with smooth motion. Fast, all your times every day.</span></span></label>
+  <label class="opt"><input type="radio" name="make" value="video" {% if s.make == 'video' %}checked{% endif %}>
+    <span><b>Video mode</b><br><span class="mute">Real AI video clips for every line, made free on Kaggle. About an hour per video,
+    so only a few a day: the first times of the day are used, the others are skipped.</span></span></label>
+  <div style="margin:8px 0 0 28px;display:grid;gap:8px">
+    <label>Video model <select name="model">{% for k, v in VIDEO_MODELS.items() %}<option value="{{ k }}" {% if s.model == k %}selected{% endif %}>{{ v[0] }}: {{ v[1] }}</option>{% endfor %}</select></label>
+    <label>Videos a day in video mode <select name="per_day">{% for n in [1, 2, 3] %}<option value="{{ n }}" {% if s.per_day == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+  </div>
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> What the videos are about</h2>
   <label class="opt"><input type="radio" name="mode" value="random" {% if s.mode != 'categories' %}checked{% endif %} onchange="mode()">
     <span><b>Any top news</b><br><span class="mute">The biggest news in India right now, on any subject.</span></span></label>
@@ -1072,6 +1098,12 @@ CREATE = """
   <label class="opt"><input type="radio" name="kind" value="news"><span><b>Latest news</b><br><span class="mute">What happened in the last few days, with news photos.</span></span></label>
   <h2 style="margin-top:16px">How long?</h2>
   <select name="length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == 60 %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}</select>
+  <h2 style="margin-top:16px">Made with</h2>
+  <label class="opt"><input type="radio" name="visual" value="photo" checked><span><b>Photo mode</b><br><span class="mute">AI pictures with motion (about 25 minutes).</span></span></label>
+  <label class="opt"><input type="radio" name="visual" value="video"><span><b>Video mode</b> <select name="video_model" style="margin-left:6px">{% for k, v in VIDEO_MODELS.items() %}<option value="{{ k }}">{{ v[0] }}</option>{% endfor %}</select><br><span class="mute">Real AI video clips made on Kaggle (about 1 to 1.5 hours).</span></span></label>
+  <h2 style="margin-top:16px">Where?</h2>
+  <label class="opt"><input type="radio" name="where" value="all" checked><span><b>YouTube, Facebook and Instagram</b>, public</span></label>
+  <label class="opt"><input type="radio" name="where" value="private"><span><b>Only YouTube, private</b><br><span class="mute">To watch it yourself first in YouTube Studio.</span></span></label>
   <h2 style="margin-top:16px">Anything to add? (optional)</h2>
   <textarea name="instructions" rows="3" maxlength="3000" placeholder="Points to say, how to end it... or your own full script" style="width:100%;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit"></textarea>
   <h2 style="margin-top:16px">When should it go online?</h2>

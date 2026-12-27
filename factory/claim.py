@@ -27,11 +27,24 @@ CLAIM_HOURS = 8  # a claim older than this is from a run that died: the time is 
 MAX_LEAD_MIN = 300
 
 
+def video_mode() -> bool:
+    return os.environ.get("AUTO_VISUAL_MODE", "").strip() == "video"
+
+
+def video_per_day() -> int:
+    try:
+        return min(4, max(1, int(os.environ.get("AUTO_VIDEO_PER_DAY") or 1)))
+    except ValueError:
+        return 1
+
+
 def lead_min() -> int:
     try:
         hours = float(os.environ.get("AUTO_NEWS_LEAD_HOURS") or 2)
     except ValueError:
         hours = 2
+    if video_mode():  # AI clips on Kaggle take about an hour more
+        hours = max(hours, 3.5)
     return int(min(MAX_LEAD_MIN, max(60, hours * 60)))
 LATE_MIN = 120   # a time missed by more than this is skipped (the next one comes soon)
 
@@ -121,7 +134,9 @@ def times(text: str) -> list:
         bits = part.strip().split(":")
         if len(bits) == 2 and bits[0].isdigit() and bits[1].isdigit() and int(bits[0]) < 24 and int(bits[1]) < 60:
             out.append(f"{int(bits[0]):02d}:{int(bits[1]):02d}")
-    return sorted(set(out))
+    out = sorted(set(out))
+    # video mode makes fewer videos (each takes about an hour of Kaggle's free GPU): the first ones of the day only
+    return out[:video_per_day()] if video_mode() else out
 
 
 def due(folder: Path, text: str, now: float = None) -> str:

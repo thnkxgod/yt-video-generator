@@ -43,6 +43,10 @@ env:
   AUTO_NEWS_MODE: ${{ vars.AUTO_NEWS_MODE }}
   AUTO_NEWS_WHEN: ${{ vars.AUTO_NEWS_WHEN }}
   AUTO_VIDEO_SECONDS: ${{ vars.AUTO_VIDEO_SECONDS }}
+  AUTO_VISUAL_MODE: ${{ vars.AUTO_VISUAL_MODE }}       # photo (default) | video: AI video clips made on Kaggle
+  AUTO_VIDEO_MODEL: ${{ vars.AUTO_VIDEO_MODEL }}       # ltx | wan
+  AUTO_VIDEO_PER_DAY: ${{ vars.AUTO_VIDEO_PER_DAY }}   # video mode: how many videos a day (the first times)
+  KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
   DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
   AUTO_CONTENT_CATEGORIES: ${{ vars.AUTO_CONTENT_CATEGORIES }}
   AUTO_NEWS_LEAD_HOURS: ${{ vars.AUTO_NEWS_LEAD_HOURS || '2' }}
