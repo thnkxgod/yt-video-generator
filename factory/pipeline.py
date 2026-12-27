@@ -355,7 +355,18 @@ def _build(job_id: str) -> None:
     used = job_dir / "music_used.txt"
     music_credit = music.credit(used.read_text(encoding="utf-8")) if track and used.exists() else ""
     width, height = config.FRAMES[aspect]
-    props = {"music": track, "musicMood": mood, "width": width, "height": height, "frames": total_frames, "shots": shots, "thumbnailText": script.get("thumbnail_text") or job["topic"]}
+    thumb = script.get("thumb") or {}
+    thumb_image = ""
+    if thumb.get("scene") and not job.get("news"):  # news keeps the story's real photo: no made-up faces for real events
+        _say(job_id, 96, "Making the thumbnail picture")
+        if visuals.thumbnail_picture(job_id, thumb["scene"], job_dir / "thumb_bg.jpg"):
+            thumb_image = "thumb_bg.jpg"
+    pictured = [i for i, sh in enumerate(shots) if sh["kind"] != "none" and not sh.get("graphic")]
+    thumb_shot = thumb.get("from") if thumb.get("from") in pictured else (pictured[0] if pictured else 0)
+    props = {"music": track, "musicMood": mood, "width": width, "height": height, "frames": total_frames, "shots": shots,
+             "thumbnailText": thumb.get("words") or script.get("thumbnail_text") or job["topic"],
+             "thumbHighlight": thumb.get("highlight", ""), "thumbBadge": thumb.get("badge", ""), "thumbShot": thumb_shot,
+             "thumbImage": thumb_image}
     (job_dir / "props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
 
     render(job_id)

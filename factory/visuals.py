@@ -150,6 +150,26 @@ def fetch_one(job_id: str, line: dict, path: Path):
     return None
 
 
+THUMB_STYLE = ("YouTube thumbnail photo, eye-catching, hyper detailed, vivid saturated colours, strong contrast, dramatic "
+               "cinematic lighting, sharp focus on the subject, subject big in the middle of the frame, clean uncluttered "
+               "background, no text, no letters, no watermark")
+
+
+def thumbnail_picture(job_id: str, scene: str, path: Path) -> bool:
+    """A picture made only for the thumbnail (AI image models only, never stock). False when none could be made."""
+    if not scene.strip():
+        return False
+    prompt = f"{scene.strip()}. {MODEST}. {THUMB_STYLE}"
+    for provider in (_cloudflare, _fal):
+        try:
+            if provider(job_id, {"aspect": "9:16"}, prompt, path) and path.is_file():
+                return True
+        except (requests.RequestException, KeyError, ValueError):
+            pass
+    path.unlink(missing_ok=True)
+    return False
+
+
 def _line_key(line: dict) -> str:
     """A saved picture is only valid for the exact sentence and description it was made for."""
     text = "|".join(str(line.get(k, "")) for k in ("say", "show", "stock"))

@@ -63,10 +63,21 @@ You are a video editor. {title_line}Sentences of one video, numbered:
 Pick the type from what the sentence itself is. If two could fit, choose the simpler; if unsure, leave the picture.
 {_SCREEN_RULE[lang]}
 
+4. "thumbnail": the YouTube thumbnail, made to be clicked (truthful, no fake claims):
+   {{"from": number of the sentence whose picture will be the most eye-catching (a face, an emotion, a dramatic
+     scene or object; not sentence numbers of graphics),
+    "words": "2 to 4 punchy words in the video's spoken language that make people curious (a question, a shocking
+     number or a bold claim from the video)",
+    "highlight": "the ONE word of "words" to put in a bright box",
+    "badge": "one emoji and 1-2 words in the spoken language that label the video, e.g. 🤯 सच, 🤫 रहस्य, 🔥 बड़ी खबर, 🙏 आस्था",
+    "scene": "in English, a picture made only for the thumbnail: ONE clear subject from the video, big and close, a
+     strong emotion (shock, awe, fear, curiosity) or a dramatic moment, bold contrasting colours, cinematic light,
+     simple background. Never real named people's faces, no text in the picture"}}
+
 3. "tones": how the narrator says a sentence, one of: {", ".join(TONES)}. Only where the sentence clearly calls
    for it, at most half of them; the rest are spoken normally. The opening line is usually curious or mysterious.
 
-Return JSON only: {{"mood": "...", "music_track": "...", "graphics": {{"<sentence number>": {{...}}}}, "tones": {{"<sentence number>": "..."}}}}
+Return JSON only: {{"mood": "...", "music_track": "...", "thumbnail": {{...}}, "graphics": {{"<sentence number>": {{...}}}}, "tones": {{"<sentence number>": "..."}}}}
 """.strip()
     try:
         plan = writer._json(prompt, 2500)
@@ -76,11 +87,17 @@ Return JSON only: {{"mood": "...", "music_track": "...", "graphics": {{"<sentenc
         track = wanted_track if wanted_track in avail_tracks else ""
         wanted = dict(plan.get("graphics") or {})
         tones = dict(plan.get("tones") or {})
+        thumb = plan.get("thumbnail") if isinstance(plan.get("thumbnail"), dict) else {}
     except (RuntimeError, ValueError, TypeError, AttributeError) as exc:
         logs.add("animations", f"Animations were skipped: {exc}", level="warning")
         script.setdefault("music", "calm")
         return
     script["music"], script["music_track"], script["directed"] = mood, track, True
+    words = " ".join(str(thumb.get("words") or "").split()[:5])
+    if words:
+        script["thumb"] = {"from": int(thumb["from"]) if str(thumb.get("from", "")).isdigit() else 0, "words": words,
+                           "highlight": str(thumb.get("highlight") or "").strip(), "badge": str(thumb.get("badge") or "")[:24],
+                           "scene": str(thumb.get("scene") or "")[:600]}
     for i, ln in enumerate(lines):
         ln.pop("graphic", None)
         ln.pop("tone", None)

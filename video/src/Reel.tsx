@@ -16,6 +16,8 @@ export interface Shot {
 }
 export type Props = { frames: number; shots: Shot[]; thumbnailText: string; width?: number; height?: number;
   music?: string; musicMood?: string;
+  thumbHighlight?: string; thumbBadge?: string; thumbShot?: number; // the thumbnail's bright word, label and picture
+  thumbImage?: string; // a picture made only for the thumbnail (content videos)
 };
 // A soft colour wash so that each mood also looks different.
 const TINTS: Record<string, string> = {
@@ -171,23 +173,61 @@ export const Reel: React.FC<Props> = ({ frames, shots, music = "music.wav", musi
   );
 };
 
-export const Thumbnail: React.FC<Props> = ({ shots, thumbnailText }) => {
-  const shot = shots.find((s) => s.kind !== "none" && !s.graphic) ?? shots[0];
-  const words = thumbnailText.split(" ");
+// Colours of the thumbnail's label and glow, per music mood.
+const BADGE: Record<string, string> = {
+  mystery: "#7c3aed", facts: "#e11d48", energetic: "#ef4444", calm: "#0ea5a4", sad: "#2563eb", devotional: "#f97316",
+};
+
+export const Thumbnail: React.FC<Props> = ({ shots, thumbnailText, thumbHighlight = "", thumbBadge = "", thumbShot, thumbImage = "", musicMood = "" }) => {
+  const picked = thumbShot !== undefined ? shots[thumbShot] : undefined;
+  const shot = picked && picked.kind !== "none" && !picked.graphic ? picked : shots.find((s) => s.kind !== "none" && !s.graphic) ?? shots[0];
+  const words = thumbnailText.split(" ").filter(Boolean);
+  const clean = (w: string) => w.replace(/[?!।,.:"'“”‘’]/g, "");
+  // the word in the bright box: the one the AI chose, else the longest one
+  const hi = words.findIndex((w) => thumbHighlight && clean(w) === clean(thumbHighlight));
+  const bright = hi >= 0 ? hi : words.reduce((b, w, i) => (clean(w).length > clean(words[b]).length ? i : b), 0);
   const { width, height } = useVideoConfig();
+  const tall = height > width * 1.4;
   const unit = Math.min(width, height) / 1080;
+  const size = (words.length <= 2 ? 205 : words.length === 3 ? 180 : 160) * unit;
+  const accent = BADGE[musicMood] ?? "#e11d48";
   return (
-    <AbsoluteFill style={{ background: "#05030a" }}>
-      <Freeze frame={15}>
-        <Media shot={shot} still style={{ filter: "saturate(1.45) contrast(1.15)", scale: "1.1" }} />
-      </Freeze>
-      <AbsoluteFill style={{ background: "linear-gradient(transparent 35%, rgba(0,0,0,0.85) 90%)" }} />
-      <div style={{ position: "absolute", left: 60, right: 60, bottom: height * (height > width * 1.4 ? 0.17 : 0.07), textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: 170 * unit, lineHeight: 1.18 }}>
-        {words.map((w, i) => (
-          <span key={i} style={{ display: "inline-block", margin: "0 18px", color: i % 2 ? YELLOW : "#fff", ...outline(22) }}>
-            {w}
-          </span>
-        ))}
+    <AbsoluteFill style={{ background: "#05030a", overflow: "hidden" }}>
+      {thumbImage ? (
+        <Img src={staticFile(thumbImage)} style={{ width: "100%", height: "100%", objectFit: "cover",
+          filter: "saturate(1.35) contrast(1.12) brightness(1.04)", scale: "1.06" }} />
+      ) : (
+        <Freeze frame={15}>
+          <Media shot={shot} still style={{ filter: "saturate(1.55) contrast(1.22) brightness(1.06)", scale: "1.14" }} />
+        </Freeze>
+      )}
+      {/* dark edges pull the eye to the middle; the bottom is darker so the words always read */}
+      <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 42%, transparent 45%, rgba(0,0,0,0.55) 100%)" }} />
+      <AbsoluteFill style={{ background: `linear-gradient(transparent ${tall ? 42 : 30}%, rgba(0,0,0,0.9) ${tall ? 88 : 95}%)` }} />
+      <AbsoluteFill style={{ background: `linear-gradient(0deg, ${accent}55, transparent 35%)`, mixBlendMode: "screen" }} />
+      {thumbBadge ? (
+        <div style={{ position: "absolute", top: height * (tall ? 0.075 : 0.07), left: 50 * unit, transform: "rotate(-3deg)",
+          background: accent, color: "#fff", fontFamily: FONT, fontWeight: 900, fontSize: 70 * unit, padding: `${14 * unit}px ${34 * unit}px`,
+          borderRadius: 22 * unit, boxShadow: `0 ${10 * unit}px ${34 * unit}px rgba(0,0,0,0.55)`, border: `${6 * unit}px solid #fff` }}>
+          {thumbBadge}
+        </div>
+      ) : null}
+      <div style={{ position: "absolute", left: 40 * unit, right: 40 * unit, bottom: height * (tall ? 0.2 : 0.08), textAlign: "center",
+        fontFamily: FONT, fontWeight: 900, fontSize: size, lineHeight: 1.12, transform: "rotate(-2deg)" }}>
+        {words.map((w, i) =>
+          i === bright ? (
+            <span key={i} style={{ display: "inline-block", margin: `${10 * unit}px ${14 * unit}px`, padding: `0 ${26 * unit}px ${10 * unit}px`,
+              background: YELLOW, color: "#0a0a10", borderRadius: 18 * unit, transform: "rotate(-2deg)",
+              boxShadow: `0 ${12 * unit}px 0 #0a0a10, 0 ${18 * unit}px ${40 * unit}px rgba(0,0,0,0.6)` }}>
+              {w}
+            </span>
+          ) : (
+            <span key={i} style={{ display: "inline-block", margin: `0 ${14 * unit}px`, color: "#fff", ...outline(18 * unit),
+              textShadow: `0 ${10 * unit}px ${26 * unit}px rgba(0,0,0,0.85)` }}>
+              {w}
+            </span>
+          ),
+        )}
       </div>
     </AbsoluteFill>
   );
