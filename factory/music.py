@@ -3,6 +3,7 @@
 Your own royalty-free songs in music/<category>/ are used first (multiple tracks per category, chosen by AI
 from the video title/category). Otherwise a built-in generated track is used.
 """
+import json
 import random
 import re
 import shutil
@@ -67,6 +68,24 @@ def slug(name: str) -> str:
     return clean
 
 
+def library() -> dict:
+    """music/library.json: {"tracks": {category: {file: "what it feels like / what it suits"}}, "credits": {file: line}}.
+    The notes let the AI match a track to the video's title; a credit line goes into the description when a track's
+    licence asks for it (Kevin MacLeod, CC BY 4.0)."""
+    try:
+        return json.loads((FOLDER / "library.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def note(category: str, filename: str) -> str:
+    return str(library().get("tracks", {}).get(category, {}).get(filename, ""))
+
+
+def credit(filename: str) -> str:
+    return str(library().get("credits", {}).get(Path(filename).name, ""))
+
+
 def tracks_in(category: str) -> list[Path]:
     folder = FOLDER / category
     if not folder.is_dir():
@@ -81,7 +100,7 @@ def categories() -> list[dict]:
     out = []
     for name in names + custom:
         (FOLDER / name).mkdir(exist_ok=True)
-        tracks = [{"name": p.name, "size": p.stat().st_size} for p in tracks_in(name)]
+        tracks = [{"name": p.name, "size": p.stat().st_size, "note": note(name, p.name)} for p in tracks_in(name)]
         out.append({"name": name, "builtin": name in STYLES, "tracks": tracks})
     return out
 
@@ -205,7 +224,9 @@ def _load_audio(path: Path) -> np.ndarray:
 
 
 def make(mood: str, seconds: float, job_dir: Path, track_name: str = "") -> str:
-    """Returns the file (inside job_dir) to play under the voice, or "" for no music."""
+    """Returns the file (inside job_dir) to play under the voice, or "" for no music. The song used is written to
+    job_dir/music_used.txt, so its credit line can go into the description."""
+    (job_dir / "music_used.txt").unlink(missing_ok=True)
     chosen = config.settings()["music"]
     mood = mood if chosen == "auto" else chosen
     if mood == "off":
@@ -213,6 +234,7 @@ def make(mood: str, seconds: float, job_dir: Path, track_name: str = "") -> str:
     own = tracks_in(mood)
     if own:
         song = next((p for p in own if p.name == track_name), None) or random.choice(own)
+        (job_dir / "music_used.txt").write_text(song.name, encoding="utf-8")
         try:
             bed = _bed_mix(_load_audio(song), seconds)
             if len(bed):
@@ -228,3 +250,43 @@ def make(mood: str, seconds: float, job_dir: Path, track_name: str = "") -> str:
         mood = "calm"
     _write(job_dir / "music.wav", _bed_mix(_loop(mood), seconds))
     return "music.wav"
+
+
+LIBRARY_TAG = "music-library"
+
+
+def download_library() -> int:
+    """On GitHub's machine: unpacks the background music library (music.zip in the private draft release
+    "music-library") into music/. The songs are not in the repository: the repo is public and some song licences do not
+    allow sharing the files themselves. Returns the number of songs, 0 when there is no library (generated music)."""
+    import os
+    import zipfile
+    import requests
+    token, repo = os.environ.get("GITHUB_TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "")
+    if not (token and repo):
+        return 0
+    head = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+    try:
+        rels = requests.get(f"https://api.github.com/repos/{repo}/releases", headers=head, params={"per_page": 100},
+                            timeout=30).json()
+        rel = next((r for r in rels if r.get("tag_name") == LIBRARY_TAG), None)
+        asset = next((a for a in (rel or {}).get("assets", []) if a["name"] == "music.zip"), None)
+        if not asset:
+            return 0
+        target = Path(tempfile.gettempdir()) / "music.zip"
+        with requests.get(asset["url"], headers={**head, "Accept": "application/octet-stream"}, stream=True,
+                          timeout=300) as res:
+            res.raise_for_status()
+            with open(target, "wb") as out:
+                for chunk in res.iter_content(1 << 20):
+                    out.write(chunk)
+        with zipfile.ZipFile(target) as z:
+            z.extractall(FOLDER)
+        return sum(1 for p in FOLDER.rglob("*") if p.suffix.lower() in AUDIO_EXTS)
+    except (requests.RequestException, OSError, ValueError, zipfile.BadZipFile) as exc:
+        logs.add("music", f"The music library could not be downloaded ({exc}); generated music is used", level="warning")
+        return 0
+
+
+if __name__ == "__main__":
+    print(f"Background music: {download_library()} songs")

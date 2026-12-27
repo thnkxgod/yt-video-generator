@@ -29,9 +29,11 @@ def direct(script: dict, title: str = "") -> None:
     lang = script_language(lines)
     listing = "\n".join(f"{i}. {ln['say']}" for i, ln in enumerate(lines))
     cats = music.categories()
+    cats = [c for c in cats if c["tracks"]] or cats  # real songs only, when there are any: never the plain generated tone
     cat_names = [c["name"] for c in cats]
     music_menu = "\n".join(
-        f"- {c['name']}: tracks = [{', '.join(t['name'] for t in c['tracks'])}]" if c["tracks"]
+        f"- {c['name']}: tracks =\n" + "\n".join(f"    {t['name']}" + (f"  ({t['note']})" if t.get("note") else "")
+                                                for t in c["tracks"]) if c["tracks"]
         else f"- {c['name']}: (built-in generated)"
         for c in cats
     )
@@ -42,7 +44,9 @@ You are a video editor. {title_line}Sentences of one video, numbered:
 
 1. "mood": pick the single best music category for this title and script from ONLY these categories:
 {music_menu}
-2. "music_track": if your chosen category lists tracks above, pick the single filename from that list that best matches the video title and mood; otherwise "".
+2. "music_track": if your chosen category lists tracks above, pick the single filename from that list whose note
+   best fits what the title is about and how the video should feel (a horror story gets creepy music, a fun fact
+   playful music, a cricket match action music). Return the exact filename without the note; otherwise "".
 2. "graphics": sentences that are clearly better as an on-screen animation than as a picture. At most one third of
    them, never sentence 0, never two in a row. Use ONLY facts said in that very sentence. Skip if nothing fits.
    Types:
@@ -231,11 +235,12 @@ def pick_track(category: str, title: str) -> str:
     tracks = [p.name for p in music.tracks_in(category)]
     if len(tracks) <= 1 or not title.strip():
         return tracks[0] if tracks else ""
+    menu = {t: music.note(category, t) for t in tracks}
     try:
         ans = writer._quick(
             f"Pick the single best background music filename for a video titled {json.dumps(title, ensure_ascii=False)} "
-            f"in the category {json.dumps(category, ensure_ascii=False)}.\n"
-            f"Available files: {json.dumps(tracks, ensure_ascii=False)}\n"
+            f"in the category {json.dumps(category, ensure_ascii=False)}. Each file has a note on how it feels.\n"
+            f"Available files: {json.dumps(menu, ensure_ascii=False)}\n"
             f"Return JSON only: {{\"track\": \"exact filename from the list\"}}"
         )
         picked = str(ans.get("track") or "").strip()

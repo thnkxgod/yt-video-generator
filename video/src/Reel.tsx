@@ -150,7 +150,7 @@ export const Reel: React.FC<Props> = ({ frames, shots, music = "music.wav", musi
   return (
     <AbsoluteFill style={{ background: "#05030a" }}>
       <Audio src={staticFile("narration.wav")} />
-      {music ? <Audio src={staticFile(music)} volume={music === "music.wav" ? 0.18 : 0.14} loop /> : null}
+      {music ? <Audio src={staticFile(music)} volume={music === "music.wav" ? 0.18 : 0.45} loop /> : null}
       <Audio src={staticFile("sfx.wav")} volume={0.55} />
       {shots.map((shot, i) => (
         <Sequence key={i} from={shot.from} durationInFrames={shot.to - shot.from + OVERLAP}>

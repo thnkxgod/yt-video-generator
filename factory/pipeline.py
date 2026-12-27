@@ -352,6 +352,8 @@ def _build(job_id: str) -> None:
     title = script.get("title") or job["topic"]
     preferred = script.get("music_track", "") if s["music"] == "auto" else director.pick_track(mood, title)
     track = music.make(mood, total, job_dir, track_name=preferred)
+    used = job_dir / "music_used.txt"
+    music_credit = music.credit(used.read_text(encoding="utf-8")) if track and used.exists() else ""
     width, height = config.FRAMES[aspect]
     props = {"music": track, "musicMood": mood, "width": width, "height": height, "frames": total_frames, "shots": shots, "thumbnailText": script.get("thumbnail_text") or job["topic"]}
     (job_dir / "props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
@@ -361,7 +363,8 @@ def _build(job_id: str) -> None:
     store.update_job(
         job_id, status="review", progress=100, message="Ready: watch it, then upload",
         title=script.get("title") or job["topic"],
-        description=script.get("description", ""),  # the news sites are not listed: a clean description reads better
+        # the news sites are not listed: a clean description reads better; a music licence that asks for it is credited
+        description=script.get("description", "") + (f"\n\nMusic: {music_credit}" if music_credit else ""),
         tags=script.get("tags", []), privacy=s["privacy"], warnings=script.get("fact_warnings", []),
         sources=sorted({m["source"] for m in media}), seconds=round(total, 1),
         dirty=False, version=int(time.time()),
