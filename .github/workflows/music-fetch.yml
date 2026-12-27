@@ -1,0 +1,33 @@
+# One-off helper: downloads background songs on GitHub's fast network and keeps them as a run artifact.
+name: Fetch music
+on:
+  workflow_dispatch:
+    inputs:
+      titles:
+        description: "Kevin MacLeod titles, separated by |"
+        required: true
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Download
+        env:
+          TITLES: ${{ inputs.titles }}
+        run: |
+          mkdir songs
+          IFS='|' read -ra list <<< "$TITLES"
+          for t in "${list[@]}"; do
+            f=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "$t")
+            curl -sS --retry 3 -r 0-5200000 -o "songs/$t.mp3" -w "%{http_code} %{speed_download} $t\n" \
+              "https://incompetech.com/music/royalty-free/mp3-royaltyfree/$f.mp3" &
+          done
+          wait
+          ls -la songs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: songs
+          path: songs
+          retention-days: 1
