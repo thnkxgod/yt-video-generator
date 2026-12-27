@@ -1,10 +1,9 @@
 import React from "react";
 import {
-  AbsoluteFill, Audio, Freeze, Img, interpolate, OffthreadVideo, Sequence, spring,
+  AbsoluteFill, Audio, Easing, Freeze, Img, interpolate, OffthreadVideo, Sequence, spring,
   staticFile, useCurrentFrame, useVideoConfig,
 } from "remotion";
 import { DepthPicture, Move } from "./DepthPicture";
-import { Effects } from "./Effects";
 import { Graphic, GraphicCard } from "./Graphics";
 
 export interface Word { text: string; from: number; to: number }
@@ -49,37 +48,36 @@ const Scene: React.FC<{ shot: Shot; index: number }> = ({ shot, index }) => {
   const gentle = width > height ? 0.4 : 1; // a wide frame has little height to spare: big zooms cut heads off
   const length = shot.to - shot.from;
   const cue = shot.cue - shot.from;
-  const p = interpolate(frame, [0, length + OVERLAP], [0, 1], clamp);
-  const kick = frame >= cue ? 0.08 * Math.exp(-(frame - cue) / 6) : 0;
+  // the camera starts and stops softly (ease in and out), like a slow dolly, never at a constant mechanical speed
+  const p = interpolate(frame, [0, length + OVERLAP], [0, 1], { ...clamp, easing: Easing.inOut(Easing.sin) });
+  const kick = frame >= cue ? 0.025 * Math.exp(-(frame - cue) / 10) : 0; // a soft push on the key word
+  // small, calm moves: a slow push in, a slow pull out, or a gentle drift
   const [scale, x, y] = [
-    [1.06 + 0.2 * p, 0, 0],
-    [1.22, 5 - 10 * p, 0],
-    [1.28 - 0.18 * p, 0, 0],
-    [1.22, 0, -4 + 8 * p],
-    [1.22, -5 + 10 * p, 0],
+    [1.04 + 0.08 * p, 0, 0],
+    [1.1, 2.5 - 5 * p, 0],
+    [1.13 - 0.08 * p, 0, 0],
+    [1.1, 0, -2 + 4 * p],
+    [1.1, -2.5 + 5 * p, 0],
   ][index % 5].map((v, i) => (i === 0 ? 1 + (v - 1) * gentle : v * gentle));
   // A picture held for long gets a second, closer framing at a word near its middle, like a cut to another camera.
   const middle = shot.graphic || length < 3.6 * fps ? undefined
     : shot.words.map((w) => w.from - shot.from).find((at) => at >= length * 0.45 && at <= length * 0.75);
-  const closer = middle !== undefined && frame >= middle;
+  const closer = middle !== undefined ? interpolate(frame, [middle, middle + 24], [0, 1], { ...clamp, easing: Easing.inOut(Easing.sin) }) : 0;
   const enter = index === 0 ? 1 : spring({ frame, fps, config: { damping: 200 }, durationInFrames: OVERLAP });
-  // Clean, documentary-style transitions (no spins or flips): zoom through, whip pan, push, and a soft flash.
-  const blur = (1 - enter) * 14;
+  // Smooth, classic transitions: always a soft cross-dissolve, with only a touch of movement. Nothing flashy.
   const transition: React.CSSProperties = [
-    { opacity: enter, scale: `${1.35 - 0.35 * enter}`, filter: `blur(${blur}px)` }, // zoom through
-    { translate: `${(1 - enter) * 100}% 0`, filter: `blur(${blur}px)` }, // whip pan from the right
-    { opacity: enter, translate: `0 ${(1 - enter) * 12}%` }, // soft push up
-    { opacity: enter, filter: `brightness(${1 + (1 - enter) * 2.2}) blur(${blur * 0.5}px)` }, // flash cut
-    { translate: `${(enter - 1) * 100}% 0`, filter: `blur(${blur}px)` }, // whip pan from the left
-    { opacity: enter, scale: `${0.88 + 0.12 * enter}` }, // gentle zoom in
-  ][index % 6];
+    { opacity: enter, scale: `${1.05 - 0.05 * enter}` }, // dissolve with a gentle settle
+    { opacity: enter, filter: `blur(${(1 - enter) * 5}px)` }, // dissolve from soft focus
+    { opacity: enter, translate: `0 ${(1 - enter) * 3}%` }, // dissolve with a slight rise
+    { opacity: enter }, // plain dissolve
+  ][index % 4];
 
   return (
     <AbsoluteFill style={{ overflow: "hidden", ...transition }}>
-      <AbsoluteFill style={closer ? { scale: `${1 + 0.22 * (gentle < 1 ? 0.5 : 1)}`, transformOrigin: `${index % 2 ? 58 : 42}% ${gentle < 1 ? 25 : 36}%` } : undefined}>
+      <AbsoluteFill style={closer ? { scale: `${1 + 0.1 * closer * (gentle < 1 ? 0.5 : 1)}`, transformOrigin: `${index % 2 ? 58 : 42}% ${gentle < 1 ? 25 : 36}%` } : undefined}>
       <Media shot={shot} style={{ transform: shot.depth ? `scale(${1.01 + kick})` /* the depth motion already moves */ : `scale(${scale + kick}) translate(${x}%, ${y}%)`, filter: shot.graphic ? "blur(18px) brightness(0.38) saturate(1.3)" : "saturate(1.2) contrast(1.08)" }} />
       </AbsoluteFill>
-      <Effects fx={shot.mood} cue={cue} seed={`s${index}`} />
+      {/* no floating particles (bubbles, bokeh, coins, hearts...): they looked cheap; the look stays clean */}
       {shot.graphic ? <GraphicCard graphic={shot.graphic} /> : null}
     </AbsoluteFill>
   );
@@ -153,7 +151,7 @@ const LightLeak: React.FC<{ index: number }> = ({ index }) => {
   return (
     <AbsoluteFill
       style={{
-        mixBlendMode: "screen", opacity: interpolate(frame, [0, 5, 18], [0, 0.65, 0], clamp),
+        mixBlendMode: "screen", opacity: interpolate(frame, [0, 5, 18], [0, 0.3, 0], clamp),
         background: `linear-gradient(105deg, transparent ${x - 30}%, rgba(${color},0.9) ${x}%, transparent ${x + 30}%)`,
       }}
     />

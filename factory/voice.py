@@ -313,6 +313,33 @@ FEEL = {"mystery": "mysterious and dramatic", "sad": "emotional and heartfelt", 
         "calm": "warm and calm", "devotional": "reverent and awe-struck", "facts": "curious and surprising"}
 
 
+def polish(audio: np.ndarray) -> np.ndarray:
+    """Studio finish for the narration: low rumble removed, and a soft, slow room tail that is held down while the voice
+    speaks and blooms gently at the end of a sentence (like a documentary voice-over), never a loud echo."""
+    if len(audio) < SR:
+        return audio
+    n = len(audio)
+    size = 1 << (n + 2 * SR).bit_length()
+    freqs = np.fft.rfftfreq(size, 1 / SR)
+    spec = np.fft.rfft(audio, size)
+    dry = np.fft.irfft(spec * np.clip((freqs - 50) / 40, 0, 1), size)[:n]  # cut rumble under ~70 Hz
+    rt = int(1.6 * SR)  # a slow tail: about 1.5 s to fade away
+    ir = np.random.default_rng(21).standard_normal(rt) * np.exp(-np.arange(rt) / SR * 4.2)
+    ir[: int(0.02 * SR)] = 0  # a short gap before the room answers, so words stay clear
+    ir_spec = np.fft.rfft(ir / np.sqrt(np.sum(ir ** 2)), size)
+    warm = 1 / (1 + (freqs / 3500) ** 2)  # a warm tail: no hiss on "s" sounds
+    wet = np.fft.irfft(np.fft.rfft(dry, size) * ir_spec * warm, size)[:n]
+    # how loud the voice is right now (smoothed): the tail is held down under speech and comes up in the pauses
+    hop = SR // 100
+    frames = n // hop + 1
+    level = np.sqrt(np.convolve(np.pad(dry ** 2, (0, frames * hop - n)).reshape(frames, hop).mean(axis=1),
+                                np.ones(8) / 8, "same"))
+    level = level / (np.percentile(level, 95) or 1)
+    duck = np.repeat(1 - 0.75 * np.clip(level * 1.6, 0, 1), hop)[:n]
+    out = dry + wet * 0.16 * duck
+    return (out / (np.max(np.abs(out)) or 1) * 0.92).astype(np.float32)
+
+
 def _sentence_cuts(clip: np.ndarray, lines: list) -> list:
     """Where each sentence starts in one long recording: the quiet gaps nearest to where the text says they should be.
     Returns len(lines)+1 sample positions, or [] when the gaps do not fit the sentences."""
@@ -361,7 +388,7 @@ def _narrate_whole(lines: list, job_dir: Path, s: dict, mood: str = ""):
         words = _align(part, lead + a / SR, line["say"])
         timings.append({"start": lead + a / SR, "end": lead + b / SR, "words": words})
     audio = np.concatenate([np.zeros(int(lead * SR), np.float32), clip, np.zeros(int(0.5 * SR), np.float32)])
-    _write(job_dir / "narration.wav", audio)
+    _write(job_dir / "narration.wav", polish(audio))
     return len(audio) / SR, timings
 
 
@@ -387,7 +414,7 @@ def narrate(lines: list, job_dir: Path, mood: str = ""):
         cursor += len(clip) / SR + pause
     chunks.append(np.zeros(int(0.5 * SR), np.float32))
     audio = np.concatenate(chunks)
-    _write(job_dir / "narration.wav", audio)
+    _write(job_dir / "narration.wav", polish(audio))
     total = len(audio) / SR
 
     return total, timings
