@@ -476,7 +476,7 @@ def publish(job_id: str) -> None:
         changes = {}
         try:
             if platform == "youtube":
-                video_id = youtube.upload(job_dir / "video.mp4", job_dir / "thumb.jpg", job,
+                video_id = youtube.upload(_youtube_copy(job_dir), job_dir / "thumb.jpg", job,
                                           publish_at=publish_at, cancel_check=is_cancelled)
                 changes = {"youtube_id": video_id, "views": 0}
                 result = {"url": f"https://youtu.be/{video_id}", **({"scheduled_at": publish_at} if publish_at else {})}
@@ -572,6 +572,22 @@ def _scheduler() -> None:
             traceback.print_exc()
             logs.add("scheduler", str(exc), traceback.format_exc())
         time.sleep(1800)
+
+
+def _youtube_copy(job_dir: Path) -> Path:
+    """YouTube's copy starts with the thumbnail for a blink (0.15 s), as Instagram's does: Shorts often show a frame of
+    the video instead of the uploaded thumbnail, and this way the first frame is the designed one (and it can be
+    picked in YouTube Studio). The plain video is used when that cannot be made."""
+    video, thumb = job_dir / "video.mp4", job_dir / "thumb.jpg"
+    out = job_dir / "video_youtube.mp4"
+    if out.is_file() and out.stat().st_mtime >= video.stat().st_mtime:
+        return out
+    if thumb.is_file():
+        try:
+            return social._encode_with_cover(video, thumb, out)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            logs.add("upload youtube", f"Could not put the thumbnail first; uploading the plain video: {exc}", level="warning")
+    return video
 
 
 def start_background() -> None:
