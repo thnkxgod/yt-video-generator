@@ -61,9 +61,23 @@ def _cloudflare(job_id: str, line: dict, prompt: str, path: Path) -> bool:
             print(f"[pictures] cloudflare {model}: {res.status_code} {res.text[:200]}", flush=True)
             logs.add("pictures", f"Cloudflare {model} returned {res.status_code}", res.text[:600], level="warning")
         return False  # no key, wrong model, or every account is out of its daily allowance
-    if res.headers.get("content-type", "").startswith("image/"):
-        return _save(path, res.content)  # some models answer with the picture itself
-    return _save(path, base64.b64decode(res.json()["result"]["image"]))
+    data = res.content if res.headers.get("content-type", "").startswith("image/") \
+        else base64.b64decode(res.json()["result"]["image"])  # some models answer with the picture itself
+    return _save(path, data) and _sharpen(path)
+
+
+def _sharpen(path: Path) -> bool:
+    """The square 1024 picture is shown larger and cropped in the video: sized up once with a high quality filter and
+    sharpened, so it stays crisp instead of being stretched soft by the video renderer."""
+    try:
+        from PIL import Image, ImageFilter
+        im = Image.open(path).convert("RGB")
+        if im.width < 1500:
+            im = im.resize((im.width * 3 // 2, im.height * 3 // 2), Image.LANCZOS)
+        im.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=3)).save(path, "JPEG", quality=93)
+    except (OSError, ValueError):
+        pass
+    return True
 
 
 def _fal(job_id: str, line: dict, prompt: str, path: Path) -> bool:

@@ -288,9 +288,16 @@ Return only the corrected JSON.
         return draft
 
 
-PICTURE_RULES = """Picture rules for "show":
-- Draw only who or what THIS sentence is about. Objects, places and wide shots are welcome; not every line needs a face.
-- Each picture is generated separately, so repeat a character's look every time they appear.
+PICTURE_RULES = """Picture rules for "show" (each picture is made by an image AI that knows nothing else about the story):
+- Show the WHOLE moment of this sentence: every character it names or means, what each one is doing, the place and
+  its background (landscape, building, room, weather, time of day, era), and every object it mentions. A viewer who
+  only sees the picture should understand what the line says.
+- Give each character a fixed look the first time (age, face, hair, clothes and colours, one telling detail, e.g.
+  "an old tantrik with long matted grey hair, ash on his forehead, black robes, rudraksha beads") and repeat those
+  SAME words every time that character appears, so they look the same in every picture.
+- Keep the same place looking the same across lines too (e.g. "the ruined sandstone Bhangarh fort").
+- Say the shot size and angle (wide, medium, close-up, low angle) and the light (dusk, torchlight, moonlight).
+- Objects, places and wide shots are welcome; not every line needs a face.
 - Never add a narrator, storyteller or onlooker who is not in the story.
 - Match the time and place of the topic: everyday or social topics show present-day people in real settings.
 - Deities follow traditional Indian calendar-art iconography and look dignified. Example: Shiva is youthful,
@@ -302,7 +309,7 @@ PICTURE_RULES = """Picture rules for "show":
 
 LINE_JSON = """{
     "say": "spoken sentence",
-    "show": "English, max 50 words: the picture for THIS sentence only (who, their look, action, place, shot size, light)",
+    "show": "English, max 70 words: the whole picture for THIS sentence (every character with their fixed look, what they do, the place and background, the objects named, shot size, light)",
     "stock": "English, 2-4 words to search real stock video, e.g. 'snow mountain sunrise'",
     "keyword": "one word copied exactly from 'say'",
     "mood": "embers|snow|rain|petals|coins|hearts|stars|sparkles|dust|smoke|rays|lightning|confetti|bubbles|leaves|fireflies|bokeh|meteors|fireworks (celebration)|sand (desert, old history)|notes (music)|tech (computers)"
