@@ -93,8 +93,8 @@ def frames_for(seconds: float, fps: int = FPS) -> int:
 
 def scene(line: dict) -> str:
     show = str(line.get("show") or line.get("say") or "").strip()
-    return (f"{show}. Cinematic, realistic, smooth slow camera movement, natural motion, rich detail, dramatic "
-            f"lighting, shallow depth of field, film look")
+    return (f"{show}. Cinematic, realistic, well lit and clearly visible, bright vivid colours, rich detail, smooth slow "
+            f"camera movement, natural motion, soft dramatic light, film look")
 
 
 def make_clips(job_id: str, lines: list, seconds: list, job_dir: Path, aspect: str = "9:16", on_progress=None,

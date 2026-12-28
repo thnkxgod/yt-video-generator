@@ -37,7 +37,8 @@ const Media: React.FC<{ shot: Shot; style?: React.CSSProperties; still?: boolean
   if (shot.depth && shot.move && !still) {
     return <DepthPicture file={file} depth={shot.depth} move={shot.move} length={shot.to - shot.from + OVERLAP} style={base} />;
   }
-  if (shot.kind === "video") return <OffthreadVideo muted src={staticFile(shot.file)} style={base} />;
+  // AI video clips come out a little dark: lifted gently so the scene reads on a phone
+  if (shot.kind === "video") return <OffthreadVideo muted src={staticFile(shot.file)} style={{ ...base, filter: `${base.filter ?? ""} brightness(1.18) contrast(1.06)` }} />;
   if (shot.kind === "image") return <Img src={staticFile(file)} style={base} />;
   return <AbsoluteFill style={{ background: "radial-gradient(circle at 50% 35%, #5b2a86, #12081f 60%, #05030a)" }} />;
 };

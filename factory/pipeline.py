@@ -324,13 +324,23 @@ def _build(job_id: str) -> None:
         except RuntimeError as exc:
             logs.add("video mode", f"No AI clips, the video uses pictures instead: {exc}", level="warning", job=job_id)
             media = [None] * len(script["lines"])
-        missing = [i for i, m in enumerate(media) if m is None]
-        if missing:  # a line without a clip gets a picture, so the video is never left with a gap
+        # a line drawn as a graphic needs no clip; any other line without a clip gets a picture, and if no picture can
+        # be made either, the nearest clip, so a video is never left with a gap and never fails here
+        missing = [i for i, m in enumerate(media) if m is None and not script["lines"][i].get("graphic")]
+        if missing:
             _say(job_id, 29, f"Making pictures for {len(missing)} lines without a clip")
-            pictures = visuals.fetch_all(job_id, {**script, "lines": [script["lines"][i] for i in missing]}, job_dir,
-                                         lambda i, n: None, aspect)
+            try:
+                pictures = visuals.fetch_all(job_id, {**script, "lines": [script["lines"][i] for i in missing]}, job_dir,
+                                             lambda i, n: None, aspect)
+            except RuntimeError as exc:
+                logs.add("video mode", f"No pictures for the lines without a clip: {exc}", level="warning", job=job_id)
+                pictures = [None] * len(missing)
             for i, item in zip(missing, pictures):
                 media[i] = item
+        clips = [i for i, m in enumerate(media) if m]
+        for i in [i for i, m in enumerate(media) if m is None and not script["lines"][i].get("graphic")]:
+            if clips:
+                media[i] = dict(media[min(clips, key=lambda c: abs(c - i))])
     else:
         _say(job_id, 10, "Recording voice & creating visuals")
         with ThreadPoolExecutor(max_workers=2) as pool:
