@@ -283,7 +283,7 @@ def _build(job_id: str) -> None:
         _say(job_id, 2, "Writing the news script" if found else "Writing script and testing hooks")
         with config.override(news_brief=found["brief"] if found else ""):
             script = writer.write_script(
-                job["topic"], job.get("duration", 0), aspect, job.get("draft"),
+                job["topic"], VIDEO_TARGET_S if job.get("video_mode") else job.get("duration", 0), aspect, job.get("draft"),
                 keep=lambda draft: store.update_job(job_id, draft=draft),
                 say=lambda i, n: _say(job_id, 2 + int(8 * i / n), f"Writing part {i}/{n}" if i else "Planning the whole video"),
                 instructions=(job.get("instructions") or "") + (VIDEO_SCENES if job.get("video_mode") else ""))
@@ -315,12 +315,14 @@ def _build(job_id: str) -> None:
     elif job.get("video_mode"):  # video mode: the voice first, then an AI clip as long as each line (Kaggle GPU)
         _say(job_id, 10, "Recording voice")
         total, timings = voice.narrate(script["lines"], job_dir, script.get("music", ""))
-        _say(job_id, 14, "Making AI video clips on Kaggle (about 1 hour)")
+        total, timings = voice.fit_length(job_dir, total, timings, VIDEO_MIN_S, VIDEO_MAX_S)  # 1:00 to 1:10
+        _say(job_id, 14, "Making AI video clips (Modal or Kaggle GPU)")
         try:
             media = kaggle_video.make_clips(
                 job_id, script["lines"], [t["end"] - t["start"] for t in timings], job_dir, aspect,
                 lambda waited: _say(job_id, 14 + min(14, int(waited / 300)), f"Making AI video clips on Kaggle ({int(waited // 60)} min)"),
-                model=str(job.get("video_model") or config.settings().get("video_model") or "ltx"))
+                model=str(job.get("video_model") or config.settings().get("video_model") or "ltx"),
+                gpu=str(job.get("video_gpu") or config.settings().get("video_gpu") or "modal"))
         except RuntimeError as exc:
             logs.add("video mode", f"No AI clips, the video uses pictures instead: {exc}", level="warning", job=job_id)
             media = [None] * len(script["lines"])
@@ -604,6 +606,8 @@ def _scheduler() -> None:
             logs.add("scheduler", str(exc), traceback.format_exc())
         time.sleep(1800)
 
+
+VIDEO_MIN_S, VIDEO_MAX_S, VIDEO_TARGET_S = 60, 70, 62  # video mode's length: at least 1:00, at most 1:10
 
 # Video mode's script: every line's picture is a short moving shot made by a video model, so it is described as one.
 VIDEO_SCENES = ("\n\nThis video is made of AI VIDEO CLIPS, not still pictures. For every line, describe in \"show\" ONE "

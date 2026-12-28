@@ -48,6 +48,9 @@ env:
   AUTO_VIDEO_PER_DAY: ${{ vars.AUTO_VIDEO_PER_DAY }}   # video mode: how many videos a day (the first times)
   KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
   KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+  AUTO_VIDEO_GPU: ${{ vars.AUTO_VIDEO_GPU }}           # modal (default, fast) | kaggle
+  MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+  MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
   DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
   AUTO_CONTENT_CATEGORIES: ${{ vars.AUTO_CONTENT_CATEGORIES }}
   AUTO_NEWS_LEAD_HOURS: ${{ vars.AUTO_NEWS_LEAD_HOURS || '2' }}

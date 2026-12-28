@@ -46,6 +46,7 @@ def setup() -> None:
         pass
     changes["make_mode"] = "video" if os.environ.get("AUTO_VISUAL_MODE", "").strip() == "video" else "photo"
     changes["video_model"] = os.environ.get("AUTO_VIDEO_MODEL", "").strip() or "ltx"
+    changes["video_gpu"] = "kaggle" if os.environ.get("AUTO_VIDEO_GPU", "").strip() == "kaggle" else "modal"
     try:
         changes["video_per_day"] = min(4, max(1, int(os.environ.get("AUTO_VIDEO_PER_DAY") or 1)))
     except ValueError:

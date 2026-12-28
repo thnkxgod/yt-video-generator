@@ -571,7 +571,8 @@ def run_custom(rid: str, spec: dict) -> dict:
                          duration=int(spec.get("duration") or s["duration_sec"]), with_short=False, motion=False,
                          news=news_kind, auto=True, auto_slot_at=at,
                          video_mode=(spec.get("visual") or s.get("make_mode")) == "video",
-                         video_model=str(spec.get("video_model") or s.get("video_model") or "ltx"))
+                         video_model=str(spec.get("video_model") or s.get("video_model") or "ltx"),
+                         video_gpu=str(spec.get("video_gpu") or s.get("video_gpu") or "modal"))
         store.update_job(job_id, started=time.time())
         pipeline.build(job_id)
         job = store.get_job(job_id)

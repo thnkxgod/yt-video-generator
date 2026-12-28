@@ -392,6 +392,27 @@ def _narrate_whole(lines: list, job_dir: Path, s: dict, mood: str = ""):
     return len(audio) / SR, timings
 
 
+def fit_length(job_dir: Path, total: float, timings: list, low: float, high: float):
+    """Keeps a video between low and high seconds: the narration is made a little faster or slower (pitch kept) and
+    every timing moves with it. At most 15 % either way, so it still sounds natural."""
+    if low <= total <= high:
+        return total, timings
+    target = high - 0.5 if total > high else low + 0.5
+    factor = min(1.15, max(0.87, total / target))  # >1 makes it shorter
+    path = job_dir / "narration.wav"
+    tmp = job_dir / "narration_fit.wav"
+    subprocess.run([_ffmpeg(), "-y", "-v", "error", "-i", str(path), "-filter:a", f"atempo={factor:.4f}", str(tmp)],
+                   check=True)
+    tmp.replace(path)
+    scale = 1 / factor
+    for t in timings:
+        t["start"], t["end"] = t["start"] * scale, t["end"] * scale
+        for w in t["words"]:
+            w["start"], w["end"] = w["start"] * scale, w["end"] * scale
+    logs.add("voice", f"Video length {total:.0f} s kept within {low:.0f}-{high:.0f} s (voice x{factor:.2f})", level="info")
+    return total * scale, timings
+
+
 def narrate(lines: list, job_dir: Path, mood: str = ""):
     """Returns (total_seconds, per-line timing) and writes narration.wav."""
     s = config.settings()

@@ -97,9 +97,22 @@ def scene(line: dict) -> str:
             f"camera movement, natural motion, soft dramatic light, film look")
 
 
+# Modal's H100 is fast enough for a sharper picture and more steps than Kaggle's T4.
+MODAL_SIZES = {"ltx": {"9:16": (576, 1024), "16:9": (1024, 576), "1:1": (768, 768), "4:5": (640, 800)},
+               "wan": {"9:16": (480, 832), "16:9": (832, 480), "1:1": (624, 624), "4:5": (512, 640)}}
+
+
 def make_clips(job_id: str, lines: list, seconds: list, job_dir: Path, aspect: str = "9:16", on_progress=None,
-               model: str = "ltx") -> list:
-    """Returns one item per line, {file, kind: "video", source: "kaggle video"} or None where no clip came back."""
+               model: str = "ltx", gpu: str = "modal") -> list:
+    """Returns one item per line, {file, kind: "video", source} or None where no clip came back.
+    gpu: "modal" (fast H100 from Modal's free monthly credits, the default) or "kaggle" (free T4, slower, a queue)."""
+    if gpu != "kaggle":
+        try:
+            return _modal_clips(job_id, lines, seconds, job_dir, aspect, model)
+        except Exception as exc:  # no payment method on Modal, no token, Modal down...: Kaggle makes them instead
+            logs.add("video mode", f"Modal could not make the clips, using Kaggle instead: {exc}", level="warning", job=job_id)
+            if not available():
+                raise RuntimeError(f"Modal failed ({exc}) and Kaggle is not set up.")
     m = MODELS.get(model, MODELS["ltx"])
     width, height = m["sizes"].get(aspect, m["sizes"]["9:16"])
     clips = [{"n": i, "prompt": scene(ln)[:900], "frames": frames_for(sec, m["fps"])}
@@ -154,4 +167,30 @@ def make_clips(job_id: str, lines: list, seconds: list, job_dir: Path, aspect: s
             items.append(None)
     if not any(items):
         raise RuntimeError(f"Kaggle made no clips ({status or 'no status'}).")
+    return items
+
+
+def _modal_clips(job_id: str, lines: list, seconds: list, job_dir: Path, aspect: str, model: str) -> list:
+    from . import modal_app  # needs the modal package and MODAL_TOKEN_ID / MODAL_TOKEN_SECRET
+    m = MODELS.get(model, MODELS["ltx"])
+    width, height = MODAL_SIZES.get(model, MODAL_SIZES["ltx"]).get(aspect, (576, 1024))
+    clips = [{"n": i, "prompt": scene(ln)[:900], "frames": frames_for(sec, m["fps"])}
+             for i, (ln, sec) in enumerate(zip(lines, seconds)) if not ln.get("graphic")]
+    job = {"clips": clips, "width": width, "height": height, "steps": 40 if model == "ltx" else m["steps"],
+           "fps": m["fps"], "repo": m["repo"], "pipe": m["pipe"], "guidance": 3.0 if model == "ltx" else 5.0}
+    logs.add("video mode", f"{len(clips)} clips sent to Modal (H100): {m['name']}, {width}x{height}", job=job_id, level="info")
+    start = time.time()
+    made = dict(modal_app.run(job))
+    logs.add("video mode", f"Modal made {len(made)} of {len(clips)} clips in {int(time.time() - start) // 60} min",
+             job=job_id, level="info")
+    items = []
+    for i in range(len(lines)):
+        if made.get(i):
+            dst = job_dir / f"k{i}.mp4"
+            dst.write_bytes(made[i])
+            items.append({"file": dst.name, "kind": "video", "source": "modal video"})
+        else:
+            items.append(None)
+    if not any(items):
+        raise RuntimeError("Modal made no clips.")
     return items
