@@ -70,9 +70,11 @@ Pick the type from what the sentence itself is. If two could fit, choose the sim
      number or a bold claim from the video)",
     "highlight": "the ONE word of "words" to put in a bright box",
     "badge": "one emoji and 1-2 words in the spoken language that label the video, e.g. 🤯 सच, 🤫 रहस्य, 🔥 बड़ी खबर, 🙏 आस्था",
-    "scene": "in English, a picture made only for the thumbnail: ONE clear subject from the video, big and close, a
-     strong emotion (shock, awe, fear, curiosity) or a dramatic moment, bold contrasting colours, cinematic light,
-     simple background. Never real named people's faces, no text in the picture"}}
+    "subline": "5 to 8 words in the spoken language under the big words that tell what the video is about and make people curious, e.g. सूरज ढलते ही यहाँ कोई नहीं रुकता",
+    "scene": "in English, a detailed picture made only for the thumbnail that shows what the video is about at a glance:
+     ONE clear subject from the story, big and close, a strong emotion (shock, awe, fear, curiosity) or its most dramatic
+     moment, with one telling detail of the place or time, bold contrasting colours, cinematic light, simple background.
+     Never real named people's faces, no text in the picture"}}
 
 3. "tones": how the narrator says a sentence, one of: {", ".join(TONES)}. Only where the sentence clearly calls
    for it, at most half of them; the rest are spoken normally. The opening line is usually curious or mysterious.
@@ -97,6 +99,7 @@ Return JSON only: {{"mood": "...", "music_track": "...", "thumbnail": {{...}}, "
     if words:
         script["thumb"] = {"from": int(thumb["from"]) if str(thumb.get("from", "")).isdigit() else 0, "words": words,
                            "highlight": str(thumb.get("highlight") or "").strip(), "badge": str(thumb.get("badge") or "")[:24],
+                           "subline": " ".join(str(thumb.get("subline") or "").split()[:9]),
                            "scene": str(thumb.get("scene") or "")[:600]}
     for i, ln in enumerate(lines):
         ln.pop("graphic", None)

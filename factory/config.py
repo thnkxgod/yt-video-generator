@@ -31,7 +31,7 @@ DEFAULTS = {
     "video_model": "ltx",               # video mode's model: ltx (fast) | wan (better motion, slower)
     "video_gpu": "modal",               # video mode's GPU: modal (fast H100, free monthly credits) | kaggle (free T4)
     "video_per_day": 1,                 # video mode makes only the first 1-4 times of the day
-    "thumb_picture": "video",           # video: the thumbnail uses a picture of the video | made: one made for it
+    "thumb_picture": "made",            # made: a sharp picture made for the thumbnail | video: the video's own picture
     "language": "hi",
     "with_short": "off",                # on: after each video also make a short about it, with the same pictures
     "short_sec": 45,

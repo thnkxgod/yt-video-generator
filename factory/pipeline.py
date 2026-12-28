@@ -186,7 +186,8 @@ def render(job_id: str) -> None:
     (job_dir / "video.new.mp4").replace(job_dir / "video.mp4")
     store.update_job(job_id, has_motion=_moving(job_dir))  # what the video file really contains
     _say(job_id, 98, "Designing thumbnail")
-    _remotion(["still", "video/src/index.ts", "Thumbnail", str(job_dir / "thumb.jpg"), "--image-format=jpeg", *shared])
+    _remotion(["still", "video/src/index.ts", "Thumbnail", str(job_dir / "thumb.jpg"), "--image-format=jpeg",
+               "--jpeg-quality=95", *shared])
 
 
 def _finished(job: dict) -> str:
@@ -393,17 +394,19 @@ def _build(job_id: str) -> None:
     width, height = config.FRAMES[aspect]
     thumb = script.get("thumb") or {}
     thumb_image = ""
-    # a picture made only for the thumbnail: off by default (the owner liked the video's own picture better)
-    if thumb.get("scene") and not job.get("news") and config.settings().get("thumb_picture") == "made":
+    # a sharp picture made only for the thumbnail (FLUX.2 / Lucid Origin at the thumbnail's own shape), for every video,
+    # news too (the owner wants no real photos on thumbnails; the scene never shows real named people's faces);
+    # "video" in the setting uses the video's own picture instead
+    if thumb.get("scene") and config.settings().get("thumb_picture") != "video":
         _say(job_id, 96, "Making the thumbnail picture")
-        if visuals.thumbnail_picture(job_id, thumb["scene"], job_dir / "thumb_bg.jpg"):
+        if visuals.thumbnail_picture(job_id, thumb["scene"], job_dir / "thumb_bg.jpg", aspect):
             thumb_image = "thumb_bg.jpg"
     pictured = [i for i, sh in enumerate(shots) if sh["kind"] != "none" and not sh.get("graphic")]
     thumb_shot = thumb.get("from") if thumb.get("from") in pictured else (pictured[0] if pictured else 0)
     props = {"music": track, "musicMood": mood, "width": width, "height": height, "frames": total_frames, "shots": shots,
              "thumbnailText": thumb.get("words") or script.get("thumbnail_text") or job["topic"],
              "thumbHighlight": thumb.get("highlight", ""), "thumbBadge": thumb.get("badge", ""), "thumbShot": thumb_shot,
-             "thumbImage": thumb_image}
+             "thumbImage": thumb_image, "thumbSubline": thumb.get("subline", "")}
     (job_dir / "props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
 
     render(job_id)

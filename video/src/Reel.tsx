@@ -17,6 +17,7 @@ export type Props = { frames: number; shots: Shot[]; thumbnailText: string; widt
   music?: string; musicMood?: string;
   thumbHighlight?: string; thumbBadge?: string; thumbShot?: number; // the thumbnail's bright word, label and picture
   thumbImage?: string; // a picture made only for the thumbnail (content videos)
+  thumbSubline?: string; // a short line under the big words that says what the video is about
 };
 // A soft colour wash so that each mood also looks different.
 const TINTS: Record<string, string> = {
@@ -189,7 +190,7 @@ const BADGE: Record<string, string> = {
   mystery: "#7c3aed", facts: "#e11d48", energetic: "#ef4444", calm: "#0ea5a4", sad: "#2563eb", devotional: "#f97316",
 };
 
-export const Thumbnail: React.FC<Props> = ({ shots, thumbnailText, thumbHighlight = "", thumbBadge = "", thumbShot, thumbImage = "", musicMood = "" }) => {
+export const Thumbnail: React.FC<Props> = ({ shots, thumbnailText, thumbHighlight = "", thumbBadge = "", thumbShot, thumbImage = "", thumbSubline = "", musicMood = "" }) => {
   const picked = thumbShot !== undefined ? shots[thumbShot] : undefined;
   const shot = picked && picked.kind !== "none" && !picked.graphic ? picked : shots.find((s) => s.kind !== "none" && !s.graphic) ?? shots[0];
   const words = thumbnailText.split(" ").filter(Boolean);
@@ -206,7 +207,7 @@ export const Thumbnail: React.FC<Props> = ({ shots, thumbnailText, thumbHighligh
     <AbsoluteFill style={{ background: "#05030a", overflow: "hidden" }}>
       {thumbImage ? (
         <Img src={staticFile(thumbImage)} style={{ width: "100%", height: "100%", objectFit: "cover",
-          filter: "saturate(1.35) contrast(1.12) brightness(1.04)", scale: "1.06" }} />
+          filter: "saturate(1.18) contrast(1.06)" }} />
       ) : (
         <Freeze frame={15}>
           <Media shot={shot} still style={{ filter: "saturate(1.55) contrast(1.22) brightness(1.06)", scale: "1.14" }} />
@@ -239,6 +240,13 @@ export const Thumbnail: React.FC<Props> = ({ shots, thumbnailText, thumbHighligh
             </span>
           ),
         )}
+        {thumbSubline ? (
+          <div style={{ marginTop: 26 * unit, display: "inline-block", transform: "rotate(2deg)", fontSize: 54 * unit,
+            fontWeight: 800, lineHeight: 1.25, color: "#fff", background: "rgba(8,8,14,0.72)", padding: `${12 * unit}px ${28 * unit}px`,
+            borderRadius: 16 * unit, borderLeft: `${10 * unit}px solid ${accent}`, boxShadow: `0 ${10 * unit}px ${30 * unit}px rgba(0,0,0,0.5)` }}>
+            {thumbSubline}
+          </div>
+        ) : null}
       </div>
     </AbsoluteFill>
   );

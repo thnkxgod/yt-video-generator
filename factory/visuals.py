@@ -151,23 +151,70 @@ def fetch_one(job_id: str, line: dict, path: Path):
 
 
 THUMB_STYLE = ("YouTube thumbnail photo, eye-catching, hyper detailed, vivid saturated colours, strong contrast, dramatic "
-               "cinematic lighting, sharp focus on the subject, subject big in the middle of the frame, clean uncluttered "
-               "background, no text, no letters, no watermark")
+               "cinematic lighting, sharp focus on the subject, the main subject big in the upper two thirds of the frame "
+               "looking at the viewer or caught in a dramatic moment, a darker calmer lower third (the title goes there), "
+               "clean uncluttered background, professional photography, 8k detail, no text, no letters, no watermark")
 
 
-def thumbnail_picture(job_id: str, scene: str, path: Path) -> bool:
-    """A picture made only for the thumbnail (AI image models only, never stock). False when none could be made."""
+# The thumbnail's own picture: made at the thumbnail's shape (no cropping) by the sharpest image models first.
+THUMB_MODELS = [("@cf/black-forest-labs/flux-2-klein-9b", "form", {}),
+                ("@cf/leonardo/lucid-origin", "json", {"steps": 30}),
+                ("@cf/black-forest-labs/flux-2-dev", "form", {"steps": "25"})]
+
+
+def thumbnail_picture(job_id: str, scene: str, path: Path, aspect: str = "9:16") -> bool:
+    """A sharp picture made only for the thumbnail, at its own shape, then sharpened and sized to 1080 wide.
+    False when none could be made (the video's own picture is used then)."""
     if not scene.strip():
         return False
     prompt = f"{scene.strip()}. {MODEST}. {THUMB_STYLE}"
-    for provider in (_cloudflare, _fal):
+    width, height = {"16:9": (1344, 768), "1:1": (1024, 1024), "4:5": (896, 1120)}.get(aspect, (768, 1344))
+    for model, kind, extra in THUMB_MODELS:
+        body = {"prompt": prompt[:2000], "width": width, "height": height, **extra}
         try:
-            if provider(job_id, {"aspect": "9:16"}, prompt, path) and path.is_file():
+            res = keys.rotate("cloudflare", lambda a: requests.post(
+                f"https://api.cloudflare.com/client/v4/accounts/{a['CLOUDFLARE_ACCOUNT_ID']}/ai/run/{model}",
+                headers={"Authorization": f"Bearer {a['CLOUDFLARE_API_TOKEN']}"}, timeout=180,
+                **({"files": {k: (None, str(v)) for k, v in body.items()}} if kind == "form" else {"json": body})))
+        except requests.RequestException:
+            res = None
+        if res is None or not res.ok:
+            logs.add("pictures", f"Thumbnail picture: {model} returned {getattr(res, 'status_code', 'nothing')}",
+                     getattr(res, "text", "")[:400], level="warning")
+            continue
+        try:
+            data = res.content if res.headers.get("content-type", "").startswith("image/") \
+                else base64.b64decode(res.json()["result"]["image"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        if _save(path, data) and _finish_thumb(path, aspect):
+            return True
+    for provider in (_cloudflare, _fal):  # the older models, square, as a last try
+        try:
+            if provider(job_id, {"aspect": aspect}, prompt, path) and path.is_file() and _finish_thumb(path, aspect):
                 return True
         except (requests.RequestException, KeyError, ValueError):
             pass
     path.unlink(missing_ok=True)
     return False
+
+
+def _finish_thumb(path: Path, aspect: str) -> bool:
+    """Crops to the thumbnail's shape if needed, sizes it to 1080 wide with a high quality filter and sharpens it."""
+    try:
+        from PIL import Image, ImageEnhance, ImageFilter
+        im = Image.open(path).convert("RGB")
+        w, h = {"16:9": (1920, 1080), "1:1": (1080, 1080), "4:5": (1080, 1350)}.get(aspect, (1080, 1920))
+        scale = max(w / im.width, h / im.height)
+        im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+        left, top = (im.width - w) // 2, (im.height - h) // 3  # keep a little more of the top, where faces are
+        im = im.crop((left, top, left + w, top + h))
+        im = im.filter(ImageFilter.UnsharpMask(radius=2, percent=90, threshold=2))
+        im = ImageEnhance.Contrast(im).enhance(1.05)
+        im.save(path, "JPEG", quality=95)
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 def _line_key(line: dict) -> str:
