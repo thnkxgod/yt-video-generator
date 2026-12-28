@@ -132,15 +132,36 @@ def upload(video: Path, thumbnail: Path, meta: dict, publish_at: float = 0.0, ca
         raise RuntimeError(f"Upload failed: {done.text[:300]}")
     video_id = done.json()["id"]
     if thumbnail.is_file():  # needs a phone-verified channel; failure is not fatal
+        set_thumbnail(video_id, thumbnail)
+    return video_id
+
+
+def set_thumbnail(video_id: str, thumbnail: Path, wait: float = 600) -> bool:
+    """Sets the designed thumbnail. For Shorts YouTube asks to do it only once the video has finished processing
+    (set earlier, it is kept only for some places while Shorts show a frame of the video), so it waits for that."""
+    start = time.time()
+    while time.time() - start < wait:
+        try:
+            item = (requests.get("https://www.googleapis.com/youtube/v3/videos", headers=_headers(), timeout=30,
+                                 params={"part": "processingDetails", "id": video_id}).json().get("items") or [{}])[0]
+            state = (item.get("processingDetails") or {}).get("processingStatus")
+        except (requests.RequestException, ValueError):
+            state = None
+        if state in ("succeeded", "failed", "terminated"):
+            break
+        time.sleep(20)
+    for attempt in range(2):
         try:
             res = requests.post(f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={video_id}",
                                 headers={**_headers(), "Content-Type": "image/jpeg"}, data=thumbnail.read_bytes(), timeout=60)
-            if not res.ok:
-                logs.add("upload youtube", f"YouTube did not take the thumbnail ({res.status_code})", res.text[:400],
-                         level="warning")
+            if res.ok:
+                return True
+            logs.add("upload youtube", f"YouTube did not take the thumbnail ({res.status_code})", res.text[:400],
+                     level="warning")
         except requests.RequestException as exc:
             logs.add("upload youtube", f"The thumbnail could not be sent: {exc}", level="warning")
-    return video_id
+        time.sleep(30)
+    return False
 
 
 def trending(niche: str) -> list:
