@@ -337,10 +337,12 @@ def _build(job_id: str) -> None:
                 pictures = [None] * len(missing)
             for i, item in zip(missing, pictures):
                 media[i] = item
+        # every empty line (also a graphic line, whose animation is drawn over a picture) borrows the nearest clip
         clips = [i for i, m in enumerate(media) if m]
-        for i in [i for i, m in enumerate(media) if m is None and not script["lines"][i].get("graphic")]:
-            if clips:
-                media[i] = dict(media[min(clips, key=lambda c: abs(c - i))])
+        if not clips:
+            raise RuntimeError("Video mode made no clips and no pictures.")
+        for i in [i for i, m in enumerate(media) if m is None]:
+            media[i] = dict(media[min(clips, key=lambda c: abs(c - i))])
     else:
         _say(job_id, 10, "Recording voice & creating visuals")
         with ThreadPoolExecutor(max_workers=2) as pool:
