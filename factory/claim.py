@@ -28,6 +28,8 @@ MAX_LEAD_MIN = 300
 
 
 def video_mode() -> bool:
+    if os.environ.get("VIDEO_MODE_FEATURE", "").strip().lower() != "on":  # the feature is switched off for now
+        return False
     return os.environ.get("AUTO_VISUAL_MODE", "").strip() == "video"
 
 

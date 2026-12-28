@@ -139,6 +139,8 @@ def _number(text, default: int, low: int, high: int) -> int:
 
 MAX_CATEGORIES = 20
 LENGTHS = [30, 40, 50, 60, 75, 90, 105, 120]  # seconds, up to 2 minutes
+# Video mode is built but switched off for now: its options show only with VIDEO_MODE_FEATURE=on (on Render)
+VIDEO_ON = os.environ.get("VIDEO_MODE_FEATURE", "").strip().lower() == "on"
 # Video mode: AI video clips made on Kaggle's free GPU (about 30 hours a week, about an hour per video)
 VIDEO_MODELS = {"ltx": ("LTX-Video", "Fast. Good for most stories."),
                 "wan": ("Wan 2.1", "Smoother, more natural motion, but slower.")}
@@ -495,10 +497,11 @@ def save_settings():
             _set_variable("AUTO_NEWS_KEEP_DAYS", str(keep))
             _set_variable("AUTO_NEWS_WHEN", when)
             _set_variable("AUTO_VIDEO_SECONDS", str(length))
-            _set_variable("AUTO_VISUAL_MODE", make)
-            _set_variable("AUTO_VIDEO_MODEL", model)
-            _set_variable("AUTO_VIDEO_PER_DAY", str(per_day))
-            _set_variable("AUTO_VIDEO_GPU", gpu)
+            if VIDEO_ON:  # video mode is switched off: its variables are left alone
+                _set_variable("AUTO_VISUAL_MODE", make)
+                _set_variable("AUTO_VIDEO_MODEL", model)
+                _set_variable("AUTO_VIDEO_PER_DAY", str(per_day))
+                _set_variable("AUTO_VIDEO_GPU", gpu)
             with _lock:
                 _cache["at"] = 0  # the next page shows the new schedule
             return redirect("/settings?saved=1", 303)
@@ -576,7 +579,7 @@ def _page(tab: str, body: str, title: str, **ctx):
     if waiting is None:
         waiting = len(pending()) if TOKEN else 0
     return render_template_string(LAYOUT.replace("%%BODY%%", body), tab=tab, title=title, d=d, when=_when, safe=_safe,
-                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, VIDEO_MODELS=VIDEO_MODELS, VIDEO_GPUS=VIDEO_GPUS, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
+                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, VIDEO_MODELS=VIDEO_MODELS, VIDEO_GPUS=VIDEO_GPUS, VIDEO_ON=VIDEO_ON, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
 
 
 @app.get("/")
@@ -785,7 +788,7 @@ def create_video():
     job = {"topic": topic, "kind": "news" if request.form.get("kind") == "news" else "content",
            "instructions": str(request.form.get("instructions") or "")[:3000], "upload_at": upload_at,
            "duration": _number(request.form.get("length"), 60, 30, 120),
-           "visual": "video" if request.form.get("visual") == "video" else "photo",
+           "visual": "video" if VIDEO_ON and request.form.get("visual") == "video" else "photo",
            "video_model": request.form.get("video_model") if request.form.get("video_model") in VIDEO_MODELS else "ltx",
            "video_gpu": "kaggle" if request.form.get("video_gpu") == "kaggle" else "modal"}
     if request.form.get("where") == "private":
@@ -905,6 +908,7 @@ SETTINGS_BODY = """
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg> How long each video is</h2>
   <p class="mute">From 30 seconds to 2 minutes. Longer videos take a little longer to make.</p>
   <select name="length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == s.length %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if s.length not in LENGTHS %}<option value="{{ s.length }}" selected>{{ length_label(s.length) }}</option>{% endif %}</select>
+  {% if VIDEO_ON %}
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg> How the videos are made</h2>
   <label class="opt"><input type="radio" name="make" value="photo" {% if s.make != 'video' %}checked{% endif %}>
     <span><b>Photo mode</b><br><span class="mute">AI pictures with smooth motion. Fast, all your times every day.</span></span></label>
@@ -916,6 +920,7 @@ SETTINGS_BODY = """
     <label>Video model <select name="model">{% for k, v in VIDEO_MODELS.items() %}<option value="{{ k }}" {% if s.model == k %}selected{% endif %}>{{ v[0] }}: {{ v[1] }}</option>{% endfor %}</select></label>
     <label>Videos a day in video mode <select name="per_day">{% for n in [1, 2, 3] %}<option value="{{ n }}" {% if s.per_day == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
   </div>
+  {% endif %}
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> What the videos are about</h2>
   <label class="opt"><input type="radio" name="mode" value="random" {% if s.mode != 'categories' %}checked{% endif %} onchange="mode()">
     <span><b>Any top news</b><br><span class="mute">The biggest news in India right now, on any subject.</span></span></label>
@@ -1105,9 +1110,11 @@ CREATE = """
   <label class="opt"><input type="radio" name="kind" value="news"><span><b>Latest news</b><br><span class="mute">What happened in the last few days, with news photos.</span></span></label>
   <h2 style="margin-top:16px">How long?</h2>
   <select name="length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == 60 %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}</select>
+  {% if VIDEO_ON %}
   <h2 style="margin-top:16px">Made with</h2>
   <label class="opt"><input type="radio" name="visual" value="photo" checked><span><b>Photo mode</b><br><span class="mute">AI pictures with motion (about 25 minutes).</span></span></label>
   <label class="opt"><input type="radio" name="visual" value="video"><span><b>Video mode</b> <select name="video_model" style="margin-left:6px">{% for k, v in VIDEO_MODELS.items() %}<option value="{{ k }}">{{ v[0] }}</option>{% endfor %}</select> on <select name="video_gpu">{% for k, v in VIDEO_GPUS.items() %}<option value="{{ k }}">{{ v[0] }}</option>{% endfor %}</select><br><span class="mute">Real AI video clips: about 15 minutes on Modal, 1 to 1.5 hours on Kaggle. 1:00 to 1:10 long.</span></span></label>
+  {% endif %}
   <h2 style="margin-top:16px">Where?</h2>
   <label class="opt"><input type="radio" name="where" value="all" checked><span><b>YouTube, Facebook and Instagram</b>, public</span></label>
   <label class="opt"><input type="radio" name="where" value="private"><span><b>Only YouTube, private</b><br><span class="mute">To watch it yourself first in YouTube Studio.</span></span></label>

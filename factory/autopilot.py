@@ -570,7 +570,7 @@ def run_custom(rid: str, spec: dict) -> dict:
         store.update_job(job_id, instructions=str(spec.get("instructions") or "")[:6000], aspect=s["aspect"],
                          duration=int(spec.get("duration") or s["duration_sec"]), with_short=False, motion=False,
                          news=news_kind, auto=True, auto_slot_at=at,
-                         video_mode=(spec.get("visual") or s.get("make_mode")) == "video",
+                         video_mode=config.video_mode_on() and (spec.get("visual") or s.get("make_mode")) == "video",
                          video_model=str(spec.get("video_model") or s.get("video_model") or "ltx"),
                          video_gpu=str(spec.get("video_gpu") or s.get("video_gpu") or "modal"))
         store.update_job(job_id, started=time.time())

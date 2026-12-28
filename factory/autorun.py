@@ -44,7 +44,7 @@ def setup() -> None:
             changes["duration_sec"] = seconds
     except ValueError:
         pass
-    changes["make_mode"] = "video" if os.environ.get("AUTO_VISUAL_MODE", "").strip() == "video" else "photo"
+    changes["make_mode"] = "video" if (config.video_mode_on() and os.environ.get("AUTO_VISUAL_MODE", "").strip() == "video") else "photo"
     changes["video_model"] = os.environ.get("AUTO_VIDEO_MODEL", "").strip() or "ltx"
     changes["video_gpu"] = "kaggle" if os.environ.get("AUTO_VIDEO_GPU", "").strip() == "kaggle" else "modal"
     try:

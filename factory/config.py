@@ -27,6 +27,7 @@ DEFAULTS = {
     "motion": "off",                    # on: pictures move with depth (made on this PC, takes longer)
     "music": "auto",                    # auto | devotional | mystery | energetic | calm | sad | off
     "make_mode": "photo",               # photo: made pictures with motion | video: AI video clips (Kaggle GPU)
+                                        # video mode is switched off unless VIDEO_MODE_FEATURE=on (see video_mode_on)
     "video_model": "ltx",               # video mode's model: ltx (fast) | wan (better motion, slower)
     "video_gpu": "modal",               # video mode's GPU: modal (fast H100, free monthly credits) | kaggle (free T4)
     "video_per_day": 1,                 # video mode makes only the first 1-4 times of the day
@@ -101,6 +102,11 @@ def settings() -> dict:
         out["voice_engine"] = DEFAULTS["voice_engine"]
     out.update(getattr(_local, "values", {}))
     return out
+
+
+def video_mode_on() -> bool:
+    """Video mode (AI video clips) is built but switched off for now; VIDEO_MODE_FEATURE=on brings it back."""
+    return os.environ.get("VIDEO_MODE_FEATURE", "").strip().lower() == "on"
 
 
 def save_settings(changes: dict) -> None:
