@@ -75,7 +75,7 @@ def _sharpen(path: Path) -> bool:
         if im.width < 1500:
             im = im.resize((im.width * 3 // 2, im.height * 3 // 2), Image.LANCZOS)
         im.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=3)).save(path, "JPEG", quality=93)
-    except (OSError, ValueError):
+    except (OSError, ValueError, ImportError):
         pass
     return True
 
@@ -143,7 +143,7 @@ def _free_picture(prompt: str, path: Path, aspect: str) -> bool:
                     from PIL import Image
                     im = Image.open(path).convert("RGB")
                     im.crop((0, 0, im.width, int(im.height * 0.94))).save(path, "JPEG", quality=93)  # the corner mark
-                except (OSError, ValueError):
+                except (OSError, ValueError, ImportError):
                     pass
                 return True
         except requests.RequestException:
@@ -240,7 +240,7 @@ def _finish_thumb(path: Path, aspect: str) -> bool:
         im = ImageEnhance.Contrast(im).enhance(1.05)
         im.save(path, "JPEG", quality=95)
         return True
-    except (OSError, ValueError):
+    except (OSError, ValueError, ImportError):
         return False
 
 
@@ -257,7 +257,7 @@ def fetch_all(job_id: str, script: dict, job_dir: Path, progress, aspect: str = 
     record = job_dir / "pictures.json"  # pictures already made, so Retry does not pay for them again
     try:
         made = json.loads(record.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, ImportError):
         made = {}
     lock = threading.Lock()
     done = [0]

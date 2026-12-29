@@ -1,6 +1,7 @@
 flask>=3.0
 requests>=2.31
 numpy>=1.24
+Pillow>=10.0  # sharpens and crops the AI pictures and thumbnails
 supertonic>=1.3
 onnxruntime>=1.17
 kaggle>=1.8  # video mode: AI clips on Kaggle's free GPU
