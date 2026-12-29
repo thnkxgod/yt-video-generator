@@ -315,6 +315,8 @@ LINE_JSON = """{
     "mood": "embers|snow|rain|petals|coins|hearts|stars|sparkles|dust|smoke|rays|lightning|confetti|bubbles|leaves|fireflies|bokeh|meteors|fireworks (celebration)|sand (desert, old history)|notes (music)|tech (computers)"
  }"""
 
+SUBSCRIBE = {"hi": 'for example "ऐसी ही और कहानियों के लिए चैनल को अभी सब्सक्राइब कर लीजिए।"',
+             "en": 'for example "Subscribe now for more stories like this." - in English, never Hindi'}
 SPOKEN = {"hi": "everyday spoken Hindi with the common English words people mix in: Hindi in Devanagari, English words in English letters", "en": "conversational English"}
 
 
@@ -771,8 +773,8 @@ What keeps viewers watching:
   so nothing important is missing and nothing jumps.
 - End with exactly two lines: first ONE strong, specific question about this story that makes viewers want to answer
   in the comments (a choice, a guess or their own experience; never "are you ready?"), then ONE short warm line
-  asking them to subscribe for more such stories (in Hindi for example "ऐसी ही और कहानियों के लिए चैनल को अभी
-  सब्सक्राइब कर लीजिए।"). No other goodbye or summary.
+  asking them to subscribe for more such stories, in the video's language ({SUBSCRIBE.get(s["language"], SUBSCRIBE["en"])}).
+  No other goodbye or summary.
 
 {_idea_text(idea)}
 - Accuracy comes before drama. Use the widely known, mainstream version of a story or fact. Never invent events,

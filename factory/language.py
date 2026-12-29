@@ -55,14 +55,19 @@ def rule(language: str) -> str:
                 "Never write Hindi words in English letters. No digits anywhere: write every number "
                 "as Hindi words (2 -> दो, 2030 -> दो हज़ार तीस, 50% -> पचास प्रतिशत). "
                 "Only \"show\", \"stock\", \"mood\" and \"tags\" are fully English.")
-    return ("LANGUAGE (strict): \"say\", \"keyword\", \"title\", \"thumbnail_text\" and \"description\" are English only. "
-            "No Devanagari or any other script.")
+    return ("LANGUAGE (strict): \"say\", \"keyword\", \"title\", \"thumbnail_text\" and \"description\" are English only, "
+            "for a worldwide English audience, from the first line to the last (the question and the subscribe line too). "
+            "No Devanagari or any other script, and no Hindi or Hinglish words in English letters either.")
+
+
+HINGLISH = r"\b(?:hai|hain|ke|ki|ko|kar|karo|kijiye|lijiye|aur|bhi|yeh|ye|kya|nahi|nahin|liye|aisi|kahaniyon|dosto|zaroor|abhi)\b"
 
 
 def is_clean(text: str, language: str) -> bool:
     text = str(text)
     if language != "hi":
-        return not re.search(r"[ऀ-ॿ]", text)
+        # Devanagari, or Hindi typed in English letters ("channel ko subscribe kar lijiye")
+        return not (re.search(r"[ऀ-ॿ]", text) or len(re.findall(HINGLISH, text, re.I)) >= 2)
     # English words are welcome in Hindi, but a whole English or Roman sentence is not
     all_english = len(text.split()) > 3 and not re.search(r"[ऀ-ॿ]", text)
     return not (all_english or re.search(r"[0-9०-९%₹&$]", text))
