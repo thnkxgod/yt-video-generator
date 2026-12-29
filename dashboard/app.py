@@ -1441,7 +1441,7 @@ CREATE = """
   <label class="opt"><input type="radio" name="kind" value="news"><span><b>Latest news</b><br><span class="mute">What happened in the last few days, with news photos.</span></span></label>
   <h2 style="margin-top:16px">Language</h2>
   <label class="opt"><input type="radio" name="lang" value="hi" checked><span><b>Hindi</b><br><span class="mute">Main channel, Facebook and Instagram.</span></span></label>
-  <label class="opt"><input type="radio" name="lang" value="en"><span><b>English</b><br><span class="mute">Everything in English, only on the English YouTube channel (Curious With Why Global).</span></span></label>
+  <label class="opt"><input type="radio" name="lang" value="en"><span><b>English</b><br><span class="mute">Everything in English, on the English channel (Curious With Why Global), and the English Facebook Page and Instagram once they are connected.</span></span></label>
   <h2 style="margin-top:16px">Shape</h2>
   <label class="opt"><input type="radio" name="shape" value="9:16" checked><span><b>Portrait (9:16)</b><br><span class="mute">Standing video: YouTube Short, Instagram and Facebook Reel.</span></span></label>
   <label class="opt"><input type="radio" name="shape" value="16:9"><span><b>Landscape (16:9)</b><br><span class="mute">Wide video: a normal YouTube video (Instagram shows it with bars).</span></span></label>

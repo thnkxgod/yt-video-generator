@@ -30,13 +30,16 @@ FIELDS = {"facebook": ("FACEBOOK_PAGE_ID", "FACEBOOK_PAGE_TOKEN"),
           "instagram": ("INSTAGRAM_ACCOUNT_ID", "INSTAGRAM_ACCESS_TOKEN")}
 
 
+SUFFIX = ""  # "_en": this run's video is English, so it goes to the English Page and Instagram account
+
+
 def connected(platform: str) -> bool:
-    return bool(keys.first(platform).get(FIELDS[platform][0]))
+    return bool(keys.first(platform + SUFFIX).get(FIELDS[platform][0]))
 
 
 def _account(platform: str) -> tuple:
     """(id, token) of the Page or Instagram account to post to."""
-    account = keys.first(platform)
+    account = keys.first(platform + SUFFIX)
     target, token = (account.get(f, "").strip() for f in FIELDS[platform])
     if not (target and token):
         raise RuntimeError(f"{platform.title()} is not connected. Add its ID and token in Settings, under API keys.")

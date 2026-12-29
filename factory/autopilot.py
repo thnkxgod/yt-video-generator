@@ -65,15 +65,15 @@ def use_language(lang: str) -> None:
         return
     config.save_settings({"language": "en"})
     youtube.TOKEN_FILE = config.DATA / EN_TOKEN
+    social.SUFFIX = "_en"  # the English Facebook Page and Instagram account, once they are connected
 
 
 def platforms(record: dict) -> list:
-    """Where this video goes: English videos only to the English YouTube channel (no English Facebook or Instagram yet)."""
+    """Where this video goes. English videos go to the English channel, Page and Instagram account (use_language
+    switched to them), and only to those that are connected."""
     found = [p for p, ok in pipeline.connected().items() if ok]
-    if record.get("lang") == "en":
-        if not youtube.connected():
-            raise RuntimeError("The English YouTube channel is not connected (secret YOUTUBE_TOKEN_EN_B64).")
-        return ["youtube"]
+    if record.get("lang") == "en" and "youtube" not in found:
+        raise RuntimeError("The English YouTube channel is not connected (secret YOUTUBE_TOKEN_EN_B64).")
     return found
 
 
