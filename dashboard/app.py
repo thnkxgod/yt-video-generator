@@ -125,6 +125,7 @@ def settings() -> dict:
             "keep": _number(_variable("AUTO_NEWS_KEEP_DAYS"), 3, 1, 7),
             "length": _number(_variable("AUTO_VIDEO_SECONDS"), DEFAULT_LENGTH, 30, 180),
             "formats": parse_formats(_variable("AUTO_SLOT_FORMATS")),
+            "posts": parse_post_times(_variable("AUTO_POST_TIMES")),
             "when": (_variable("AUTO_NEWS_WHEN") or "recent") if (_variable("AUTO_NEWS_WHEN") or "recent") in NEWS_WHEN else "recent",
             "make": "video" if _variable("AUTO_VISUAL_MODE") == "video" else "photo",
             "model": _variable("AUTO_VIDEO_MODEL") if _variable("AUTO_VIDEO_MODEL") in VIDEO_MODELS else "ltx",
@@ -143,6 +144,17 @@ def _number(text, default: int, low: int, high: int) -> int:
 MAX_CATEGORIES = 20
 LENGTHS = [30, 40, 50, 60, 75, 90, 105, 120, 150, 180]  # seconds, up to 3 minutes
 SHAPES = {"9:16": "Portrait (9:16)", "16:9": "Landscape (16:9)"}
+POST_KINDS = {"fact": "Unknown fact", "latest": "Latest & upcoming"}
+
+
+def parse_post_times(text: str) -> list:
+    """[("07:00", "fact")] from the AUTO_POST_TIMES variable ("07:00=fact,08:30=latest")."""
+    out = {}
+    for part in re.split(r"[,\s]+", str(text or "")):
+        found = re.fullmatch(r"(\d{1,2})[:.](\d{2})=(fact|latest)", part.strip())
+        if found and int(found[1]) < 24 and int(found[2]) < 60:
+            out[f"{int(found[1]):02d}:{found[2]}"] = found[3]
+    return sorted(out.items())
 
 
 def parse_formats(text: str) -> dict:
@@ -480,6 +492,11 @@ def save_settings():
         for hhmm in parse_times(t):
             formats[hhmm] = (shape if shape in SHAPES else "9:16", _number(sec, DEFAULT_LENGTH, 30, 180))
     times = sorted(formats)
+    post_times = {}
+    for t, kind in zip(request.form.getlist("post_time"), request.form.getlist("post_kind")):
+        for hhmm in parse_times(t):
+            post_times[hhmm] = kind if kind in POST_KINDS else "fact"
+    post_times = sorted(post_times.items())[:6]
     mode = request.form.get("mode") if request.form.get("mode") in ("categories", "content") else "random"
     cats = clean_categories(request.form.get("categories"))
     content = clean_categories(request.form.get("content"))
@@ -516,6 +533,7 @@ def save_settings():
             _set_variable("AUTO_NEWS_KEEP_DAYS", str(keep))
             _set_variable("AUTO_NEWS_WHEN", when)
             _set_variable("AUTO_VIDEO_SECONDS", str(length))
+            _set_variable("AUTO_POST_TIMES", ",".join(f"{t}={k}" for t, k in post_times))
             _set_variable("AUTO_SLOT_FORMATS", ",".join(f"{t}={a}/{n}" for t, (a, n) in sorted(formats.items())))
             if VIDEO_ON:  # video mode is switched off: its variables are left alone
                 _set_variable("AUTO_VISUAL_MODE", make)
@@ -527,7 +545,7 @@ def save_settings():
             return redirect("/settings?saved=1", 303)
         except (RuntimeError, requests.RequestException) as exc:
             error = str(exc)
-    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "formats": formats, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length, "make": make, "model": model, "per_day": per_day, "gpu": gpu,
+    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "formats": formats, "posts": post_times, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length, "make": make, "model": model, "per_day": per_day, "gpu": gpu,
                  "lead": lead, "keep": keep, "editable": bool(TOKEN), "read_ok": True},
                  saved="", error=error, max_times=MAX_TIMES, cleaned=""), 400
 
@@ -599,7 +617,7 @@ def _page(tab: str, body: str, title: str, **ctx):
     if waiting is None:
         waiting = len(pending()) if TOKEN else 0
     return render_template_string(LAYOUT.replace("%%BODY%%", body), tab=tab, title=title, d=d, when=_when, safe=_safe,
-                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, SHAPES=SHAPES, VIDEO_MODELS=VIDEO_MODELS, VIDEO_GPUS=VIDEO_GPUS, VIDEO_ON=VIDEO_ON, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
+                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, SHAPES=SHAPES, POST_KINDS=POST_KINDS, VIDEO_MODELS=VIDEO_MODELS, VIDEO_GPUS=VIDEO_GPUS, VIDEO_ON=VIDEO_ON, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
 
 
 @app.get("/")
@@ -821,6 +839,146 @@ def music_delete(aid: int):
         notes.get("tracks", {}).get(cat, {}).pop(file, None)
         _save_music_notes(rel, _music_assets(rel), notes)
     return redirect("/music?msg=" + requests.utils.quote(f"Removed: {a['name'].split('__', 1)[-1]}"), 303)
+
+
+# ---- photo posts (factory/posts.py): made by the "post" job of the workflow ------------------------------------
+
+POST_TAG = "pending-posts"
+
+
+def _post_records(limit: int = 12) -> list:
+    res = _api("GET", "/contents/posts", params={"ref": "autopilot-data"})
+    files = sorted((f for f in (res.json() if res.ok else []) if f.get("name", "").endswith(".json")),
+                   key=lambda f: f["name"].replace("custom-", ""), reverse=True)[:limit]
+    out = []
+    for f in files:
+        r = requests.get(f["download_url"], headers={"Authorization": f"Bearer {TOKEN}"}, timeout=20)
+        try:
+            out.append(r.json())
+        except ValueError:
+            pass
+    return sorted(out, key=lambda r: r.get("posted") or r.get("made") or r.get("at") or 0, reverse=True)
+
+
+def _waiting_posts() -> list:
+    rels = _api("GET", "/releases", params={"per_page": 100})
+    rel = next((r for r in (rels.json() if rels.ok else []) if r.get("tag_name") == POST_TAG), None)
+    assets = _api("GET", f"/releases/{rel['id']}/assets", params={"per_page": 100}).json() if rel else []
+    by = {}
+    for a in assets if isinstance(assets, list) else []:
+        rid, _, ext = a["name"].rpartition(".")
+        by.setdefault(rid, {})[ext] = a
+    out = []
+    for rid, g in by.items():
+        if "jpg" in g and "json" in g:
+            meta = _api("GET", f"/releases/assets/{g['json']['id']}", headers={"Accept": "application/octet-stream"})
+            try:
+                info = meta.json()
+            except ValueError:
+                info = {}
+            out.append({"id": rid, "image": g["jpg"]["id"], "assets": [g["jpg"]["id"], g["json"]["id"]],
+                        "topic": info.get("topic", ""), "caption": info.get("caption", ""), "kind": info.get("kind", "")})
+    return sorted(out, key=lambda w: w["id"], reverse=True)
+
+
+def _upcoming_posts(records: list) -> list:
+    from datetime import timedelta as _td
+    now = time.time()
+    status = {str(r.get("id")): r.get("status") for r in records}
+    out = []
+    for hhmm, kind in parse_post_times(_variable("AUTO_POST_TIMES")):
+        hour, minute = (int(x) for x in hhmm.split(":"))
+        day = datetime.fromtimestamp(now, IST).replace(hour=hour, minute=minute, second=0, microsecond=0)
+        for d in (0, 1):
+            at = (day + _td(days=d)).timestamp()
+            if now - 600 < at < now + 86400 + 600:
+                rid = str(int(at))
+                out.append({"id": rid, "at": at, "kind": kind, "status": status.get(rid, "")})
+    return sorted(out, key=lambda u: u["at"])[:6]
+
+
+@app.get("/posts")
+def posts_page():
+    records, waiting, upcoming, error = [], [], [], ""
+    if not TOKEN:
+        error = "Add a GITHUB_TOKEN on Render so the dashboard can show the posts."
+    else:
+        try:
+            records = _post_records()
+            waiting = _waiting_posts()
+            upcoming = _upcoming_posts(records)
+        except requests.RequestException as exc:
+            error = f"GitHub did not answer: {exc}"
+    return _page("posts", POSTS, "Posts", records=records, waiting=waiting, upcoming=upcoming, error=error,
+                 msg=request.args.get("msg", ""), kinds=POST_KINDS)
+
+
+@app.post("/posts/create")
+def posts_create():
+    if not _same_site():
+        return Response("Refused: the request did not come from this dashboard.", 403)
+    job = {"topic": " ".join(str(request.form.get("topic") or "").split())[:200],
+           "kind": request.form.get("kind") if request.form.get("kind") in POST_KINDS else "fact",
+           "publish": "now" if request.form.get("publish") == "now" else "keep"}
+    rid = f"custom-{int(time.time())}"
+    res = _api("POST", f"/actions/workflows/{WORKFLOW}/dispatches",
+               json={"ref": "main", "inputs": {"slot": f"post:custom:{rid}", "mode": "upload", "job": json.dumps(job, ensure_ascii=False)}})
+    if res.status_code != 204:
+        return redirect(f"/posts?msg={requests.utils.quote(f'GitHub did not start it ({res.status_code}).')}", 303)
+    msg = ("Started: the post goes on Facebook and Instagram in about 5 minutes." if job["publish"] == "now"
+           else "Started: the post appears below under Waiting in about 5 minutes. Look at it, then press Post.")
+    return redirect("/posts?msg=" + requests.utils.quote(msg), 303)
+
+
+@app.post("/posts/publish/<rid>")
+def posts_publish(rid: str):
+    if not _same_site() or not re.fullmatch(r"[\w-]{1,40}", rid):
+        return Response("Refused.", 403)
+    res = _api("POST", f"/actions/workflows/{WORKFLOW}/dispatches",
+               json={"ref": "main", "inputs": {"slot": f"post:publish:{rid}", "mode": "upload", "job": ""}})
+    msg = "Posting: it is on Facebook and Instagram in about 3 minutes." if res.status_code == 204 else f"GitHub did not start it ({res.status_code})."
+    return redirect("/posts?msg=" + requests.utils.quote(msg), 303)
+
+
+@app.post("/posts/delete/<rid>")
+def posts_delete(rid: str):
+    if not _same_site():
+        return Response("Refused.", 403)
+    for w in _waiting_posts():
+        if w["id"] == rid:
+            for aid in w["assets"]:
+                _api("DELETE", f"/releases/assets/{aid}")
+    return redirect("/posts?msg=" + requests.utils.quote("Deleted that waiting post."), 303)
+
+
+@app.get("/posts/image/<int:aid>")
+def posts_image(aid: int):
+    res = requests.get(f"https://api.github.com/repos/{REPO}/releases/assets/{aid}", timeout=60,
+                       headers={"Authorization": f"Bearer {TOKEN}", "Accept": "application/octet-stream"})
+    if not res.ok:
+        return Response("Not found", 404)
+    return Response(res.content, mimetype="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.post("/posts/skip/<rid>")
+def posts_skip(rid: str):
+    """Skips (or brings back) one coming post time."""
+    if not _same_site() or not rid.isdigit():
+        return Response("Refused.", 403)
+    import base64 as b64
+    path = f"/contents/posts/{rid}.json"
+    cur = _api("GET", path, params={"ref": "autopilot-data"})
+    if cur.ok:
+        meta = cur.json()
+        rec = json.loads(b64.b64decode(meta["content"]))
+        if rec.get("status") == "skipped":
+            _api("DELETE", path, json={"message": "Dashboard: post unskipped", "sha": meta["sha"], "branch": "autopilot-data"})
+    else:
+        at = float(rid)
+        rec = {"id": rid, "at": at, "status": "skipped", "slot": datetime.fromtimestamp(at, IST).strftime("%d %b %H:%M IST")}
+        _api("PUT", path, json={"message": "Dashboard: post skipped", "branch": "autopilot-data",
+                                "content": b64.b64encode(json.dumps(rec, indent=1).encode()).decode()})
+    return redirect("/posts", 303)
 
 
 @app.get("/waiting")
@@ -1057,6 +1215,17 @@ SETTINGS_BODY = """
   <select name="length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div></template>
   <button type="button" class="alt" onclick="add()" style="margin-top:6px">+ Add a time</button>
+  <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg> Photo posts a day: {{ (s.posts or []) | length }}</h2>
+  <p class="mute" style="margin-top:0">At each time one photo post (a real photo with a few Hindi lines and your logo) goes on
+  Facebook and Instagram. <b>Unknown fact</b>: a surprising fact few people know. <b>Latest &amp; upcoming</b>: what is new
+  or coming soon in your categories. Remove every time to stop the posts.</p>
+  <div id="posttimes">{% for t, kind in (s.posts or []) %}<div class="row slotrow"><input type="time" name="post_time" value="{{ t }}" required>
+  <select name="post_kind" aria-label="Kind of post">{% for k, v in POST_KINDS.items() %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <button type="button" class="alt" onclick="this.parentNode.remove()" aria-label="Remove post at {{ t }}">Remove</button></div>{% endfor %}</div>
+  <template id="postrow">{% set t = '' %}{% set kind = 'fact' %}<div class="row slotrow"><input type="time" name="post_time" value="{{ t }}" required>
+  <select name="post_kind" aria-label="Kind of post">{% for k, v in POST_KINDS.items() %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <button type="button" class="alt" onclick="this.parentNode.remove()" aria-label="Remove post at {{ t }}">Remove</button></div></template>
+  <button type="button" class="alt" onclick="var r=document.getElementById('postrow').content.firstElementChild.cloneNode(true);document.getElementById('posttimes').appendChild(r);r.querySelector('input').focus()" style="margin-top:6px">+ Add a post time</button>
   {% if VIDEO_ON %}
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg> How the videos are made</h2>
   <label class="opt"><input type="radio" name="make" value="photo" {% if s.make != 'video' %}checked{% endif %}>
@@ -1210,6 +1379,7 @@ button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display
  <a class="tab {{ 'on' if tab == 'create' }}" href="/create"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg> Create</a>
  <a class="tab {{ 'on' if tab == 'videos' }}" href="/videos"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg> Videos</a>
  <a class="tab {{ 'on' if tab == 'waiting' }}" href="/waiting"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Waiting{% if waiting_count %}<span class="badge">{{ waiting_count }}</span>{% endif %}</a>
+ <a class="tab {{ 'on' if tab == 'posts' }}" href="/posts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg> Posts</a>
  <a class="tab {{ 'on' if tab == 'music' }}" href="/music"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> Music</a>
  <a class="tab {{ 'on' if tab == 'settings' }}" href="/settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> Settings</a>
  <a class="tab {{ 'on' if tab == 'errors' }}" href="/errors" style="margin-left:10px;font-size:13px">Problems{% if d.errors %}<span class="badge red">{{ d.errors | length }}</span>{% endif %}</a>
@@ -1225,6 +1395,7 @@ button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display
  <a class="{{ 'on' if tab == 'create' }}" href="/create"><span class="i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg></span>Create</a>
  <a class="{{ 'on' if tab == 'videos' }}" href="/videos"><span class="i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg></span>Videos</a>
  <a class="{{ 'on' if tab == 'waiting' }}" href="/waiting"><span class="i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>Waiting{% if waiting_count %}<span class="badge">{{ waiting_count }}</span>{% endif %}</a>
+ <a class="{{ 'on' if tab == 'posts' }}" href="/posts"><span class="i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></span>Posts</a>
  <a class="{{ 'on' if tab == 'music' }}" href="/music"><span class="i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Music</a>
  <a class="{{ 'on' if tab == 'settings' }}" href="/settings"><span class="i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></span>Settings</a>
 </div>
@@ -1251,7 +1422,8 @@ document.addEventListener('submit',function(e){if(e.defaultPrevented)return;var 
 
 CREATE = """
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg> Make your own video</h1>
-<p class="mute" style="margin:0">Type a topic. The video is made for you in about 25 minutes.</p>
+<p class="mute" style="margin:0">Type a topic. The video is made for you in about 25 minutes.
+  Want a photo post instead? <a href="/posts">Create a post</a>.</p>
 {% if msg %}<div class="note">{{ msg }}</div>{% endif %}
 <form method="post" class="card" style="max-width:760px">
   <h2>What is it about?</h2>
@@ -1310,6 +1482,44 @@ royalty-free songs here (for example from Pixabay), listen to them, or remove th
   <form method="post" action="/music/delete/{{ t.id }}" onsubmit="return confirm('Remove this song?')"><button class="alt" style="color:#e5484d">Remove</button></form>
   <audio controls preload="none" src="/music/play/{{ t.id }}" style="grid-column:1/-1;width:100%;height:34px"></audio>
 </div>{% endfor %}</div>{% endfor %}
+"""
+
+POSTS = """
+<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg> Photo posts</h1>
+<p class="mute" style="margin:0">A real photo with a few Hindi lines and your logo, on Facebook and Instagram. The times are in Settings.</p>
+{% if msg %}<div class="note">{{ msg }}</div>{% endif %}
+{% if error %}<p class="bad">{{ error }}</p>{% endif %}
+<form method="post" action="/posts/create" class="card" style="max-width:760px">
+  <h2>Create a post</h2>
+  <input name="topic" maxlength="200" placeholder="Topic (optional), e.g. black holes, ISRO, octopus" style="width:100%">
+  <div style="margin-top:10px">{% for k, v in kinds.items() %}<label class="opt"><input type="radio" name="kind" value="{{ k }}" {% if loop.first %}checked{% endif %}><span><b>{{ v }}</b></span></label>{% endfor %}</div>
+  <label class="opt"><input type="radio" name="publish" value="keep" checked><span><b>Show it to me first</b><br><span class="mute">It waits below; press Post when you like it.</span></span></label>
+  <label class="opt"><input type="radio" name="publish" value="now"><span><b>Post it at once</b></span></label>
+  <p><button>Make the post</button> <span class="mute" style="font-size:12px">About 5 minutes.</span></p>
+</form>
+{% if waiting %}<div class="card" style="max-width:760px"><h2>Waiting for you ({{ waiting|length }})</h2>
+{% for w in waiting %}<div style="border-top:1px solid var(--line);padding:10px 0">
+  <img src="/posts/image/{{ w.image }}" alt="" style="width:100%;max-width:420px;border-radius:10px;display:block">
+  <p style="margin:8px 0 4px"><b>{{ w.topic }}</b> <span class="mute">· {{ kinds.get(w.kind, '') }}</span></p>
+  <p class="mute" style="white-space:pre-line;font-size:13px;margin:0 0 8px">{{ w.caption }}</p>
+  <form method="post" action="/posts/publish/{{ w.id }}" style="display:inline"><button>Post on Facebook + Instagram</button></form>
+  <form method="post" action="/posts/delete/{{ w.id }}" style="display:inline" onsubmit="return confirm('Delete this post?')"><button class="alt" style="color:#e5484d">Delete</button></form>
+</div>{% endfor %}</div>{% endif %}
+<div class="card" style="max-width:760px"><h2>Coming</h2>
+{% if not upcoming %}<p class="mute">No post times. Add them in <a href="/settings">Settings</a>.</p>{% endif %}
+{% for u in upcoming %}<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:6px">
+  <span>{{ when(u.at) }} · {{ kinds.get(u.kind, u.kind) }}{% if u.status == 'skipped' %} · <b class="bad">skipped</b>{% elif u.status %} · {{ u.status }}{% endif %}</span>
+  {% if u.status in ('', 'skipped') %}<form method="post" action="/posts/skip/{{ u.id }}"><button class="alt">{{ 'Bring back' if u.status == 'skipped' else 'Skip' }}</button></form>{% endif %}
+</div>{% endfor %}</div>
+<div class="card" style="max-width:760px"><h2>Recent posts</h2>
+{% set done = records | selectattr('topic') | list %}
+{% if not done %}<p class="mute">None yet.</p>{% endif %}
+{% for r in done %}<div style="border-top:1px solid var(--line);padding:8px 0">
+  <b>{{ r.topic }}</b> <span class="mute">· {{ kinds.get(r.kind, '') }} · {{ r.status }}</span><br>
+  {% for k, v in (r.links or {}).items() %}{% if v.startswith('http') %}<a href="{{ v }}" rel="noreferrer" target="_blank">{{ k|title }}</a> {% endif %}{% endfor %}
+  {% if r.error %}<span class="bad" style="font-size:13px">{{ r.error }}</span>{% endif %}
+  {% if (r.links or {}).get('instagram_error') %}<span class="bad" style="font-size:13px">Instagram: {{ r.links.instagram_error }}</span>{% endif %}
+</div>{% endfor %}</div>
 """
 
 OVERVIEW = """

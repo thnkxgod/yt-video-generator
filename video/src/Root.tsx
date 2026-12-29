@@ -1,6 +1,9 @@
 import React from "react";
 import { Composition, Still } from "remotion";
 import { Props, Reel, Thumbnail } from "./Reel";
+import { Post, PostProps } from "./Post";
+
+const noPost: PostProps = { postImage: "", postText: "" };
 
 const empty: Props = { frames: 90, shots: [], thumbnailText: "" };
 
@@ -24,5 +27,6 @@ export const Root: React.FC = () => (
       defaultProps={empty}
       calculateMetadata={({ props }) => ({ width: props.width ?? 1080, height: props.height ?? 1920 })}
     />
+    <Still id="Post" component={Post} width={1080} height={1350} defaultProps={noPost} />
   </>
 );

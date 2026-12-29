@@ -43,7 +43,8 @@ env:
   AUTO_NEWS_MODE: ${{ vars.AUTO_NEWS_MODE }}
   AUTO_NEWS_WHEN: ${{ vars.AUTO_NEWS_WHEN }}
   AUTO_VIDEO_SECONDS: ${{ vars.AUTO_VIDEO_SECONDS }}
-  AUTO_SLOT_FORMATS: ${{ vars.AUTO_SLOT_FORMATS }}     # each time's shape and length, e.g. "05:00=9:16/60,17:00=16:9/90"
+  AUTO_SLOT_FORMATS: ${{ vars.AUTO_SLOT_FORMATS }}
+  AUTO_POST_TIMES: ${{ vars.AUTO_POST_TIMES }}         # photo posts (Facebook + Instagram), e.g. "07:00=fact,08:30=latest"     # each time's shape and length, e.g. "05:00=9:16/60,17:00=16:9/90"
   VIDEO_MODE_FEATURE: ${{ vars.VIDEO_MODE_FEATURE }}   # video mode is switched off unless this is "on"
   AUTO_VISUAL_MODE: ${{ vars.AUTO_VISUAL_MODE }}       # photo (default) | video: AI video clips made on Kaggle
   AUTO_VIDEO_MODEL: ${{ vars.AUTO_VIDEO_MODEL }}       # ltx | wan
@@ -64,7 +65,7 @@ env:
 
 jobs:
   video:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'report' && inputs.mode != 'cleanup') || (github.event_name == 'schedule' && github.event.schedule != '30 15 * * *')
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'report' && inputs.mode != 'cleanup' && !startsWith(inputs.slot, 'post:')) || (github.event_name == 'schedule' && github.event.schedule != '30 15 * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 355   # GitHub's limit is 360: up to 5 hours of holding plus making
     steps:
@@ -213,6 +214,104 @@ jobs:
         run: |
           python -m factory.autorun setup || true
           python -m factory.autorun broken "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  post:
+    # Photo posts: at each time in AUTO_POST_TIMES one post goes on the Facebook Page and Instagram (factory/posts.py).
+    # The same 15-minute checks start it; "post:custom:ID" (Create post) and "post:publish:ID" (a waiting post) come
+    # from the dashboard.
+    if: (github.event_name == 'schedule' && github.event.schedule != '30 15 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.slot == 'next' || startsWith(inputs.slot, 'post:')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the run history
+        run: |
+          if git ls-remote --exit-code --heads origin autopilot-data >/dev/null; then
+            git clone --depth 1 --branch autopilot-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" autopilot-data
+          else
+            mkdir -p autopilot-data && cd autopilot-data && git init -q -b autopilot-data \
+              && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          fi
+          mkdir -p autopilot-data/runs autopilot-data/posts
+          cd autopilot-data
+          git config user.name "auto-news-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Which post is due (and claim it)
+        id: claim
+        env:
+          AUTOPILOT_DIR: autopilot-data/runs
+        run: |
+          WANT="${{ inputs.slot }}"
+          case "$WANT" in
+            post:custom:*) echo "cmd=custom" >> "$GITHUB_OUTPUT"; echo "id=${WANT#post:custom:}" >> "$GITHUB_OUTPUT"; echo "go=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+            post:publish:*) echo "cmd=publish" >> "$GITHUB_OUTPUT"; echo "id=${WANT#post:publish:}" >> "$GITHUB_OUTPUT"; echo "go=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          if [ -z "$AUTO_POST_TIMES" ]; then echo "Photo posts are off."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          for i in 1 2 3; do
+            ANSWER=$(python3 -m factory.posts due "$AUTO_POST_TIMES")
+            if [ "$ANSWER" = "skip" ]; then echo "No post due now ($AUTO_POST_TIMES IST)."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+            ID=$(echo "$ANSWER" | cut -d' ' -f2)
+            cd autopilot-data
+            git add -A && git commit -q -m "Claim post $ID"
+            if git push -q origin HEAD:autopilot-data; then
+              cd ..; echo "cmd=make" >> "$GITHUB_OUTPUT"; echo "id=$ID" >> "$GITHUB_OUTPUT"; echo "go=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            git fetch -q origin autopilot-data && git reset -q --hard origin/autopilot-data   # another run was first
+            cd ..
+          done
+          echo "go=false" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v5
+        if: steps.claim.outputs.go == 'true'
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        if: steps.claim.outputs.go == 'true'
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        if: steps.claim.outputs.go == 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q fonts-noto-core >/dev/null
+          pip install -q -r requirements.txt
+          npm ci --no-audit --no-fund
+          npx remotion browser ensure
+
+      - name: Settings from secrets
+        if: steps.claim.outputs.go == 'true'
+        env:
+          FACTORY_DATA: ${{ runner.temp }}/data
+        run: python -m factory.autorun setup
+
+      - name: Make the post and put it online
+        if: steps.claim.outputs.go == 'true'
+        env:
+          FACTORY_DATA: ${{ runner.temp }}/data
+          AUTOPILOT_DIR: autopilot-data/runs
+          GITHUB_TOKEN: ${{ github.token }}   # posts made on the dashboard wait in a private draft release
+          CUSTOM_JOB: ${{ inputs.job }}
+        run: python -m factory.posts ${{ steps.claim.outputs.cmd }} "${{ steps.claim.outputs.id }}"
+
+      - name: Save the post history
+        if: always() && steps.claim.outputs.go == 'true'
+        run: |
+          cd autopilot-data
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Post history: ${{ steps.claim.outputs.id }}"
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase origin autopilot-data 2>/dev/null || true
+            git push -q origin HEAD:autopilot-data && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
 
   status:
     if: github.event.schedule == '30 15 * * *' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'report' || inputs.mode == 'cleanup'))

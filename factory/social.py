@@ -111,6 +111,48 @@ def upload_facebook(video: Path, title: str, description: str, publish_at: float
     return f"https://www.facebook.com/{page}/videos/{data['id']}"
 
 
+def upload_facebook_photo(image: Path, text: str) -> dict:
+    """Posts a photo with its text on the Page. Returns {"url", "image_url"}: the post's address and a public address
+    of the photo itself (Instagram fetches the same picture from there)."""
+    page, token = _account("facebook")
+    with Path(image).open("rb") as fh:
+        data = _send("POST", f"{GRAPH}/{page}/photos", "Facebook refused the photo", timeout=180,
+                     headers={"Authorization": f"Bearer {token}"}, data={"message": text[:6000], "published": "true"},
+                     files={"source": ("post.jpg", fh, "image/jpeg")})
+    url = f"https://www.facebook.com/{data.get('post_id') or data['id']}"
+    image_url = ""
+    try:
+        images = _send("GET", f"{GRAPH}/{data['id']}", "Facebook did not show the photo",
+                       headers={"Authorization": f"Bearer {token}"}, params={"fields": "images"}).get("images") or []
+        image_url = max(images, key=lambda i: i.get("width", 0)).get("source", "") if images else ""
+    except RuntimeError as exc:
+        logs.add("upload facebook", f"The photo's address could not be read: {exc}", level="warning")
+    return {"url": url, "image_url": image_url}
+
+
+def upload_instagram_photo(image_url: str, text: str) -> str:
+    """Posts a photo (fetched by Instagram from a public address) with its caption. Returns the post's address."""
+    user, token = _account("instagram")
+    auth = {"Authorization": f"Bearer {token}"}
+    box = _send("POST", f"{GRAPH}/{user}/media", "Instagram refused the photo", headers=auth,
+                data={"image_url": image_url, "caption": text[:2200]})
+    for _ in range(20):  # a photo is ready in seconds
+        state = _send("GET", f"{GRAPH}/{box['id']}", "Instagram did not answer", headers=auth,
+                      params={"fields": "status_code"}).get("status_code")
+        if state in ("FINISHED", None):
+            break
+        if state == "ERROR":
+            raise RuntimeError("Instagram could not process the photo.")
+        time.sleep(3)
+    posted = _send("POST", f"{GRAPH}/{user}/media_publish", "Instagram did not publish the photo", headers=auth,
+                   data={"creation_id": box["id"]})
+    try:
+        return _send("GET", f"{GRAPH}/{posted['id']}", "Instagram did not give the link", headers=auth,
+                     params={"fields": "permalink"})["permalink"]
+    except (RuntimeError, KeyError):
+        return f"https://www.instagram.com/ (post {posted['id']})"
+
+
 def _encode_1080p(video: Path, out: Path, crf: int = 18, max_kbps: int = 4500, audio_kbps: int = 192) -> Path:
     """Re-encode to Instagram's exact 1080p High-profile yuv420p +faststart spec while preserving crisp quality."""
     ffmpeg = motion._ffmpeg()
