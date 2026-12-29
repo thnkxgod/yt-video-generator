@@ -1,0 +1,86 @@
+{
+ "id": "custom-1798531053",
+ "kind": "custom",
+ "slot_at": 1798531114.189201,
+ "started": 1798531114.1892018,
+ "status": "uploaded",
+ "run": "52477195542",
+ "story": "Why the Great Wall of China is not visible from space",
+ "category": "Your topic",
+ "slot": "Your video · 29 Dec 13:28 IST",
+ "stage": "Online on YouTube",
+ "stage_at": 1798532827.7403107,
+ "job": "30d5ba9b5b",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1809.8,
+  "sdk": "gradio-free"
+ },
+ "title": "Great Wall of China अंतरिक्ष से क्यों नहीं दिखती?",
+ "description": "क्या चीन की महान दीवार सचमुच अंतरिक्ष या चाँद से दिखाई देती है? जानिए वो वैज्ञानिक कारण जो इस पुराने भ्रम को हमेशा के लिए तोड़ देता है।\n\n#greatwall #spacefacts #hiddenfacts #sciencehindi #mythbusters",
+ "seconds": 69.1,
+ "made": 1798532818.6627538,
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/f3x-Qyel-Ks"
+ },
+ "uploaded_at": 1798532892.0269825,
+ "finished": 1798532894.4468815,
+ "metrics": {
+  "machine": "GitHub Actions 1000000681",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 1.8,
+  "cpu_peak_pct": 95.5,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.03,
+  "app_peak_gb": 1.08,
+  "tools_peak_gb": 1.08,
+  "gpu": "none",
+  "disk_free_gb": 90.1,
+  "seconds": 1780,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 705
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 39
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 15
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 21
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 927
+   },
+   {
+    "name": "Picture motion",
+    "seconds": 3
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 67
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798531802.6218128,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-flash-latest did not answer in time; trying the next Gemini model",
+   "detail": ""
+  }
+ ]
+}

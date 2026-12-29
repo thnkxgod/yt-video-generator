@@ -1,0 +1,76 @@
+{
+ "id": "custom-1798530157",
+ "kind": "custom",
+ "slot_at": 1798530218.6303122,
+ "started": 1798530218.6303127,
+ "status": "failed",
+ "run": "52475085223",
+ "story": "Why the Great Wall of China is not visible from space",
+ "category": "Your topic",
+ "slot": "Your video · 29 Dec 13:13 IST",
+ "stage": "Failed while: Recording the voice and making pictures",
+ "stage_at": 1798530962.932789,
+ "job": "ff919336d3",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2019.2,
+  "sdk": "gradio-free"
+ },
+ "error": "No module named 'PIL'",
+ "finished": 1798530975.0503287,
+ "metrics": {
+  "machine": "GitHub Actions 1000000678",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 0.4,
+  "cpu_peak_pct": 6.0,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.61,
+  "app_peak_gb": 0.38,
+  "tools_peak_gb": 0.22,
+  "gpu": "none",
+  "disk_free_gb": 90.6,
+  "seconds": 756,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 561
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 180
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 12
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798530975.049213,
+   "level": "error",
+   "area": "autopilot",
+   "message": "Your video 'Why the Great Wall of China is not visible from space' failed: No module named 'PIL'",
+   "detail": "            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"~/work/yt-video-generator/yt-video-generator/factory/visuals.py\", line 294, in fetch_all\n    out[i] = fut.result()\n             ^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/concurrent/futures/_base.py\", line 456, in result\n    return self.__get_result()\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/concurrent/futures/_base.py\", line 401, in __get_result\n    raise self._exception\n  File \"/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/concurrent/futures/thread.py\", line 58, in run\n    result = self.fn(*self.args, **self.kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"~/work/yt-video-generator/yt-video-generator/factory/visuals.py\", line 278, in work\n    item = fetch_one(job_id, {**line, \"aspect\": aspect}, path)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"~/work/yt-video-generator/yt-video-generator/factory/visuals.py\", line 175, in fetch_one\n    ok = provider(job_id, line, prompt, path)\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"~/work/yt-video-generator/yt-video-generator/factory/visuals.py\", line 66, in _cloudflare\n    return _save(path, data) and _sharpen(path)\n                                 ^^^^^^^^^^^^^^\n  File \"~/work/yt-video-generator/yt-video-generator/factory/visuals.py\", line 73, in _sharpen\n    from PIL import Image, ImageFilter\nModuleNotFoundError: No module named 'PIL'\n"
+  },
+  {
+   "time": 1798530492.1571467,
+   "level": "warning",
+   "area": "gemini",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11m47.853235281s.\",\n   "
+  },
+  {
+   "time": 1798530492.0650194,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.7-flash did not answer in time; trying the next Gemini model",
+   "detail": ""
+  }
+ ]
+}

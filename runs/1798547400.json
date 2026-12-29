@@ -1,0 +1,71 @@
+{
+ "id": "1798547400",
+ "slot_at": 1798547400.0,
+ "slot": "29 Dec 18:00 IST",
+ "started": 1798546531.35019,
+ "status": "uploaded",
+ "run": "52501445403",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798546576.84396,
+ "story": "The Transparent Wood Replacing Glass in Skyscrapers",
+ "story_url": "",
+ "source": "",
+ "why": "It combines eco-friendly materials with futuristic architecture that viewers can actually picture in tomorrow's homes.",
+ "category": "amazing technology facts",
+ "kind": "content",
+ "job": "cec8a030a8",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1757.4,
+  "sdk": "gradio-free"
+ },
+ "aspect": "9:16",
+ "length": 60,
+ "title": "Glass को टक्कर देने वाली पारदर्शी लकड़ी!",
+ "description": "देखिए कैसे वैज्ञानिकों ने लकड़ी को glass जैसा transparent बना दिया। ये तकनीक भविष्य के घरों को मज़बूत और गर्म रखेगी।\n\n#technology #future #sciencefacts #innovation #transparentwood",
+ "seconds": 51.1,
+ "made": 1798541138.2867017,
+ "video": "/home/runner/work/_temp/data/jobs/cec8a030a8/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/oIGQQ-rS-Bk",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1703357431481811",
+  "instagram": "https://www.instagram.com/reel/DhiDqFcgEZ2/"
+ },
+ "later": [],
+ "scheduled_for": 1798547400.0,
+ "uploaded_at": 1798546677.2561316,
+ "finished": 1798546679.4584095,
+ "metrics": {
+  "machine": "GitHub Actions 1000000724",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 27.0,
+  "cpu_peak_pct": 96.8,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.98,
+  "app_peak_gb": 0.13,
+  "tools_peak_gb": 0.43,
+  "gpu": "none",
+  "disk_free_gb": 90.5,
+  "seconds": 103,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798546679.4576967,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 29 Dec 18:00 IST video went online -12 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "52518431366",
+ "rescue_started": 1798546576.8439574,
+ "rescued": true
+}

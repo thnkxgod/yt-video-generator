@@ -1,0 +1,78 @@
+{
+ "id": "1798549500",
+ "slot_at": 1798549500.0,
+ "slot": "29 Dec 18:35 IST",
+ "started": 1798549256.0061512,
+ "status": "uploaded",
+ "run": "52508762366",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798549304.8598547,
+ "story": "The Whispering Walls of Mandu: The Acoustic Physics of Ancient Palaces",
+ "story_url": "",
+ "source": "",
+ "why": "Combines ancient history with a fascinating scientific 'how' that viewers can test themselves.",
+ "category": "mysteries facts",
+ "kind": "content",
+ "job": "e1a37661c3",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1813.7,
+  "sdk": "gradio-free"
+ },
+ "aspect": "9:16",
+ "length": 60,
+ "title": "मांडू के महलों की दीवारें जासूसी कैसे करती थीं?",
+ "description": "सदियों पहले मांडू के सुल्तानों ने बिना किसी technology के महलों की दीवारों को ही microphones में बदल दिया था। जानिए प्राचीन भारत के इस हैरतअंगेज़ acoustic engineering का सच। #Mandu #AncientScience #IndianHistory #Acoustics",
+ "seconds": 62.8,
+ "made": 1798544121.5048313,
+ "video": "/home/runner/work/_temp/data/jobs/e1a37661c3/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/J0WFnzwi1u4",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/2256336078286239",
+  "instagram": "https://www.instagram.com/reel/DhiJAa-w64Z/"
+ },
+ "later": [],
+ "scheduled_for": 1798549500.0,
+ "uploaded_at": 1798549463.3702261,
+ "finished": 1798549465.5818286,
+ "metrics": {
+  "machine": "GitHub Actions 1000000733",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 20.9,
+  "cpu_peak_pct": 97.1,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.83,
+  "app_peak_gb": 0.14,
+  "tools_peak_gb": 0.43,
+  "gpu": "none",
+  "disk_free_gb": 90.5,
+  "seconds": 161,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798549465.5810814,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 29 Dec 18:35 IST video went online -1 minutes late",
+   "detail": ""
+  },
+  {
+   "time": 1798549400.7366543,
+   "level": "warning",
+   "area": "upload instagram",
+   "message": "Upload try 1 failed, trying again: Instagram did not receive the video: {\"success\":false,\"error\":{\"message\":\"The ig container is not in the status to upload a video\"}}",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "52525982877",
+ "rescue_started": 1798549304.8598526,
+ "rescued": true
+}

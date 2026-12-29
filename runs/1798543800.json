@@ -1,0 +1,72 @@
+{
+ "id": "1798543800",
+ "slot_at": 1798543800.0,
+ "slot": "29 Dec 17:00 IST",
+ "started": 1798540669.7763486,
+ "status": "uploaded",
+ "run": "52491632894",
+ "test": false,
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
+ "stage_at": 1798540722.5626166,
+ "story": "The Forgotten Legend of Mahipal: The 1950s Mythological Superstar Who Spent Decades in Obscurity",
+ "story_url": "",
+ "source": "",
+ "why": "Combines cinema nostalgia with a fascinating real-life mythological celebrity story.",
+ "category": "mythology",
+ "kind": "content",
+ "job": "cb5475c864",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1847.0,
+  "sdk": "gradio-free"
+ },
+ "aspect": "16:9",
+ "length": 60,
+ "title": "जब Cinema Hall बना मंदिर: Superstar Mahipal की अनसुनी कहानी",
+ "description": "पचास के दशक के वो superstar जिनके screen पर आते ही लोग जूते उतारकर हाथ जोड़ लेते थे। जानिए अभिनेता Mahipal की वो अनकही दास्तान, जिसे इतिहास ने भुला दिया।\n\n#Mahipal #HiddenCinemaFacts #GoldenEraBollywood #LataMangeshkar #IndianCinemaHistory",
+ "seconds": 64.9,
+ "made": 1798537816.7547684,
+ "video": "/home/runner/work/_temp/data/jobs/cb5475c864/video.mp4",
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/22ncfYZnkzM",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1158632470306216",
+  "instagram": "https://www.instagram.com/reel/Dhh4fRpCwI7/"
+ },
+ "later": [],
+ "scheduled_for": 1798543800.0,
+ "uploaded_at": 1798540808.6593673,
+ "finished": 1798540810.7865198,
+ "metrics": {
+  "machine": "GitHub Actions 1000000696",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 23.5,
+  "cpu_peak_pct": 96.9,
+  "ram_total_gb": 15.33,
+  "ram_peak_used_gb": 1.91,
+  "app_peak_gb": 0.13,
+  "tools_peak_gb": 0.44,
+  "gpu": "none",
+  "disk_free_gb": 94.3,
+  "seconds": 88,
+  "steps": []
+ },
+ "logs": [
+  {
+   "time": 1798540810.785993,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 29 Dec 17:00 IST video went online -50 minutes late",
+   "detail": ""
+  }
+ ],
+ "rescue_run": "52502544791",
+ "early": true,
+ "rescue_started": 1798540722.5626144,
+ "rescued": true
+}
