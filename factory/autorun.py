@@ -40,7 +40,7 @@ def setup() -> None:
     changes["auto_mode"] = "content" if os.environ.get("AUTO_NEWS_MODE", "").strip() == "content" else "news"
     try:  # video length chosen on the dashboard, 30 s to 2 min
         seconds = int(os.environ.get("AUTO_VIDEO_SECONDS", "") or 0)
-        if 30 <= seconds <= 120:
+        if 30 <= seconds <= 180:
             changes["duration_sec"] = seconds
     except ValueError:
         pass
@@ -51,6 +51,7 @@ def setup() -> None:
         changes["video_per_day"] = min(4, max(1, int(os.environ.get("AUTO_VIDEO_PER_DAY") or 1)))
     except ValueError:
         changes["video_per_day"] = 1
+    changes["slot_formats"] = os.environ.get("AUTO_SLOT_FORMATS", "").strip()  # shape and length of each time
     when = os.environ.get("AUTO_NEWS_WHEN", "").strip()
     changes["news_window"] = when if when in ("recent", "today", "upcoming", "all") else "recent"
     config.save_settings(changes)

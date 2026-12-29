@@ -123,7 +123,8 @@ def settings() -> dict:
     return {"content": content,"times": parse_times(times) if times else parse_times(DEFAULT_TIMES), "topic": topic, "mode": mode,
             "categories": cats, "lead": _number(_variable("AUTO_NEWS_LEAD_HOURS"), 2, 1, 5),
             "keep": _number(_variable("AUTO_NEWS_KEEP_DAYS"), 3, 1, 7),
-            "length": _number(_variable("AUTO_VIDEO_SECONDS"), DEFAULT_LENGTH, 30, 120),
+            "length": _number(_variable("AUTO_VIDEO_SECONDS"), DEFAULT_LENGTH, 30, 180),
+            "formats": parse_formats(_variable("AUTO_SLOT_FORMATS")),
             "when": (_variable("AUTO_NEWS_WHEN") or "recent") if (_variable("AUTO_NEWS_WHEN") or "recent") in NEWS_WHEN else "recent",
             "make": "video" if _variable("AUTO_VISUAL_MODE") == "video" else "photo",
             "model": _variable("AUTO_VIDEO_MODEL") if _variable("AUTO_VIDEO_MODEL") in VIDEO_MODELS else "ltx",
@@ -140,7 +141,18 @@ def _number(text, default: int, low: int, high: int) -> int:
 
 
 MAX_CATEGORIES = 20
-LENGTHS = [30, 40, 50, 60, 75, 90, 105, 120]  # seconds, up to 2 minutes
+LENGTHS = [30, 40, 50, 60, 75, 90, 105, 120, 150, 180]  # seconds, up to 3 minutes
+SHAPES = {"9:16": "Portrait (9:16)", "16:9": "Landscape (16:9)"}
+
+
+def parse_formats(text: str) -> dict:
+    """{"05:00": ("9:16", 60)} from "05:00=9:16/60,17:00=16:9/90" (the AUTO_SLOT_FORMATS variable)."""
+    out = {}
+    for part in str(text or "").split(","):
+        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})\s*", part)
+        if found:
+            out[f"{int(found[1]):02d}:{found[2]}"] = (found[3], _number(found[4], DEFAULT_LENGTH, 30, 180))
+    return out
 # Video mode is built but switched off for now: its options show only with VIDEO_MODE_FEATURE=on (on Render)
 VIDEO_ON = os.environ.get("VIDEO_MODE_FEATURE", "").strip().lower() == "on"
 # Video mode: AI video clips made on Kaggle's free GPU (about 30 hours a week, about an hour per video)
@@ -462,7 +474,12 @@ def save_settings():
     origin = request.headers.get("Origin") or request.headers.get("Referer") or ""
     if urlparse(origin).netloc != request.host:
         return Response("Refused: the request did not come from this dashboard.", 403)
-    times = parse_times(" ".join(request.form.getlist("time")))
+    rows = zip(request.form.getlist("time"), request.form.getlist("shape"), request.form.getlist("length"))
+    formats = {}
+    for t, shape, sec in rows:
+        for hhmm in parse_times(t):
+            formats[hhmm] = (shape if shape in SHAPES else "9:16", _number(sec, DEFAULT_LENGTH, 30, 180))
+    times = sorted(formats)
     mode = request.form.get("mode") if request.form.get("mode") in ("categories", "content") else "random"
     cats = clean_categories(request.form.get("categories"))
     content = clean_categories(request.form.get("content"))
@@ -470,7 +487,7 @@ def save_settings():
     lead = _number(request.form.get("lead"), 2, 1, 5)
     keep = _number(request.form.get("keep"), 3, 1, 7)
     when = request.form.get("when") if request.form.get("when") in NEWS_WHEN else "recent"
-    length = _number(request.form.get("length"), DEFAULT_LENGTH, 30, 120)
+    length = formats[times[0]][1] if times else DEFAULT_LENGTH  # for anything without its own length
     make = "video" if request.form.get("make") == "video" else "photo"
     model = request.form.get("model") if request.form.get("model") in VIDEO_MODELS else "ltx"
     per_day = _number(request.form.get("per_day"), 1, 1, 4)
@@ -499,6 +516,7 @@ def save_settings():
             _set_variable("AUTO_NEWS_KEEP_DAYS", str(keep))
             _set_variable("AUTO_NEWS_WHEN", when)
             _set_variable("AUTO_VIDEO_SECONDS", str(length))
+            _set_variable("AUTO_SLOT_FORMATS", ",".join(f"{t}={a}/{n}" for t, (a, n) in sorted(formats.items())))
             if VIDEO_ON:  # video mode is switched off: its variables are left alone
                 _set_variable("AUTO_VISUAL_MODE", make)
                 _set_variable("AUTO_VIDEO_MODEL", model)
@@ -509,7 +527,7 @@ def save_settings():
             return redirect("/settings?saved=1", 303)
         except (RuntimeError, requests.RequestException) as exc:
             error = str(exc)
-    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length, "make": make, "model": model, "per_day": per_day, "gpu": gpu,
+    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "formats": formats, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length, "make": make, "model": model, "per_day": per_day, "gpu": gpu,
                  "lead": lead, "keep": keep, "editable": bool(TOKEN), "read_ok": True},
                  saved="", error=error, max_times=MAX_TIMES, cleaned=""), 400
 
@@ -581,7 +599,7 @@ def _page(tab: str, body: str, title: str, **ctx):
     if waiting is None:
         waiting = len(pending()) if TOKEN else 0
     return render_template_string(LAYOUT.replace("%%BODY%%", body), tab=tab, title=title, d=d, when=_when, safe=_safe,
-                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, VIDEO_MODELS=VIDEO_MODELS, VIDEO_GPUS=VIDEO_GPUS, VIDEO_ON=VIDEO_ON, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
+                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, SHAPES=SHAPES, VIDEO_MODELS=VIDEO_MODELS, VIDEO_GPUS=VIDEO_GPUS, VIDEO_ON=VIDEO_ON, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
 
 
 @app.get("/")
@@ -912,7 +930,8 @@ def create_video():
         upload_at = -1
     job = {"topic": topic, "kind": "news" if request.form.get("kind") == "news" else "content",
            "instructions": str(request.form.get("instructions") or "")[:3000], "upload_at": upload_at,
-           "duration": _number(request.form.get("length"), 60, 30, 120),
+           "duration": _number(request.form.get("length"), 60, 30, 180),
+           "aspect": request.form.get("shape") if request.form.get("shape") in SHAPES else "9:16",
            "visual": "video" if VIDEO_ON and request.form.get("visual") == "video" else "photo",
            "video_model": request.form.get("video_model") if request.form.get("video_model") in VIDEO_MODELS else "ltx",
            "video_gpu": "kaggle" if request.form.get("video_gpu") == "kaggle" else "modal"}
@@ -1027,12 +1046,17 @@ SETTINGS_BODY = """
   <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Videos a day: <span id="count">{{ s.times | length }}</span></h2>
   <p class="mute">At each time one video goes online on YouTube, Facebook and Instagram (India time).
   Keep 20 minutes or more between two times. Up to 6 a day is safe for YouTube.</p>
-  <div id="times">{% for t in s.times %}<div class="row"><input type="time" name="time" value="{{ t }}" required>
+  <p class="mute" style="margin-top:0">For each time choose the shape and the length. Portrait (9:16) goes out as a
+  Short / Reel; landscape (16:9) is a normal wide YouTube video (on Instagram it shows with bars above and below).</p>
+  <div id="times">{% for t in s.times %}{% set f = (s.formats or {}).get(t) or ('9:16', s.length) %}<div class="row slotrow"><input type="time" name="time" value="{{ t }}" required>
+  <select name="shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <select name="length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div>{% endfor %}</div>
+  <template id="slotrow">{% set t = '' %}{% set f = ('9:16', s.length) %}<div class="row slotrow"><input type="time" name="time" value="{{ t }}" required>
+  <select name="shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <select name="length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
+  <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div></template>
   <button type="button" class="alt" onclick="add()" style="margin-top:6px">+ Add a time</button>
-  <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg> How long each video is</h2>
-  <p class="mute">From 30 seconds to 2 minutes. Longer videos take a little longer to make.</p>
-  <select name="length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == s.length %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if s.length not in LENGTHS %}<option value="{{ s.length }}" selected>{{ length_label(s.length) }}</option>{% endif %}</select>
   {% if VIDEO_ON %}
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg> How the videos are made</h2>
   <label class="opt"><input type="radio" name="make" value="photo" {% if s.make != 'video' %}checked{% endif %}>
@@ -1096,8 +1120,7 @@ document.addEventListener('DOMContentLoaded',()=>{mode();document.getElementById
 function count(){document.getElementById('count').textContent=document.querySelectorAll('#times input').length}
 function drop(b){if(document.querySelectorAll('#times input').length>1){b.parentNode.remove();count()}}
 function add(){if(document.querySelectorAll('#times input').length>={{ max_times }})return;
- const r=document.createElement('div');r.className='row';
- r.innerHTML='<input type="time" name="time" required><button type="button" class="alt" onclick="drop(this)">Remove</button>';
+ const r=document.getElementById('slotrow').content.firstElementChild.cloneNode(true);
  document.getElementById('times').appendChild(r);count();r.querySelector('input').focus()}
 </script>
 """
@@ -1141,7 +1164,7 @@ button,.btn{background:linear-gradient(135deg,var(--accent),var(--accent2));colo
 button.alt,.btn.alt{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:500}button.danger{background:transparent;color:var(--red);border:1px solid var(--red)}
 button:disabled{opacity:.45;cursor:default}input[type=time]{width:140px}
 .opt{display:flex;gap:10px;align-items:flex-start;margin:10px 0;cursor:pointer}.opt input{margin-top:5px}
-.chip{padding:4px 10px;font-size:13px;margin:0 4px 6px 0;border-radius:999px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}.ok{color:var(--green)}.bad{color:var(--red)}.note{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);margin-top:12px}
+.chip{padding:4px 10px;font-size:13px;margin:0 4px 6px 0;border-radius:999px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}.row.slotrow{flex-wrap:wrap}.ok{color:var(--green)}.bad{color:var(--red)}.note{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);margin-top:12px}
 @media (max-width:720px){
  body{font-size:15px;padding-bottom:76px}main{padding:12px 12px}h1{font-size:22px}
  nav a.tab{display:none}.navin{padding:0 12px}.brand{font-size:16px}
@@ -1160,6 +1183,7 @@ button:disabled{opacity:.45;cursor:default}input[type=time]{width:140px}
  button,.btn{min-height:44px;padding:11px 16px;font-size:15px;border-radius:12px}
  input,select,textarea{font-size:16px!important;min-height:44px;width:100%}input[type=radio],input[type=checkbox]{width:auto;min-height:0}
  .row{flex-wrap:nowrap}.row input{flex:1;width:auto}.row button{flex:0 0 auto}
+ .row.slotrow{display:grid;grid-template-columns:1fr 1fr;flex-wrap:wrap}.row.slotrow>*{width:100%;min-width:0}
  form[style*="display:flex"]{flex-wrap:wrap;width:100%}form[style*="display:flex"] input{flex:1 1 180px}
  .wthumb,.wthumb img,.wthumb .btn{flex:1 1 100%!important;width:100%!important}
 }
@@ -1235,6 +1259,9 @@ CREATE = """
   <h2 style="margin-top:16px">Type</h2>
   <label class="opt"><input type="radio" name="kind" value="content" checked><span><b>Facts or story</b><br><span class="mute">Interesting facts or a story about it.</span></span></label>
   <label class="opt"><input type="radio" name="kind" value="news"><span><b>Latest news</b><br><span class="mute">What happened in the last few days, with news photos.</span></span></label>
+  <h2 style="margin-top:16px">Shape</h2>
+  <label class="opt"><input type="radio" name="shape" value="9:16" checked><span><b>Portrait (9:16)</b><br><span class="mute">Standing video: YouTube Short, Instagram and Facebook Reel.</span></span></label>
+  <label class="opt"><input type="radio" name="shape" value="16:9"><span><b>Landscape (16:9)</b><br><span class="mute">Wide video: a normal YouTube video (Instagram shows it with bars).</span></span></label>
   <h2 style="margin-top:16px">How long?</h2>
   <select name="length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == 60 %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}</select>
   {% if VIDEO_ON %}

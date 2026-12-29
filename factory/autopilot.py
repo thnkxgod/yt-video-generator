@@ -42,6 +42,18 @@ def times() -> list:
     return out
 
 
+def slot_format(at: float) -> tuple:
+    """(aspect, seconds) for the scheduled time at `at`: each time can be portrait or landscape, with its own length."""
+    s = config.settings()
+    aspect, seconds = s["aspect"], int(s["duration_sec"])
+    hhmm = datetime.fromtimestamp(at, IST).strftime("%H:%M")
+    for part in str(s.get("slot_formats") or "").split(","):
+        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})\s*", part)
+        if found and f"{int(found[1]):02d}:{found[2]}" == hhmm:
+            aspect, seconds = found[3], min(180, max(30, int(found[4])))
+    return aspect, seconds
+
+
 def slot_at(hhmm: str, now: float = None) -> float:
     """See claim.nearest: the coming time, or the one just passed when the run started late."""
     from .claim import nearest
@@ -446,12 +458,14 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
         record["job"] = job_id
         sampler.job = job_id
         record["render_worker"] = _worker_health()
+        shape, seconds = slot_format(at)
+        record.update(aspect=shape, length=seconds)
         if content:  # an evergreen topic: the usual story-led script, with the angle the AI chose
             store.update_job(job_id, instructions=f"Topic angle: {story.get('angle', '')}\nUse only real, checkable facts.",
-                             aspect=s["aspect"], duration=s["duration_sec"], with_short=False, motion=False, news=False,
+                             aspect=shape, duration=seconds, with_short=False, motion=False, news=False,
                              auto=True, auto_slot_at=at, video_mode=s.get("make_mode") == "video")
         else:
-            store.update_job(job_id, instructions="", aspect=s["aspect"], duration=s["duration_sec"], with_short=False,
+            store.update_job(job_id, instructions="", aspect=shape, duration=seconds, with_short=False,
                              motion=False, news=True, news_pick=story, auto=True, auto_slot_at=at, video_mode=s.get("make_mode") == "video")
         store.update_job(job_id, started=time.time())
         pipeline.build(job_id)
@@ -567,7 +581,8 @@ def run_custom(rid: str, spec: dict) -> dict:
         record["job"] = job_id
         sampler.job = job_id
         record["render_worker"] = _worker_health()
-        store.update_job(job_id, instructions=str(spec.get("instructions") or "")[:6000], aspect=s["aspect"],
+        store.update_job(job_id, instructions=str(spec.get("instructions") or "")[:6000],
+                         aspect=spec.get("aspect") if spec.get("aspect") in ("9:16", "16:9") else s["aspect"],
                          duration=int(spec.get("duration") or s["duration_sec"]), with_short=False, motion=False,
                          news=news_kind, auto=True, auto_slot_at=at,
                          video_mode=config.video_mode_on() and (spec.get("visual") or s.get("make_mode")) == "video",

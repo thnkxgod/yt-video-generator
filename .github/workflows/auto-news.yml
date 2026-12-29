@@ -43,6 +43,7 @@ env:
   AUTO_NEWS_MODE: ${{ vars.AUTO_NEWS_MODE }}
   AUTO_NEWS_WHEN: ${{ vars.AUTO_NEWS_WHEN }}
   AUTO_VIDEO_SECONDS: ${{ vars.AUTO_VIDEO_SECONDS }}
+  AUTO_SLOT_FORMATS: ${{ vars.AUTO_SLOT_FORMATS }}     # each time's shape and length, e.g. "05:00=9:16/60,17:00=16:9/90"
   VIDEO_MODE_FEATURE: ${{ vars.VIDEO_MODE_FEATURE }}   # video mode is switched off unless this is "on"
   AUTO_VISUAL_MODE: ${{ vars.AUTO_VISUAL_MODE }}       # photo (default) | video: AI video clips made on Kaggle
   AUTO_VIDEO_MODEL: ${{ vars.AUTO_VIDEO_MODEL }}       # ltx | wan

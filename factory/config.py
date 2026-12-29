@@ -47,7 +47,8 @@ DEFAULTS = {
     "publish_mode": "review",           # review | auto
     "privacy": "private",               # private | unlisted | public
     "auto_news": "off",                 # on: news videos are made and uploaded by themselves at auto_news_times
-    "auto_news_times": "05:00,06:00,17:00,18:00,18:35",  # India time (IST), when each video goes online
+    "auto_news_times": "05:00,06:00,17:00,18:00,18:35",
+    "slot_formats": "",                 # per time: "05:00=9:16/60,17:00=16:9/90" (shape/seconds); missing times use aspect + duration_sec  # India time (IST), when each video goes online
     "auto_news_topic": "",              # empty: the day's top news; else news on this topic
     "auto_mode": "news",                # news: latest news videos | content: fresh topics from the channel's niche
     "auto_content_categories": "mythology, amazing facts, science, technology, AI",
