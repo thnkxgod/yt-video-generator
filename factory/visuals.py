@@ -129,19 +129,36 @@ def _pexels(job_id: str, line: dict, prompt: str, path: Path) -> bool:
     return False
 
 
-def _scenery(index: int, path: Path, aspect: str) -> bool:
-    prompt = f"{SCENERY[index % len(SCENERY)]}, empty of people, {STYLE.format(shape=SHAPE[aspect])}"
-    url = (f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt, safe='')}"
-           f"?width={PICTURE_SIZE[aspect][0]}&height={PICTURE_SIZE[aspect][1]}&nologo=true&safe=true&seed={index + 40}")
+def _free_picture(prompt: str, path: Path, aspect: str) -> bool:
+    """A free picture (pollinations.ai, no key) of this exact prompt with a fresh random seed every time, so a fallback
+    picture still fits its line and never repeats from one video to the next. Its small mark in the corner is cut off."""
+    seed = random.randint(1, 2_000_000_000)
+    url = (f"https://image.pollinations.ai/prompt/{urllib.parse.quote(prompt[:900], safe='')}"
+           f"?width={PICTURE_SIZE[aspect][0]}&height={PICTURE_SIZE[aspect][1]}&nologo=true&safe=true&seed={seed}")
     for attempt in range(4):
         try:
             res = requests.get(url, timeout=90)
-            if res.status_code == 200 and res.headers.get("content-type", "").startswith("image/"):
-                return _save(path, res.content)
+            if res.status_code == 200 and res.headers.get("content-type", "").startswith("image/") and _save(path, res.content):
+                try:
+                    from PIL import Image
+                    im = Image.open(path).convert("RGB")
+                    im.crop((0, 0, im.width, int(im.height * 0.94))).save(path, "JPEG", quality=93)  # the corner mark
+                except (OSError, ValueError):
+                    pass
+                return True
         except requests.RequestException:
             pass
         time.sleep(8 * (attempt + 1))
     return False
+
+
+def _scenery(index: int, path: Path, aspect: str, line: dict = None) -> bool:
+    """Last fallback when no image key works: the line's OWN picture, made free (it used to be a fixed list of
+    landscapes picked by the line number, so every video got the very same pictures)."""
+    show = str((line or {}).get("show") or "").strip()
+    prompt = f"{show}. {MODEST}. {STYLE.format(shape=SHAPE[aspect])}" if show else \
+        f"{random.choice(SCENERY)}, empty of people, {STYLE.format(shape=SHAPE[aspect])}"
+    return _free_picture(prompt, path, aspect)
 
 
 def fetch_one(job_id: str, line: dict, path: Path):
@@ -171,9 +188,9 @@ THUMB_STYLE = ("YouTube thumbnail photo, eye-catching, hyper detailed, vivid sat
 
 
 # The thumbnail's own picture: made at the thumbnail's shape (no cropping) by the sharpest image models first.
-THUMB_MODELS = [("@cf/black-forest-labs/flux-2-klein-9b", "form", {}),
-                ("@cf/leonardo/lucid-origin", "json", {"steps": 30}),
-                ("@cf/black-forest-labs/flux-2-dev", "form", {"steps": "25"})]
+# Only FLUX.2 klein (about 1,400 of the 10,000 free daily neurons of a Cloudflare account): Lucid Origin and FLUX.2 dev
+# cost more and, tried after it on every account, used up the whole day's allowance. After it comes the free maker.
+THUMB_MODELS = [("@cf/black-forest-labs/flux-2-klein-9b", "form", {})]
 
 
 def thumbnail_picture(job_id: str, scene: str, path: Path, aspect: str = "9:16") -> bool:
@@ -203,12 +220,8 @@ def thumbnail_picture(job_id: str, scene: str, path: Path, aspect: str = "9:16")
             continue
         if _save(path, data) and _finish_thumb(path, aspect):
             return True
-    for provider in (_cloudflare, _fal):  # the older models, square, as a last try
-        try:
-            if provider(job_id, {"aspect": aspect}, prompt, path) and path.is_file() and _finish_thumb(path, aspect):
-                return True
-        except (requests.RequestException, KeyError, ValueError):
-            pass
+    if _free_picture(prompt, path, aspect) and _finish_thumb(path, aspect):  # free, at the thumbnail's shape
+        return True
     path.unlink(missing_ok=True)
     return False
 
@@ -267,7 +280,7 @@ def fetch_all(job_id: str, script: dict, job_dir: Path, progress, aspect: str = 
                 with lock:
                     made[str(i)] = {"key": _line_key(line), "item": item}
                     record.write_text(json.dumps(made), encoding="utf-8")
-            if not item and _scenery(i, path, aspect):
+            if not item and _scenery(i, path, aspect, line):
                 item = {"file": path.name, "kind": "image", "source": "free scenery"}
             return item
         finally:
