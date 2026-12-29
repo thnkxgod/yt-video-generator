@@ -200,7 +200,15 @@ def real_photo(titles: list, path: Path) -> str:
     """The main photo of the first Wikipedia article that has a free one (Wikimedia Commons). Returns its address."""
     import requests
     from PIL import Image
-    for title in titles:
+    names = list(titles)
+    for title in titles[:2]:  # a title that is not exact: the article Wikipedia's own search finds for it
+        try:
+            hits = requests.get("https://en.wikipedia.org/w/rest.php/v1/search/page", params={"q": title, "limit": 3},
+                                headers=WIKI_HEADERS, timeout=20).json().get("pages") or []
+            names += [h["title"] for h in hits if h.get("title") and h["title"] not in names]
+        except Exception:
+            pass
+    for title in names[:6]:
         try:
             info = requests.get("https://en.wikipedia.org/api/rest_v1/page/summary/" + requests.utils.quote(title.replace(" ", "_")),
                                 headers=WIKI_HEADERS, timeout=30).json()
@@ -208,6 +216,7 @@ def real_photo(titles: list, path: Path) -> str:
             src = image.get("source", "")
             # only free photos: Commons files (an article's own upload is usually a non-free logo or poster)
             if "/wikipedia/commons/" not in src or image.get("width", 0) < 700 or src.lower().endswith((".svg", ".png", ".gif")):
+                print(f"[posts] {title}: no free photo big enough ({src.split('?')[0][-60:] or 'none'}, {image.get('width', 0)}px)", flush=True)
                 continue
             if re.search(r"screenshot|screen_shot|logo|diagram|interface|map_|_map|chart|graph|icon|svg", src.split("?")[0], re.I):
                 continue  # not a photograph of the thing
@@ -224,7 +233,8 @@ def real_photo(titles: list, path: Path) -> str:
             im.thumbnail((1800, 1800), Image.LANCZOS)
             im.save(path, "JPEG", quality=93)
             return info.get("content_urls", {}).get("desktop", {}).get("page", "") or src
-        except Exception:  # a missing article or a bad file: try the next one
+        except Exception as exc:  # a missing article or a bad file: try the next one
+            print(f"[posts] {title}: {type(exc).__name__} {str(exc)[:120]}", flush=True)
             continue
     return ""
 
@@ -249,7 +259,7 @@ def make(rid: str, kind: str, topic: str = "") -> dict:
     pipeline._remotion(["still", "video/src/index.ts", "Post", str(work / "post.jpg"), "--image-format=jpeg",
                         "--jpeg-quality=95", "--props", str(work / "props.json"), "--public-dir", str(work)])
     return {"topic": subject["title"], "angle": subject["angle"], "category": subject["category"], "kind": kind,
-            "text": words["text"], "caption": words["caption"], "photo": photo, "image": str(work / "post.jpg"),
+            "text": words["text"], "caption": words["caption"], "photo": photo, "wiki": words["wiki"], "image": str(work / "post.jpg"),
             "made": time.time()}
 
 
