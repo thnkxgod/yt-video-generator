@@ -145,6 +145,7 @@ MAX_CATEGORIES = 20
 LENGTHS = [30, 40, 50, 60, 75, 90, 105, 120, 150, 180]  # seconds, up to 3 minutes
 SHAPES = {"9:16": "Portrait (9:16)", "16:9": "Landscape (16:9)"}
 POST_KINDS = {"fact": "Unknown fact", "latest": "Latest & upcoming"}
+LANGS = {"hi": "Hindi (main channel)", "en": "English (Global channel)"}
 
 
 def parse_post_times(text: str) -> list:
@@ -158,12 +159,12 @@ def parse_post_times(text: str) -> list:
 
 
 def parse_formats(text: str) -> dict:
-    """{"05:00": ("9:16", 60)} from "05:00=9:16/60,17:00=16:9/90" (the AUTO_SLOT_FORMATS variable)."""
+    """{"05:00": ("9:16", 60, "hi")} from "05:00=9:16/60,17:00=16:9/90/en" (the AUTO_SLOT_FORMATS variable)."""
     out = {}
     for part in str(text or "").split(","):
-        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})\s*", part)
+        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})(?:/(hi|en))?\s*", part)
         if found:
-            out[f"{int(found[1]):02d}:{found[2]}"] = (found[3], _number(found[4], DEFAULT_LENGTH, 30, 180))
+            out[f"{int(found[1]):02d}:{found[2]}"] = (found[3], _number(found[4], DEFAULT_LENGTH, 30, 180), found[5] or "hi")
     return out
 # Video mode is built but switched off for now: its options show only with VIDEO_MODE_FEATURE=on (on Render)
 VIDEO_ON = os.environ.get("VIDEO_MODE_FEATURE", "").strip().lower() == "on"
@@ -486,11 +487,14 @@ def save_settings():
     origin = request.headers.get("Origin") or request.headers.get("Referer") or ""
     if urlparse(origin).netloc != request.host:
         return Response("Refused: the request did not come from this dashboard.", 403)
-    rows = zip(request.form.getlist("time"), request.form.getlist("shape"), request.form.getlist("length"))
+    langs = request.form.getlist("lang")
+    rows = zip(request.form.getlist("time"), request.form.getlist("shape"), request.form.getlist("length"),
+               langs + ["hi"] * (len(request.form.getlist("time")) - len(langs)))
     formats = {}
-    for t, shape, sec in rows:
+    for t, shape, sec, lang in rows:
         for hhmm in parse_times(t):
-            formats[hhmm] = (shape if shape in SHAPES else "9:16", _number(sec, DEFAULT_LENGTH, 30, 180))
+            formats[hhmm] = (shape if shape in SHAPES else "9:16", _number(sec, DEFAULT_LENGTH, 30, 180),
+                             "en" if lang == "en" else "hi")
     times = sorted(formats)
     post_times = {}
     for t, kind in zip(request.form.getlist("post_time"), request.form.getlist("post_kind")):
@@ -534,7 +538,7 @@ def save_settings():
             _set_variable("AUTO_NEWS_WHEN", when)
             _set_variable("AUTO_VIDEO_SECONDS", str(length))
             _set_variable("AUTO_POST_TIMES", ",".join(f"{t}={k}" for t, k in post_times))
-            _set_variable("AUTO_SLOT_FORMATS", ",".join(f"{t}={a}/{n}" for t, (a, n) in sorted(formats.items())))
+            _set_variable("AUTO_SLOT_FORMATS", ",".join(f"{t}={a}/{n}" + ("/en" if g == "en" else "") for t, (a, n, g) in sorted(formats.items())))
             if VIDEO_ON:  # video mode is switched off: its variables are left alone
                 _set_variable("AUTO_VISUAL_MODE", make)
                 _set_variable("AUTO_VIDEO_MODEL", model)
@@ -617,7 +621,7 @@ def _page(tab: str, body: str, title: str, **ctx):
     if waiting is None:
         waiting = len(pending()) if TOKEN else 0
     return render_template_string(LAYOUT.replace("%%BODY%%", body), tab=tab, title=title, d=d, when=_when, safe=_safe,
-                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, SHAPES=SHAPES, POST_KINDS=POST_KINDS, VIDEO_MODELS=VIDEO_MODELS, VIDEO_GPUS=VIDEO_GPUS, VIDEO_ON=VIDEO_ON, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
+                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, SHAPES=SHAPES, POST_KINDS=POST_KINDS, LANGS=LANGS, VIDEO_MODELS=VIDEO_MODELS, VIDEO_GPUS=VIDEO_GPUS, VIDEO_ON=VIDEO_ON, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
 
 
 @app.get("/")
@@ -1090,6 +1094,7 @@ def create_video():
            "instructions": str(request.form.get("instructions") or "")[:3000], "upload_at": upload_at,
            "duration": _number(request.form.get("length"), 60, 30, 180),
            "aspect": request.form.get("shape") if request.form.get("shape") in SHAPES else "9:16",
+           "lang": "en" if request.form.get("lang") == "en" else "hi",
            "visual": "video" if VIDEO_ON and request.form.get("visual") == "video" else "photo",
            "video_model": request.form.get("video_model") if request.form.get("video_model") in VIDEO_MODELS else "ltx",
            "video_gpu": "kaggle" if request.form.get("video_gpu") == "kaggle" else "modal"}
@@ -1204,15 +1209,18 @@ SETTINGS_BODY = """
   <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Videos a day: <span id="count">{{ s.times | length }}</span></h2>
   <p class="mute">At each time one video goes online on YouTube, Facebook and Instagram (India time).
   Keep 20 minutes or more between two times. Up to 6 a day is safe for YouTube.</p>
-  <p class="mute" style="margin-top:0">For each time choose the shape and the length. Portrait (9:16) goes out as a
+  <p class="mute" style="margin-top:0">For each time choose the shape, the length and the language. English videos are
+  made fully in English and go only to the English YouTube channel. Portrait (9:16) goes out as a
   Short / Reel; landscape (16:9) is a normal wide YouTube video (on Instagram it shows with bars above and below).</p>
-  <div id="times">{% for t in s.times %}{% set f = (s.formats or {}).get(t) or ('9:16', s.length) %}<div class="row slotrow"><input type="time" name="time" value="{{ t }}" required>
+  <div id="times">{% for t in s.times %}{% set f = (s.formats or {}).get(t) or ('9:16', s.length, 'hi') %}<div class="row slotrow"><input type="time" name="time" value="{{ t }}" required>
   <select name="shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
+  <select name="lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div>{% endfor %}</div>
-  <template id="slotrow">{% set t = '' %}{% set f = ('9:16', s.length) %}<div class="row slotrow"><input type="time" name="time" value="{{ t }}" required>
+  <template id="slotrow">{% set t = '' %}{% set f = ('9:16', s.length, 'hi') %}<div class="row slotrow"><input type="time" name="time" value="{{ t }}" required>
   <select name="shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
+  <select name="lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div></template>
   <button type="button" class="alt" onclick="add()" style="margin-top:6px">+ Add a time</button>
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg> Photo posts a day: {{ (s.posts or []) | length }}</h2>
@@ -1431,6 +1439,9 @@ CREATE = """
   <h2 style="margin-top:16px">Type</h2>
   <label class="opt"><input type="radio" name="kind" value="content" checked><span><b>Facts or story</b><br><span class="mute">Interesting facts or a story about it.</span></span></label>
   <label class="opt"><input type="radio" name="kind" value="news"><span><b>Latest news</b><br><span class="mute">What happened in the last few days, with news photos.</span></span></label>
+  <h2 style="margin-top:16px">Language</h2>
+  <label class="opt"><input type="radio" name="lang" value="hi" checked><span><b>Hindi</b><br><span class="mute">Main channel, Facebook and Instagram.</span></span></label>
+  <label class="opt"><input type="radio" name="lang" value="en"><span><b>English</b><br><span class="mute">Everything in English, only on the English YouTube channel (Curious With Why Global).</span></span></label>
   <h2 style="margin-top:16px">Shape</h2>
   <label class="opt"><input type="radio" name="shape" value="9:16" checked><span><b>Portrait (9:16)</b><br><span class="mute">Standing video: YouTube Short, Instagram and Facebook Reel.</span></span></label>
   <label class="opt"><input type="radio" name="shape" value="16:9"><span><b>Landscape (16:9)</b><br><span class="mute">Wide video: a normal YouTube video (Instagram shows it with bars).</span></span></label>

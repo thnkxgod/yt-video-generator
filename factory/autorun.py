@@ -29,6 +29,9 @@ def setup() -> None:
     token = os.environ.get("YOUTUBE_TOKEN_B64", "").strip()
     if token:
         (config.DATA / "youtube_token.json").write_bytes(base64.b64decode(token))
+    english = os.environ.get("YOUTUBE_TOKEN_EN_B64", "").strip()  # the English channel (Curious With Why Global)
+    if english:
+        (config.DATA / "youtube_token_en.json").write_bytes(base64.b64decode(english))
     config.write(data)
     has_hf = bool(keys.first("huggingface").get("CLOUD_HF_URL"))
     changes = {"render_mode": "huggingface" if has_hf else "local",  # the GitHub machine renders when no Space is set

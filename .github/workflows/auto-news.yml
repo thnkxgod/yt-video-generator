@@ -61,6 +61,7 @@ env:
   NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
   FACTORY_SETTINGS_B64: ${{ secrets.FACTORY_SETTINGS_B64 }}
   YOUTUBE_TOKEN_B64: ${{ secrets.YOUTUBE_TOKEN_B64 }}
+  YOUTUBE_TOKEN_EN_B64: ${{ secrets.YOUTUBE_TOKEN_EN_B64 }}   # the English YouTube channel
   PYTHONUNBUFFERED: "1"
 
 jobs:

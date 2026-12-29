@@ -43,15 +43,38 @@ def times() -> list:
 
 
 def slot_format(at: float) -> tuple:
-    """(aspect, seconds) for the scheduled time at `at`: each time can be portrait or landscape, with its own length."""
+    """(aspect, seconds, language) for the scheduled time at `at`: each time can be portrait or landscape, with its own
+    length, in Hindi (the main channel) or English (the English YouTube channel)."""
     s = config.settings()
-    aspect, seconds = s["aspect"], int(s["duration_sec"])
+    aspect, seconds, lang = s["aspect"], int(s["duration_sec"]), "hi"
     hhmm = datetime.fromtimestamp(at, IST).strftime("%H:%M")
     for part in str(s.get("slot_formats") or "").split(","):
-        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})\s*", part)
+        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})(?:/(hi|en))?\s*", part)
         if found and f"{int(found[1]):02d}:{found[2]}" == hhmm:
-            aspect, seconds = found[3], min(180, max(30, int(found[4])))
-    return aspect, seconds
+            aspect, seconds, lang = found[3], min(180, max(30, int(found[4]))), found[5] or "hi"
+    return aspect, seconds, lang
+
+
+EN_TOKEN = "youtube_token_en.json"  # the English channel's sign-in (secret YOUTUBE_TOKEN_EN_B64)
+
+
+def use_language(lang: str) -> None:
+    """An English video: English script, voice and text, and YouTube calls go to the English channel. Each GitHub run
+    makes one video, so changing this run's settings touches no other video."""
+    if lang != "en":
+        return
+    config.save_settings({"language": "en"})
+    youtube.TOKEN_FILE = config.DATA / EN_TOKEN
+
+
+def platforms(record: dict) -> list:
+    """Where this video goes: English videos only to the English YouTube channel (no English Facebook or Instagram yet)."""
+    found = [p for p, ok in pipeline.connected().items() if ok]
+    if record.get("lang") == "en":
+        if not youtube.connected():
+            raise RuntimeError("The English YouTube channel is not connected (secret YOUTUBE_TOKEN_EN_B64).")
+        return ["youtube"]
+    return found
 
 
 def slot_at(hhmm: str, now: float = None) -> float:
@@ -248,6 +271,8 @@ def pick_content(at: float = None, skip_id: str = "") -> dict:
         hints = []
     old = [u["topic"] for u in used[-400:]] + [r["story"] for r in made_today(at, skip_id)]
     niche = config.settings().get("channel_prompt") or "facts and stories for a Hindi YouTube and Instagram channel"
+    if config.settings().get("language") == "en":
+        niche = "facts and stories for an English YouTube channel with a worldwide audience"
     answer = writer._quick(f"""You plan short videos for a channel about: {niche}.
 Category for this video: {cat}.
 Give 10 SPECIFIC, fascinating video topics in this category that people will want to watch today: a surprising fact,
@@ -420,6 +445,9 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
     s = config.settings()
     record = {"id": f"{int(at)}", "slot_at": at, "slot": datetime.fromtimestamp(at, IST).strftime("%d %b %H:%M IST"),
               "started": time.time(), "status": "making", "run": os.environ.get("GITHUB_RUN_ID", "")}
+    shape, seconds, lang = slot_format(at)
+    record.update(aspect=shape, length=seconds, lang=lang)
+    use_language(lang)  # before the topic is chosen, so an English video gets an English topic
     before = next((r for r in history() if r.get("id") == record["id"]), None)
     if before and (before.get("remade") or before.get("status") not in ("claimed", None)) and upload:
         record["remade"] = True  # an earlier run for this time died before the video was online
@@ -458,8 +486,6 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
         record["job"] = job_id
         sampler.job = job_id
         record["render_worker"] = _worker_health()
-        shape, seconds = slot_format(at)
-        record.update(aspect=shape, length=seconds)
         if content:  # an evergreen topic: the usual story-led script, with the angle the AI chose
             store.update_job(job_id, instructions=f"Topic angle: {story.get('angle', '')}\nUse only real, checkable facts.",
                              aspect=shape, duration=seconds, with_short=False, motion=False, news=False,
@@ -485,7 +511,7 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
                 logs.add("autopilot", f"Backup copy could not be saved: {exc}", level="warning", job=job_id)
         save(record)
         _share_history(f"Video made for {record['slot']}")
-        connected = [p for p, ok in pipeline.connected().items() if ok]
+        connected = platforms(record)
         if not connected:
             raise RuntimeError("No platform is connected, so the video could not be uploaded.")
         if hold and at - time.time() > 12 * 60 and {"youtube", "facebook"} & set(connected):
@@ -526,7 +552,7 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
             logs.add("autopilot", f"{record['slot']}: already put online from the dashboard; this run does not upload it",
                      level="info", job=job_id)
             return now_rec  # that run's record stays as it is
-        targets = [p for p, ok in pipeline.connected().items() if ok]
+        targets = platforms(record)
         if not targets:
             raise RuntimeError("No platform is connected, so the video could not be uploaded.")
         store.update_job(job_id, privacy=s.get("auto_news_privacy") or "public", publish_to=targets, publish_at=0.0)
@@ -566,6 +592,8 @@ def run_custom(rid: str, spec: dict) -> dict:
               "run": os.environ.get("GITHUB_RUN_ID", ""), "story": spec.get("topic", ""), "category": "Your topic",
               "slot": ("Your video · " + datetime.fromtimestamp(at, IST).strftime("%d %b %H:%M IST")) if when != -1
               else "Your video · waiting for you"}
+    record["lang"] = "en" if spec.get("lang") == "en" else "hi"
+    use_language(record["lang"])
     if when == -1:
         record["upload_at"] = time.time() + 30 * 86400  # never uploaded by itself; the Waiting tab does it
     sampler = metrics.Sampler().start()
@@ -603,7 +631,7 @@ def run_custom(rid: str, spec: dict) -> dict:
         if when == -1:
             record["stage"] = "Ready: upload it from the Waiting tab, or give it a time"
             return _finish(record, sampler, _save)
-        connected = [p for p, ok in pipeline.connected().items() if ok]
+        connected = platforms(record)
         if not connected:
             raise RuntimeError("No platform is connected, so the video could not be uploaded.")
         if at - time.time() > 12 * 60 and {"youtube", "facebook"} & set(connected):
@@ -670,6 +698,7 @@ def remove(record_id: str) -> dict:
     never posted on Instagram. Instagram cannot delete through its API, so a Reel already posted stays."""
     path = _history_dir() / f"{record_id}.json"
     record = json.loads(path.read_text(encoding="utf-8"))
+    use_language(record.get("lang", "hi"))
     links, gone, problems = dict(record.get("links") or {}), [], []
     for platform, url in list(links.items()):
         vid = re.split(r"[/=?]", url.rstrip("/"))[-1]
@@ -697,6 +726,7 @@ def rescue(record_id: str) -> dict:
     """Uploads, right now, a video that was made but whose run died before its time (from its backup copy)."""
     path = _history_dir() / f"{record_id}.json"
     record = json.loads(path.read_text(encoding="utf-8"))
+    use_language(record.get("lang", "hi"))
     sampler = metrics.Sampler().start()
     planned = record.get("status") == "scheduled"  # Instagram's turn, not a rescue
     due = float(record.get("upload_at") or record.get("slot_at") or 0)
@@ -716,7 +746,7 @@ def rescue(record_id: str) -> dict:
         keep = {k: v for k, v in data.items() if k not in ("id", "created", "posts", "youtube_id", "status", "message")}
         store.update_job(job["id"], **keep)
         have = dict(record.get("links") or {})  # already online or scheduled (YouTube, Facebook)
-        targets = [p for p, ok in pipeline.connected().items() if ok and p not in have]
+        targets = [p for p in platforms(record) if p not in have]
         if not targets and not have:
             raise RuntimeError("No platform is connected, so the video could not be uploaded.")
         s = config.settings()
