@@ -256,11 +256,11 @@ LIBRARY_TAG = "music-library"
 
 
 def download_library() -> int:
-    """On GitHub's machine: unpacks the background music library (music.zip in the private draft release
-    "music-library") into music/. The songs are not in the repository: the repo is public and some song licences do not
-    allow sharing the files themselves. Returns the number of songs, 0 when there is no library (generated music)."""
+    """On GitHub's machine: the background music, from the private draft release "music-library". Each song is its
+    own file there, named "<category>__<file>.mp3" (added and removed on the dashboard's Music page), and
+    notes.json holds what each song feels like. The songs are not in the repository: the repo is public and some
+    song licences do not allow sharing the files. Returns the number of songs, 0 when there is none (generated music)."""
     import os
-    import zipfile
     import requests
     token, repo = os.environ.get("GITHUB_TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "")
     if not (token and repo):
@@ -270,20 +270,30 @@ def download_library() -> int:
         rels = requests.get(f"https://api.github.com/repos/{repo}/releases", headers=head, params={"per_page": 100},
                             timeout=30).json()
         rel = next((r for r in rels if r.get("tag_name") == LIBRARY_TAG), None)
-        asset = next((a for a in (rel or {}).get("assets", []) if a["name"] == "music.zip"), None)
-        if not asset:
+        if not rel:
             return 0
-        target = Path(tempfile.gettempdir()) / "music.zip"
-        with requests.get(asset["url"], headers={**head, "Accept": "application/octet-stream"}, stream=True,
-                          timeout=300) as res:
-            res.raise_for_status()
-            with open(target, "wb") as out:
-                for chunk in res.iter_content(1 << 20):
-                    out.write(chunk)
-        with zipfile.ZipFile(target) as z:
-            z.extractall(FOLDER)
-        return sum(1 for p in FOLDER.rglob("*") if p.suffix.lower() in AUDIO_EXTS)
-    except (requests.RequestException, OSError, ValueError, zipfile.BadZipFile) as exc:
+        assets = requests.get(f"https://api.github.com/repos/{repo}/releases/{rel['id']}/assets", headers=head,
+                              params={"per_page": 100}, timeout=30).json()
+        got = 0
+        for asset in assets:
+            name = asset["name"]
+            if name != "notes.json" and not ("__" in name and Path(name).suffix.lower() in AUDIO_EXTS):
+                continue
+            with requests.get(asset["url"], headers={**head, "Accept": "application/octet-stream"}, stream=True,
+                              timeout=300) as res:
+                res.raise_for_status()
+                if name == "notes.json":
+                    FOLDER.mkdir(parents=True, exist_ok=True)
+                    (FOLDER / "library.json").write_bytes(res.content)
+                    continue
+                cat, file = name.split("__", 1)
+                (FOLDER / slug(cat)).mkdir(parents=True, exist_ok=True)
+                with open(FOLDER / slug(cat) / Path(file).name, "wb") as out:
+                    for chunk in res.iter_content(1 << 20):
+                        out.write(chunk)
+                got += 1
+        return got
+    except (requests.RequestException, OSError, ValueError, RuntimeError) as exc:
         logs.add("music", f"The music library could not be downloaded ({exc}); generated music is used", level="warning")
         return 0
 

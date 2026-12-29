@@ -11,6 +11,7 @@ import json
 import os
 import platform
 import re
+from pathlib import Path
 import threading
 import time
 from urllib.parse import urlparse
@@ -30,6 +31,7 @@ STARTED = time.time()
 PLATFORMS = {"youtube": "YouTube", "facebook": "Facebook", "instagram": "Instagram"}
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 30 * 1024 * 1024  # a song upload on the Music page
 _lock = threading.Lock()
 _cache = {"at": 0.0, "data": None, "files": {}}  # files: path -> (sha, record); only the current files are kept
 
@@ -680,6 +682,129 @@ def _known(rid: str) -> dict:
     return next((i for i in pending() if i["id"] == rid), {})
 
 
+# ---- background music: songs in the private draft release "music-library", one file each ---------------------
+
+MUSIC_TAG = "music-library"
+MUSIC_CATS = {"mystery": "Mystery / suspense", "facts": "Facts / curious", "energetic": "Energetic / sports",
+              "calm": "Calm / inspiring", "sad": "Sad / emotional", "devotional": "Devotional / mythology"}
+
+
+def _music_release() -> dict:
+    rels = _api("GET", "/releases", params={"per_page": 100})
+    rel = next((r for r in (rels.json() if rels.ok else []) if r.get("tag_name") == MUSIC_TAG), None)
+    if rel:
+        return rel
+    res = _api("POST", "/releases", json={"tag_name": MUSIC_TAG, "name": "Background music library (private draft)",
+                                          "draft": True, "body": "Songs used under the videos, managed on the dashboard."})
+    return res.json() if res.ok else {}
+
+
+def _music_assets(rel: dict) -> list:
+    res = _api("GET", f"/releases/{rel['id']}/assets", params={"per_page": 100}) if rel else None
+    return res.json() if res is not None and res.ok else []
+
+
+def _music_notes(assets: list) -> dict:
+    a = next((a for a in assets if a["name"] == "notes.json"), None)
+    if not a:
+        return {"tracks": {}, "credits": {}}
+    res = _api("GET", f"/releases/assets/{a['id']}", headers={"Accept": "application/octet-stream"})
+    try:
+        return res.json()
+    except ValueError:
+        return {"tracks": {}, "credits": {}}
+
+
+def _save_music_notes(rel: dict, assets: list, notes: dict) -> None:
+    for a in assets:
+        if a["name"] == "notes.json":
+            _api("DELETE", f"/releases/assets/{a['id']}")
+    requests.post(f"https://uploads.github.com/repos/{REPO}/releases/{rel['id']}/assets", params={"name": "notes.json"},
+                  headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": "application/json"}, timeout=60,
+                  data=json.dumps(notes, ensure_ascii=False).encode("utf-8"))
+
+
+@app.get("/music")
+def music_page():
+    songs, error = {}, ""
+    if not TOKEN:
+        error = "Add a GITHUB_TOKEN on Render so the dashboard can show the music."
+    else:
+        try:
+            rel = _music_release()
+            assets = _music_assets(rel)
+            notes = _music_notes(assets).get("tracks", {})
+            for a in assets:
+                if "__" not in a["name"]:
+                    continue
+                cat, file = a["name"].split("__", 1)
+                songs.setdefault(cat, []).append({"id": a["id"], "file": file, "note": notes.get(cat, {}).get(file, ""),
+                                                  "mb": round(a["size"] / 1e6, 1)})
+        except requests.RequestException as exc:
+            error = f"GitHub did not answer: {exc}"
+    return _page("music", MUSIC, "Music", songs=songs, cats=MUSIC_CATS, error=error, msg=request.args.get("msg", ""))
+
+
+@app.get("/music/play/<int:aid>")
+def music_play(aid: int):
+    """Streams one song from the private release, so it can be heard on the dashboard."""
+    res = requests.get(f"https://api.github.com/repos/{REPO}/releases/assets/{aid}", stream=True, timeout=60,
+                       headers={"Authorization": f"Bearer {TOKEN}", "Accept": "application/octet-stream"})
+    if not res.ok:
+        return Response("Not found", 404)
+    return Response(res.iter_content(1 << 16), mimetype="audio/mpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.post("/music/add")
+def music_add():
+    if not _same_site():
+        return Response("Refused: the request did not come from this dashboard.", 403)
+    f = request.files.get("song")
+    cat = request.form.get("category") if request.form.get("category") in MUSIC_CATS else "mystery"
+    note = " ".join(str(request.form.get("note") or "").split())[:160]
+    if not f or not f.filename:
+        return redirect("/music?msg=Choose a song file first.", 303)
+    ext = Path(f.filename).suffix.lower()
+    if ext not in (".mp3", ".m4a", ".wav", ".ogg"):
+        return redirect("/music?msg=Use an mp3, m4a, wav or ogg file.", 303)
+    data = f.read()
+    if len(data) > 25_000_000:
+        return redirect("/music?msg=That file is over 25 MB. Use a shorter or smaller song.", 303)
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(f.filename).stem).strip("._-")[:70] or "song"
+    file = f"{name}{ext}"
+    rel = _music_release()
+    assets = _music_assets(rel)
+    if any(a["name"] == f"{cat}__{file}" for a in assets):
+        return redirect("/music?msg=A song with this name is already in that category.", 303)
+    res = requests.post(f"https://uploads.github.com/repos/{REPO}/releases/{rel['id']}/assets",
+                        params={"name": f"{cat}__{file}"}, data=data, timeout=300,
+                        headers={"Authorization": f"Bearer {TOKEN}", "Content-Type": f.mimetype or "audio/mpeg"})
+    if not res.ok:
+        return redirect(f"/music?msg={requests.utils.quote(f'GitHub did not take it ({res.status_code}).')}", 303)
+    notes = _music_notes(assets)
+    notes.setdefault("tracks", {}).setdefault(cat, {})[file] = note or MUSIC_CATS[cat]
+    _save_music_notes(rel, _music_assets(rel), notes)
+    return redirect("/music?msg=" + requests.utils.quote(f"Added: {file}. The next videos can use it."), 303)
+
+
+@app.post("/music/delete/<int:aid>")
+def music_delete(aid: int):
+    if not _same_site():
+        return Response("Refused.", 403)
+    rel = _music_release()
+    assets = _music_assets(rel)
+    a = next((a for a in assets if a["id"] == aid), None)
+    if not a:
+        return redirect("/music?msg=That song is not there any more.", 303)
+    _api("DELETE", f"/releases/assets/{aid}")
+    if "__" in a["name"]:
+        cat, file = a["name"].split("__", 1)
+        notes = _music_notes(assets)
+        notes.get("tracks", {}).get(cat, {}).pop(file, None)
+        _save_music_notes(rel, _music_assets(rel), notes)
+    return redirect("/music?msg=" + requests.utils.quote(f"Removed: {a['name'].split('__', 1)[-1]}"), 303)
+
+
 @app.get("/waiting")
 def waiting_page():
     items = pending(fresh=request.args.get("fresh") == "1")
@@ -1061,6 +1186,7 @@ button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display
  <a class="tab {{ 'on' if tab == 'create' }}" href="/create"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg> Create</a>
  <a class="tab {{ 'on' if tab == 'videos' }}" href="/videos"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg> Videos</a>
  <a class="tab {{ 'on' if tab == 'waiting' }}" href="/waiting"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Waiting{% if waiting_count %}<span class="badge">{{ waiting_count }}</span>{% endif %}</a>
+ <a class="tab {{ 'on' if tab == 'music' }}" href="/music"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> Music</a>
  <a class="tab {{ 'on' if tab == 'settings' }}" href="/settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> Settings</a>
  <a class="tab {{ 'on' if tab == 'errors' }}" href="/errors" style="margin-left:10px;font-size:13px">Problems{% if d.errors %}<span class="badge red">{{ d.errors | length }}</span>{% endif %}</a>
  <a class="tab {{ 'on' if tab == 'system' }}" href="/system" style="font-size:13px">Technical</a>
@@ -1075,6 +1201,7 @@ button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display
  <a class="{{ 'on' if tab == 'create' }}" href="/create"><span class="i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg></span>Create</a>
  <a class="{{ 'on' if tab == 'videos' }}" href="/videos"><span class="i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg></span>Videos</a>
  <a class="{{ 'on' if tab == 'waiting' }}" href="/waiting"><span class="i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>Waiting{% if waiting_count %}<span class="badge">{{ waiting_count }}</span>{% endif %}</a>
+ <a class="{{ 'on' if tab == 'music' }}" href="/music"><span class="i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Music</a>
  <a class="{{ 'on' if tab == 'settings' }}" href="/settings"><span class="i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></span>Settings</a>
 </div>
 <main>
@@ -1131,6 +1258,31 @@ CREATE = """
   <p class="mute" style="font-size:12px">Tip: YouTube takes about 6 videos a day, and the planned videos use most of them. Times are India time.</p>
   <p><button style="min-width:180px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> Make video</button></p>
 </form>
+"""
+
+MUSIC = """
+<h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> Background music</h1>
+<p class="mute">The songs played under the videos. The AI picks the one whose category and feel fit each video. Add your own
+royalty-free songs here (for example from Pixabay), listen to them, or remove the ones that do not fit.</p>
+{% if msg %}<div class="note">{{ msg }}</div>{% endif %}
+{% if error %}<p class="bad">{{ error }}</p>{% endif %}
+<form method="post" action="/music/add" enctype="multipart/form-data" class="card" style="max-width:760px">
+  <h2>Add a song</h2>
+  <input type="file" name="song" accept=".mp3,.m4a,.wav,.ogg,audio/*" required>
+  <div style="display:grid;gap:8px;margin-top:10px">
+    <label>Category <select name="category">{% for k, v in cats.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label>How it feels (optional) <input name="note" maxlength="160" placeholder="e.g. slow dark suspense, ghost stories" style="width:100%"></label>
+  </div>
+  <p><button>Upload</button> <span class="mute" style="font-size:12px">Up to 25 MB. Only the first 2 minutes are used.</span></p>
+</form>
+{% for k, v in cats.items() %}{% set list = songs.get(k, []) %}
+<div class="card" style="max-width:760px"><h2>{{ v }} <span class="mute" style="font-size:14px">({{ list|length }})</span></h2>
+{% if not list %}<p class="mute">No song yet: videos in this mood use another category's songs.</p>{% endif %}
+{% for t in list %}<div style="display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)">
+  <div><b>{{ t.file }}</b><br><span class="mute" style="font-size:13px">{{ t.note }} · {{ t.mb }} MB</span></div>
+  <form method="post" action="/music/delete/{{ t.id }}" onsubmit="return confirm('Remove this song?')"><button class="alt" style="color:#e5484d">Remove</button></form>
+  <audio controls preload="none" src="/music/play/{{ t.id }}" style="grid-column:1/-1;width:100%;height:34px"></audio>
+</div>{% endfor %}</div>{% endfor %}
 """
 
 OVERVIEW = """
