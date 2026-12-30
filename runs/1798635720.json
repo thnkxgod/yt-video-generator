@@ -3,14 +3,14 @@
  "slot_at": 1798635720.0,
  "slot": "30 Dec 18:32 IST",
  "started": 1798629534.7198548,
- "status": "making",
+ "status": "made",
  "run": "52738820140",
  "aspect": "9:16",
  "length": 60,
  "lang": "en",
  "test": false,
- "stage": "Making the thumbnail",
- "stage_at": 1798630813.0991194,
+ "stage": "Video ready (render complete)",
+ "stage_at": 1798630823.8608332,
  "story": "The Aerogel That Can Stop a Blowtorch While Holding an Ice Cube",
  "story_url": "",
  "source": "",
@@ -26,5 +26,11 @@
   "gpu": "CPU",
   "free_disk_gb": 1846.7,
   "sdk": "gradio-free"
- }
+ },
+ "title": "The Smoke That Stops Fire",
+ "description": "It is 99.8% air and can stop a blowtorch from melting an ice cube. Discover the secret of aerogel and how it keeps NASA's Mars rovers alive.\n\n#aerogel #science #nasa #physics #engineering",
+ "seconds": 65.2,
+ "made": 1798630823.8608167,
+ "video": "/home/runner/work/_temp/data/jobs/87ec794d8c/video.mp4",
+ "backup": true
 }
