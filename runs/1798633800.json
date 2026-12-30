@@ -3,14 +3,14 @@
  "slot_at": 1798633800.0,
  "slot": "30 Dec 18:00 IST",
  "started": 1798626682.953487,
- "status": "making",
+ "status": "made",
  "run": "52731268941",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Making the thumbnail",
- "stage_at": 1798627487.2196615,
+ "stage": "Video ready (render complete)",
+ "stage_at": 1798627503.3264806,
  "story": "The 18 Sacred Steps of Sabarimala: Why Pilgrims Climb Them Barefoot",
  "story_url": "",
  "source": "",
@@ -26,5 +26,11 @@
   "gpu": "CPU",
   "free_disk_gb": 2069.4,
   "sdk": "gradio-free"
- }
+ },
+ "title": "Sabarimala की अठारह सीढ़ियों का आध्यात्मिक रहस्य",
+ "description": "जानिए सबरीमाला की पधिनिट्टम पडी का गहरा आध्यात्मिक महत्व। कैसे ये अठारह सीढ़ियाँ इंसान के अहंकार को मिटाकर उसे ईश्वर से जोड़ती हैं?\n\n#Sabarimala #Ayyappa #SpiritualFacts #PathinettamPadi #HiddenHistory",
+ "seconds": 52.3,
+ "made": 1798627503.32646,
+ "video": "/home/runner/work/_temp/data/jobs/d4237efdb4/video.mp4",
+ "backup": true
 }
