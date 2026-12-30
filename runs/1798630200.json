@@ -3,14 +3,14 @@
  "slot_at": 1798630200.0,
  "slot": "30 Dec 17:00 IST",
  "started": 1798623092.8387039,
- "status": "making",
+ "status": "made",
  "run": "52721638224",
  "aspect": "16:9",
  "length": 90,
  "lang": "hi",
  "test": false,
- "stage": "Making the thumbnail",
- "stage_at": 1798624218.5688202,
+ "stage": "Video ready (render complete)",
+ "stage_at": 1798624228.3399208,
  "story": "Your Thumb Runs a Marathon Every Year: The Insane Stats of Your Body",
  "story_url": "",
  "source": "",
@@ -26,5 +26,11 @@
   "gpu": null,
   "free_disk_gb": null,
   "sdk": null
- }
+ },
+ "title": "आपके अंगूठे की तैंतीस kilometers लंबी मैराथन!",
+ "description": "बिस्तर पर लेटे रहने का मतलब ये नहीं कि आप कुछ नहीं कर रहे। जानिए आपके शरीर के वो आंकड़े जो आपको पूरी तरह हैरान कर देंगे।\n\n#bodyfacts #marathon #humanbody #amazingfacts #science",
+ "seconds": 63.1,
+ "made": 1798624228.3399045,
+ "video": "/home/runner/work/_temp/data/jobs/a9bdae4f8e/video.mp4",
+ "backup": true
 }
