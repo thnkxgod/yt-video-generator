@@ -3,14 +3,14 @@
  "slot_at": 1798635900.0,
  "slot": "30 Dec 18:35 IST",
  "started": 1798630278.582202,
- "status": "making",
+ "status": "made",
  "run": "52740841750",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Making the thumbnail",
- "stage_at": 1798631313.882269,
+ "stage": "Video ready (render complete)",
+ "stage_at": 1798631320.7823749,
  "story": "The Diderot Effect: Why You Can Never Stop Buying Things",
  "story_url": "",
  "source": "",
@@ -26,5 +26,11 @@
   "gpu": "CPU",
   "free_disk_gb": 1840.5,
   "sdk": "gradio-free"
- }
+ },
+ "title": "Diderot Effect: एक चीज़ आपको कंगाल कैसे बनाती है?",
+ "description": "क्या आपने कभी सोचा है कि एक नया phone लेते ही आप उस पर हज़ार चीज़ें और क्यों खर्च करने लगते हैं? जानिए Denis Diderot की ये दिलचस्प कहानी जो आपकी आँखें खोल देगी।\n\n#shopping #psychology #hindi #dideroteffect #money",
+ "seconds": 49.3,
+ "made": 1798631320.7823637,
+ "video": "/home/runner/work/_temp/data/jobs/a07a5abdcc/video.mp4",
+ "backup": true
 }
