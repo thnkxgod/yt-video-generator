@@ -3,13 +3,13 @@
  "slot_at": 1798630200.0,
  "slot": "30 Dec 17:00 IST",
  "started": 1798623092.8387039,
- "status": "uploading",
+ "status": "scheduled",
  "run": "52721638224",
  "aspect": "16:9",
  "length": 90,
  "lang": "hi",
  "test": false,
- "stage": "Uploading to Facebook",
+ "stage": "Scheduled: YouTube and Facebook go public at 17:00 IST; Instagram is posted at 17:00 IST",
  "stage_at": 1798624302.6136906,
  "story": "Your Thumb Runs a Marathon Every Year: The Insane Stats of Your Body",
  "story_url": "",
@@ -32,5 +32,72 @@
  "seconds": 63.1,
  "made": 1798624228.3399045,
  "video": "/home/runner/work/_temp/data/jobs/a9bdae4f8e/video.mp4",
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/piR2i_ffUTw",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1524324932984008"
+ },
+ "later": [
+  "instagram"
+ ],
+ "scheduled_for": 1798630200.0,
+ "uploaded_at": 1798630200.0,
+ "finished": 1798624311.294154,
+ "metrics": {
+  "machine": "GitHub Actions 1000000906",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 2.9,
+  "cpu_peak_pct": 96.7,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.23,
+  "app_peak_gb": 1.12,
+  "tools_peak_gb": 1.12,
+  "gpu": "none",
+  "disk_free_gb": 90.2,
+  "seconds": 1218,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 300
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 9
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 15
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 27
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 757
+   },
+   {
+    "name": "Picture motion",
+    "seconds": 6
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 66
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 9
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798623353.7779398,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-flash-latest did not answer in time; trying the next Gemini model",
+   "detail": ""
+  }
+ ]
 }
