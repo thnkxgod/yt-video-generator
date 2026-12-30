@@ -9,8 +9,8 @@
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Scheduled: YouTube and Facebook go public at 18:35 IST; Instagram is posted at 18:35 IST",
- "stage_at": 1798631412.9500585,
+ "stage": "Late: its run stopped, uploading the backup copy now",
+ "stage_at": 1798635700.4289458,
  "story": "The Diderot Effect: Why You Can Never Stop Buying Things",
  "story_url": "",
  "source": "",
@@ -103,5 +103,6 @@
    "detail": ""
   }
  ],
- "rescue_run": "52755206528"
+ "rescue_run": "52755206528",
+ "rescue_started": 1798635700.4289436
 }
