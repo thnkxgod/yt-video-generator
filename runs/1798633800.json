@@ -9,8 +9,8 @@
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Scheduled: YouTube and Facebook go public at 18:00 IST; Instagram is posted at 18:00 IST",
- "stage_at": 1798627568.2620318,
+ "stage": "Late: its run stopped, uploading the backup copy now",
+ "stage_at": 1798632971.2913787,
  "story": "The 18 Sacred Steps of Sabarimala: Why Pilgrims Climb Them Barefoot",
  "story_url": "",
  "source": "",
@@ -88,5 +88,6 @@
   ]
  },
  "logs": [],
- "rescue_run": "52747904919"
+ "rescue_run": "52747904919",
+ "rescue_started": 1798632971.2913764
 }
