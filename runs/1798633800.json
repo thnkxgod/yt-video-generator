@@ -2,8 +2,8 @@
  "id": "1798633800",
  "slot_at": 1798633800.0,
  "slot": "30 Dec 18:00 IST",
- "started": 1798626682.953487,
- "status": "scheduled",
+ "started": 1798632935.5966883,
+ "status": "rescuing",
  "run": "52731268941",
  "aspect": "9:16",
  "length": 60,
@@ -87,5 +87,6 @@
    }
   ]
  },
- "logs": []
+ "logs": [],
+ "rescue_run": "52747904919"
 }
