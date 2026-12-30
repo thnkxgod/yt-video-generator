@@ -3,13 +3,13 @@
  "slot_at": 1798633800.0,
  "slot": "30 Dec 18:00 IST",
  "started": 1798632935.5966883,
- "status": "rescuing",
+ "status": "uploaded",
  "run": "52731268941",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Late: its run stopped, uploading the backup copy now",
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
  "stage_at": 1798632971.2913787,
  "story": "The 18 Sacred Steps of Sabarimala: Why Pilgrims Climb Them Barefoot",
  "story_url": "",
@@ -35,59 +35,38 @@
  "backup": true,
  "links": {
   "youtube": "https://youtu.be/8eVHfe6Dt1c",
-  "facebook": "https://www.facebook.com/1568589849675502/videos/5484657195092722"
+  "facebook": "https://www.facebook.com/1568589849675502/videos/5484657195092722",
+  "instagram": "https://www.instagram.com/reel/Dhkobyut3MP/"
  },
- "later": [
-  "instagram"
- ],
+ "later": [],
  "scheduled_for": 1798633800.0,
- "uploaded_at": 1798633800.0,
- "finished": 1798627573.0431876,
+ "uploaded_at": 1798633047.0869868,
+ "finished": 1798633049.2247114,
  "metrics": {
-  "machine": "GitHub Actions 1000000913",
+  "machine": "GitHub Actions 1000000930",
   "os": "ubuntu26",
   "cpu_count": 4,
-  "cpu_avg_pct": 4.7,
-  "cpu_peak_pct": 96.1,
+  "cpu_avg_pct": 30.4,
+  "cpu_peak_pct": 97.0,
   "ram_total_gb": 15.61,
-  "ram_peak_used_gb": 2.06,
-  "app_peak_gb": 0.52,
-  "tools_peak_gb": 0.84,
+  "ram_peak_used_gb": 2.05,
+  "app_peak_gb": 0.12,
+  "tools_peak_gb": 0.44,
   "gpu": "none",
-  "disk_free_gb": 90.2,
-  "seconds": 890,
-  "steps": [
-   {
-    "name": "Write script",
-    "seconds": 87
-   },
-   {
-    "name": "Plan music & graphics",
-    "seconds": 6
-   },
-   {
-    "name": "Voice & pictures",
-    "seconds": 15
-   },
-   {
-    "name": "Thumbnail",
-    "seconds": 33
-   },
-   {
-    "name": "Render (Hugging Face)",
-    "seconds": 684
-   },
-   {
-    "name": "Upload YouTube",
-    "seconds": 54
-   },
-   {
-    "name": "Upload Facebook",
-    "seconds": 5
-   }
-  ]
+  "disk_free_gb": 90.5,
+  "seconds": 78,
+  "steps": []
  },
- "logs": [],
+ "logs": [
+  {
+   "time": 1798633049.2240233,
+   "level": "warning",
+   "area": "autopilot",
+   "message": "The 30 Dec 18:00 IST video went online -13 minutes late",
+   "detail": ""
+  }
+ ],
  "rescue_run": "52747904919",
- "rescue_started": 1798632971.2913764
+ "rescue_started": 1798632971.2913764,
+ "rescued": true
 }
