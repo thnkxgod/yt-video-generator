@@ -3,13 +3,13 @@
  "slot_at": 1798635900.0,
  "slot": "30 Dec 18:35 IST",
  "started": 1798635655.3202353,
- "status": "rescuing",
+ "status": "uploaded",
  "run": "52740841750",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Late: its run stopped, uploading the backup copy now",
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
  "stage_at": 1798635700.4289458,
  "story": "The Diderot Effect: Why You Can Never Stop Buying Things",
  "story_url": "",
@@ -35,74 +35,38 @@
  "backup": true,
  "links": {
   "youtube": "https://youtu.be/KLhcJpIWrqQ",
-  "facebook": "https://www.facebook.com/1568589849675502/videos/1175223542066405"
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1175223542066405",
+  "instagram": "https://www.instagram.com/reel/DhktouzuSe9/"
  },
- "later": [
-  "instagram"
- ],
+ "later": [],
  "scheduled_for": 1798635900.0,
- "uploaded_at": 1798635900.0,
- "finished": 1798631416.6783187,
+ "uploaded_at": 1798635775.7880363,
+ "finished": 1798635778.3127646,
  "metrics": {
-  "machine": "GitHub Actions 1000000923",
+  "machine": "GitHub Actions 1000000936",
   "os": "ubuntu26",
   "cpu_count": 4,
-  "cpu_avg_pct": 2.2,
-  "cpu_peak_pct": 95.1,
+  "cpu_avg_pct": 26.5,
+  "cpu_peak_pct": 95.6,
   "ram_total_gb": 15.61,
-  "ram_peak_used_gb": 2.16,
-  "app_peak_gb": 0.5,
-  "tools_peak_gb": 0.9,
+  "ram_peak_used_gb": 1.86,
+  "app_peak_gb": 0.12,
+  "tools_peak_gb": 0.44,
   "gpu": "none",
-  "disk_free_gb": 90.2,
-  "seconds": 1138,
-  "steps": [
-   {
-    "name": "Write script",
-    "seconds": 129
-   },
-   {
-    "name": "Plan music & graphics",
-    "seconds": 165
-   },
-   {
-    "name": "Voice & pictures",
-    "seconds": 15
-   },
-   {
-    "name": "Thumbnail",
-    "seconds": 39
-   },
-   {
-    "name": "Render (Hugging Face)",
-    "seconds": 711
-   },
-   {
-    "name": "Upload YouTube",
-    "seconds": 63
-   },
-   {
-    "name": "Upload Facebook",
-    "seconds": 4
-   }
-  ]
+  "disk_free_gb": 90.5,
+  "seconds": 78,
+  "steps": []
  },
  "logs": [
   {
-   "time": 1798630570.8188212,
+   "time": 1798635778.3121028,
    "level": "warning",
-   "area": "gemini",
-   "message": "gemini-3.8-flash did not answer in time; trying the next Gemini model",
-   "detail": ""
-  },
-  {
-   "time": 1798630283.706941,
-   "level": "warning",
-   "area": "gemini",
-   "message": "gemini-3.5-flash-lite did not answer (503); using another model",
+   "area": "autopilot",
+   "message": "The 30 Dec 18:35 IST video went online -2 minutes late",
    "detail": ""
   }
  ],
  "rescue_run": "52755206528",
- "rescue_started": 1798635700.4289436
+ "rescue_started": 1798635700.4289436,
+ "rescued": true
 }
