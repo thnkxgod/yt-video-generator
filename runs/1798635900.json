@@ -9,12 +9,22 @@
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Picking a fresh topic from the channel's niche",
- "stage_at": 1798630278.5836241,
+ "stage": "Writing the script",
+ "stage_at": 1798630290.5864172,
  "story": "The Diderot Effect: Why You Can Never Stop Buying Things",
  "story_url": "",
  "source": "",
  "why": "It explains a common modern struggle with consumerism that everyone can relate to.",
  "category": "human behaviourng facts",
- "kind": "content"
+ "kind": "content",
+ "job": "a07a5abdcc",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1840.5,
+  "sdk": "gradio-free"
+ }
 }
