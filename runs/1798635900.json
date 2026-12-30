@@ -3,13 +3,13 @@
  "slot_at": 1798635900.0,
  "slot": "30 Dec 18:35 IST",
  "started": 1798630278.582202,
- "status": "uploading",
+ "status": "scheduled",
  "run": "52740841750",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Uploading to Facebook",
+ "stage": "Scheduled: YouTube and Facebook go public at 18:35 IST; Instagram is posted at 18:35 IST",
  "stage_at": 1798631412.9500585,
  "story": "The Diderot Effect: Why You Can Never Stop Buying Things",
  "story_url": "",
@@ -32,5 +32,75 @@
  "seconds": 49.3,
  "made": 1798631320.7823637,
  "video": "/home/runner/work/_temp/data/jobs/a07a5abdcc/video.mp4",
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/KLhcJpIWrqQ",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1175223542066405"
+ },
+ "later": [
+  "instagram"
+ ],
+ "scheduled_for": 1798635900.0,
+ "uploaded_at": 1798635900.0,
+ "finished": 1798631416.6783187,
+ "metrics": {
+  "machine": "GitHub Actions 1000000923",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 2.2,
+  "cpu_peak_pct": 95.1,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.16,
+  "app_peak_gb": 0.5,
+  "tools_peak_gb": 0.9,
+  "gpu": "none",
+  "disk_free_gb": 90.2,
+  "seconds": 1138,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 129
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 165
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 15
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 39
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 711
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 63
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 4
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798630570.8188212,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.8-flash did not answer in time; trying the next Gemini model",
+   "detail": ""
+  },
+  {
+   "time": 1798630283.706941,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.5-flash-lite did not answer (503); using another model",
+   "detail": ""
+  }
+ ]
 }
