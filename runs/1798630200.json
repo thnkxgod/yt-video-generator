@@ -3,13 +3,13 @@
  "slot_at": 1798630200.0,
  "slot": "30 Dec 17:00 IST",
  "started": 1798629337.6207793,
- "status": "rescuing",
+ "status": "uploaded",
  "run": "52721638224",
  "aspect": "16:9",
  "length": 90,
  "lang": "hi",
  "test": false,
- "stage": "Late: its run stopped, uploading the backup copy now",
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
  "stage_at": 1798629386.395391,
  "story": "Your Thumb Runs a Marathon Every Year: The Insane Stats of Your Body",
  "story_url": "",
@@ -35,71 +35,38 @@
  "backup": true,
  "links": {
   "youtube": "https://youtu.be/piR2i_ffUTw",
-  "facebook": "https://www.facebook.com/1568589849675502/videos/1524324932984008"
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1524324932984008",
+  "instagram": "https://www.instagram.com/reel/DhkhloVuBic/"
  },
- "later": [
-  "instagram"
- ],
+ "later": [],
  "scheduled_for": 1798630200.0,
- "uploaded_at": 1798630200.0,
- "finished": 1798624311.294154,
+ "uploaded_at": 1798629455.9004333,
+ "finished": 1798629457.7504153,
  "metrics": {
-  "machine": "GitHub Actions 1000000906",
+  "machine": "GitHub Actions 1000000919",
   "os": "ubuntu26",
   "cpu_count": 4,
-  "cpu_avg_pct": 2.9,
-  "cpu_peak_pct": 96.7,
-  "ram_total_gb": 15.61,
-  "ram_peak_used_gb": 2.23,
-  "app_peak_gb": 1.12,
-  "tools_peak_gb": 1.12,
+  "cpu_avg_pct": 29.5,
+  "cpu_peak_pct": 96.8,
+  "ram_total_gb": 15.33,
+  "ram_peak_used_gb": 1.89,
+  "app_peak_gb": 0.12,
+  "tools_peak_gb": 0.43,
   "gpu": "none",
-  "disk_free_gb": 90.2,
-  "seconds": 1218,
-  "steps": [
-   {
-    "name": "Write script",
-    "seconds": 300
-   },
-   {
-    "name": "Plan music & graphics",
-    "seconds": 9
-   },
-   {
-    "name": "Voice & pictures",
-    "seconds": 15
-   },
-   {
-    "name": "Thumbnail",
-    "seconds": 27
-   },
-   {
-    "name": "Render (Hugging Face)",
-    "seconds": 757
-   },
-   {
-    "name": "Picture motion",
-    "seconds": 6
-   },
-   {
-    "name": "Upload YouTube",
-    "seconds": 66
-   },
-   {
-    "name": "Upload Facebook",
-    "seconds": 9
-   }
-  ]
+  "disk_free_gb": 94.3,
+  "seconds": 71,
+  "steps": []
  },
  "logs": [
   {
-   "time": 1798623353.7779398,
+   "time": 1798629457.7499008,
    "level": "warning",
-   "area": "gemini",
-   "message": "gemini-flash-latest did not answer in time; trying the next Gemini model",
+   "area": "autopilot",
+   "message": "The 30 Dec 17:00 IST video went online -12 minutes late",
    "detail": ""
   }
  ],
  "rescue_run": "52738455820",
- "rescue_started": 1798629386.3953888
+ "rescue_started": 1798629386.3953888,
+ "rescued": true
 }
