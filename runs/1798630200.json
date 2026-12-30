@@ -9,12 +9,22 @@
  "length": 90,
  "lang": "hi",
  "test": false,
- "stage": "Picking a fresh topic from the channel's niche",
- "stage_at": 1798623092.840433,
+ "stage": "Writing the script",
+ "stage_at": 1798623122.8477538,
  "story": "Your Thumb Runs a Marathon Every Year: The Insane Stats of Your Body",
  "story_url": "",
  "source": "",
  "why": "It connects everyday smartphone habits to mind-blowing biological numbers that viewers will instantly want to test and share.",
  "category": "science facts",
- "kind": "content"
+ "kind": "content",
+ "job": "a9bdae4f8e",
+ "render_worker": {
+  "used": true,
+  "ok": false,
+  "status": 404,
+  "cpu_count": null,
+  "gpu": null,
+  "free_disk_gb": null,
+  "sdk": null
+ }
 }
