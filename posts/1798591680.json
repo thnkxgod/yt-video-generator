@@ -2,9 +2,28 @@
  "id": "1798591680",
  "at": 1798591680.0,
  "kind": "fact",
- "status": "making",
+ "status": "posted",
  "started": 1798591532.456184,
  "tries": 1,
  "slot": "30 Dec 06:18 IST",
- "run": "52648530694"
+ "run": "52648530694",
+ "topic": "The Singing Sands of Rajasthan",
+ "angle": "Certain sand dunes in the Thar desert produce a loud, booming musical hum when walked on, caused by the precise microscopic friction of quartz grains.",
+ "category": "science facts",
+ "text": "राजस्थान के थार रेगिस्तान में कुछ ऐसे *रेतीले टीले* हैं जिन पर चलने से विमान जैसी *आवाज़* आती है। यह अनोखा संगीत केवल तभी बजता है जब हवा या कदमों से *क्वार्ट्ज* के खास कण आपस में रगड़ खाते हैं।",
+ "caption": "जैसलमेर के पास स्थित इन टीलों पर 0.1 से 0.5 मिलीमीटर आकार के गोल कण होते हैं जिन पर सिलिका और आयरन की एक परत होती है। क्या आपने कभी ऐसे बजने वाले रेगिस्तान को देखा है। #TharDesert #RajasthanTourism #SingingSands #Jaisalmer",
+ "photo": "https://en.wikipedia.org/wiki/Thar_Desert",
+ "wiki": [
+  "Singing sand",
+  "Thar Desert",
+  "Jaisalmer"
+ ],
+ "image": "/home/runner/work/_temp/data/posts/1798591680/post.jpg",
+ "made": 1798591589.7901475,
+ "url": "https://www.facebook.com/1568589849675502_122106536397595087",
+ "links": {
+  "facebook": "https://www.facebook.com/1568589849675502_122106536397595087",
+  "instagram": "https://www.instagram.com/p/DhjZddbh5Qz/"
+ },
+ "posted": 1798591604.9696817
 }
