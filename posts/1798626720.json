@@ -2,9 +2,28 @@
  "id": "1798626720",
  "at": 1798626720.0,
  "kind": "latest",
- "status": "making",
+ "status": "posted",
  "started": 1798626639.2844164,
  "tries": 1,
  "slot": "30 Dec 16:02 IST",
- "run": "52731268941"
+ "run": "52731268941",
+ "topic": "ISRO 2027 Space Missions",
+ "angle": "ISRO is targeting 14 launches in 2027 along with expanded private sector participation in the space program.",
+ "category": "upcoming space mission 2027",
+ "text": "भारतीय अंतरिक्ष अनुसंधान संगठन साल *2027* में कुल *14* लॉन्च करने की योजना बना रहा है। यह राष्ट्रीय मिशनों और अंतरिक्ष क्षमता को बढ़ावा देने के लिए प्राइवेट खिलाड़ियों के साथ मिलकर काम करेगा।",
+ "caption": "भारतीय अंतरिक्ष अनुसंधान संगठन यानी इसरो निजी क्षेत्रों की भागीदारी के साथ अंतरिक्ष अर्थव्यवस्था को मजबूत कर रहा है। क्या आपको लगता है कि प्राइवेट कंपनियों के आने से अंतरिक्ष मिशन और तेज़ होंगे? #ISRO #SpaceMission #SpaceEconomy #India",
+ "photo": "https://en.wikipedia.org/wiki/Polar_Satellite_Launch_Vehicle",
+ "wiki": [
+  "Indian Space Research Organisation",
+  "GSLV",
+  "Polar Satellite Launch Vehicle"
+ ],
+ "image": "/home/runner/work/_temp/data/posts/1798626720/post.jpg",
+ "made": 1798626695.9834604,
+ "url": "https://www.facebook.com/1568589849675502_122106766503595087",
+ "links": {
+  "facebook": "https://www.facebook.com/1568589849675502_122106766503595087",
+  "instagram": "https://www.instagram.com/p/DhkcawHl-8z/"
+ },
+ "posted": 1798626707.9634364
 }
