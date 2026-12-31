@@ -2,9 +2,24 @@
  "id": "1798721520",
  "at": 1798721520.0,
  "kind": "latest",
- "status": "making",
+ "status": "posted",
  "started": 1798721129.8409998,
  "tries": 1,
  "slot": "31 Dec 18:22 IST",
- "run": "52967035230"
+ "run": "52967035230",
+ "topic": "SpaceX LunarLink Network on the Moon",
+ "angle": "SpaceX has applied for FCC approval to launch a network of 605 satellites to establish the LunarLink communications network on the Moon.",
+ "category": "SpaceX launch",
+ "text": "चांद पर इंटरनेट के लिए एलोन मस्क की कंपनी स्पेसएक्स ने कुल *605* सैटेलाइट भेजने की योजना बनाई है। यह नया *LunarLink* नेटवर्क चांद पर हाई-स्पीड संचार और नेविगेशन सेवाएं प्रदान करेगा।",
+ "caption": "स्पेसएक्स ने चांद पर संचार और नेविगेशन सेवाएं देने के लिए अमेरिकी नियामक एफसीसी के पास यह प्रस्ताव भेजा है। इस योजना के तहत 288 सैटेलाइट चंद्रमा की कक्षा में और 317 सैटेलाइट अंतरिक्ष में तैनात किए जाएंगे। क्या भविष्य में चांद पर रहना आसान हो जाएगा? #SpaceX #LunarLink #MoonMission #ElonMusk",
+ "photo": "AI picture",
+ "wiki": [],
+ "image": "/home/runner/work/_temp/data/posts/1798721520/post.jpg",
+ "made": 1798721189.000233,
+ "url": "https://www.facebook.com/1568589849675502_122107200177595087",
+ "links": {
+  "facebook": "https://www.facebook.com/1568589849675502_122107200177595087",
+  "instagram": "https://www.instagram.com/p/DhnQpsJH9x_/"
+ },
+ "posted": 1798721201.2238955
 }
