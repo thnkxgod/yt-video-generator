@@ -3,13 +3,13 @@
  "slot_at": 1798722300.0,
  "slot": "31 Dec 18:35 IST",
  "started": 1798717597.306382,
- "status": "uploading",
+ "status": "scheduled",
  "run": "52958718649",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Uploading to Facebook",
+ "stage": "Scheduled: YouTube and Facebook go public at 18:35 IST; Instagram is posted at 18:35 IST",
  "stage_at": 1798718653.5991871,
  "story": "The Battery That Never Needs Charging",
  "story_url": "",
@@ -32,5 +32,68 @@
  "seconds": 57.7,
  "made": 1798718575.6029701,
  "video": "/home/runner/work/_temp/data/jobs/104ea459e8/video.mp4",
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/k_Ni2FpLEfI",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1187944793940743"
+ },
+ "later": [
+  "instagram"
+ ],
+ "scheduled_for": 1798722300.0,
+ "uploaded_at": 1798722300.0,
+ "finished": 1798718659.6455777,
+ "metrics": {
+  "machine": "GitHub Actions 1000001125",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 2.6,
+  "cpu_peak_pct": 95.6,
+  "ram_total_gb": 15.33,
+  "ram_peak_used_gb": 1.9,
+  "app_peak_gb": 0.56,
+  "tools_peak_gb": 0.85,
+  "gpu": "none",
+  "disk_free_gb": 93.9,
+  "seconds": 1062,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 78
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 12
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 15
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 846
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 18
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 69
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 6
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798717607.3091044,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.5-flash-lite gave an unreadable answer; using another model",
+   "detail": ""
+  }
+ ]
 }
