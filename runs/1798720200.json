@@ -3,14 +3,14 @@
  "slot_at": 1798720200.0,
  "slot": "31 Dec 18:00 IST",
  "started": 1798713089.2349524,
- "status": "making",
+ "status": "made",
  "run": "52948410322",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Making the thumbnail",
- "stage_at": 1798713881.485653,
+ "stage": "Video ready (render complete)",
+ "stage_at": 1798713893.3679247,
  "story": "The Quantum Compass That Works Where GPS Fails",
  "story_url": "",
  "source": "",
@@ -26,5 +26,11 @@
   "gpu": "CPU",
   "free_disk_gb": 2020.4,
   "sdk": "gradio-free"
- }
+ },
+ "title": "बिना GPS के रास्ता दिखाने वाला Quantum Compass!",
+ "description": "क्या बिना satellite के भी कोई रास्ता ढूंढ सकता है? देखिए कैसे atoms और laser की ये नयी technology पूरी दुनिया को बदल देगी। #quantum #technology #hindi",
+ "seconds": 57.2,
+ "made": 1798713893.367906,
+ "video": "/home/runner/work/_temp/data/jobs/7604cb4bbc/video.mp4",
+ "backup": true
 }
