@@ -9,8 +9,8 @@
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Scheduled: YouTube and Facebook go public at 18:00 IST; Instagram is posted at 18:00 IST",
- "stage_at": 1798713992.5335677,
+ "stage": "Late: its run stopped, uploading the backup copy now",
+ "stage_at": 1798719379.8827775,
  "story": "The Quantum Compass That Works Where GPS Fails",
  "story_url": "",
  "source": "",
@@ -92,5 +92,6 @@
   ]
  },
  "logs": [],
- "rescue_run": "52962813236"
+ "rescue_run": "52962813236",
+ "rescue_started": 1798719379.8827753
 }
