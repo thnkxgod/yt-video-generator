@@ -3,14 +3,14 @@
  "slot_at": 1798716600.0,
  "slot": "31 Dec 17:00 IST",
  "started": 1798709491.2370737,
- "status": "making",
+ "status": "made",
  "run": "52940042140",
  "aspect": "16:9",
  "length": 90,
  "lang": "hi",
  "test": false,
- "stage": "Making the thumbnail",
- "stage_at": 1798710772.6445785,
+ "stage": "Video ready (render complete)",
+ "stage_at": 1798710784.9773023,
  "story": "The Silent Stones of Kiradu: Why Anyone Who Stays After Sunset Turns to Stone",
  "story_url": "",
  "source": "",
@@ -26,5 +26,11 @@
   "gpu": "CPU",
   "free_disk_gb": 1902.1,
   "sdk": "gradio-free"
- }
+ },
+ "title": "किराडू का रहस्य: जहाँ शाम के बाद इंसान पत्थर बन जाता है",
+ "description": "राजस्थान के किराडू मंदिर का वो खौफ़नाक सच जिसे सुनकर रोंगटे खड़े हो जाएंगे। जानिए क्यों यहाँ रात में रुकना मना है और क्या है उस पुराने श्राप का राज।\n\n#KiraduTemple #HiddenFacts #RajasthanHistory #Mystery #HauntedPlaces",
+ "seconds": 78.0,
+ "made": 1798710784.9772835,
+ "video": "/home/runner/work/_temp/data/jobs/9d7849d24e/video.mp4",
+ "backup": true
 }
