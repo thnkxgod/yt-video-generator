@@ -2,7 +2,13 @@
  "id": "1798716600",
  "slot_at": 1798716600.0,
  "slot": "31 Dec 17:00 IST",
- "started": 1798709445.1301215,
- "status": "claimed",
- "run": "52940042140"
+ "started": 1798709491.2370737,
+ "status": "making",
+ "run": "52940042140",
+ "aspect": "16:9",
+ "length": 90,
+ "lang": "hi",
+ "test": false,
+ "stage": "Picking a fresh topic from the channel's niche",
+ "stage_at": 1798709491.239123
 }
