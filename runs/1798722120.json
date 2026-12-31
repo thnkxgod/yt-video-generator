@@ -9,12 +9,22 @@
  "length": 60,
  "lang": "en",
  "test": false,
- "stage": "Picking a fresh topic from the channel's niche",
- "stage_at": 1798716703.8829484,
+ "stage": "Writing the script",
+ "stage_at": 1798716709.884482,
  "story": "The Ancient Relief Sculpture That Rewrites a Famous Hindu Epic Scene",
  "story_url": "",
  "source": "",
  "why": "Combines a fresh headline-inspired discovery with deep mythological storytelling.",
  "category": "mythology",
- "kind": "content"
+ "kind": "content",
+ "job": "d1881f9da3",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1919.2,
+  "sdk": "gradio-free"
+ }
 }
