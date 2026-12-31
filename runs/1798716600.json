@@ -9,12 +9,22 @@
  "length": 90,
  "lang": "hi",
  "test": false,
- "stage": "Picking a fresh topic from the channel's niche",
- "stage_at": 1798709491.239123,
+ "stage": "Writing the script",
+ "stage_at": 1798709509.242655,
  "story": "The Silent Stones of Kiradu: Why Anyone Who Stays After Sunset Turns to Stone",
  "story_url": "",
  "source": "",
  "why": "taps into the enduring fascination with eerie folklore and cursed places",
  "category": "mysteries facts",
- "kind": "content"
+ "kind": "content",
+ "job": "9d7849d24e",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1902.1,
+  "sdk": "gradio-free"
+ }
 }
