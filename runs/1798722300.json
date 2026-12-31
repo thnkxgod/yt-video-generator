@@ -9,12 +9,22 @@
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Picking a fresh topic from the channel's niche",
- "stage_at": 1798717597.307593,
+ "stage": "Writing the script",
+ "stage_at": 1798717615.3112473,
  "story": "The Battery That Never Needs Charging",
  "story_url": "",
  "source": "",
  "why": "People are tired of charging devices daily and the idea of a 'forever' battery sounds like science fiction.",
  "category": "amazing technology facts",
- "kind": "content"
+ "kind": "content",
+ "job": "104ea459e8",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1540.8,
+  "sdk": "gradio-free"
+ }
 }
