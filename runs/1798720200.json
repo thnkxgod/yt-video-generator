@@ -9,12 +9,22 @@
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Picking a fresh topic from the channel's niche",
- "stage_at": 1798713089.2367356,
+ "stage": "Writing the script",
+ "stage_at": 1798713095.2386632,
  "story": "The Quantum Compass That Works Where GPS Fails",
  "story_url": "",
  "source": "",
  "why": "It showcases mind-bending futuristic technology that solves a major modern vulnerability.",
  "category": "science facts",
- "kind": "content"
+ "kind": "content",
+ "job": "7604cb4bbc",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2020.4,
+  "sdk": "gradio-free"
+ }
 }
