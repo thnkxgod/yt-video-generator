@@ -3,14 +3,14 @@
  "slot_at": 1798806600.0,
  "slot": "01 Jan 18:00 IST",
  "started": 1798799481.3501961,
- "status": "making",
+ "status": "made",
  "run": "53125893610",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Making the thumbnail",
- "stage_at": 1798800339.5863762,
+ "stage": "Video ready (render complete)",
+ "stage_at": 1798800349.9668758,
  "story": "The Cryptic Manuscript That AI Still Cannot Decode: The Voynich Mystery",
  "story_url": "",
  "source": "",
@@ -26,5 +26,11 @@
   "gpu": "CPU",
   "free_disk_gb": 2041.2,
   "sdk": "gradio-free"
- }
+ },
+ "title": "Voynich Manuscript: वो किताब जिसे AI भी नहीं पढ़ पाया!",
+ "description": "Yale University की vault में छिपी छः सौ साल पुरानी ये किताब आज भी दुनिया के लिए एक पहेली है। न तो World War के जासूस और न ही आज की AI इसे डिकोड कर पाई है।\n\n#voynichmanuscript #hiddenfacts #historymysteries #unsolved",
+ "seconds": 59.6,
+ "made": 1798800349.9668603,
+ "video": "/home/runner/work/_temp/data/jobs/9e5e9f8f4e/video.mp4",
+ "backup": true
 }
