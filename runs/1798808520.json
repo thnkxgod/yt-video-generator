@@ -9,12 +9,22 @@
  "length": 60,
  "lang": "en",
  "test": false,
- "stage": "Picking a fresh topic from the channel's niche",
- "stage_at": 1798803079.8863423,
+ "stage": "Writing the script",
+ "stage_at": 1798803085.8879447,
  "story": "The Infinite Hotel Paradox: The Math Problem That Breaks Your Brain",
  "story_url": "",
  "source": "",
  "why": "paradoxes and infinity trigger deep curiosity and make viewers feel like they are learning advanced concepts easily",
  "category": "science facts",
- "kind": "content"
+ "kind": "content",
+ "job": "a3cf820bbd",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2016.9,
+  "sdk": "gradio-free"
+ }
 }
