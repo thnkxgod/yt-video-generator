@@ -3,14 +3,14 @@
  "slot_at": 1798803000.0,
  "slot": "01 Jan 17:00 IST",
  "started": 1798795881.4138503,
- "status": "making",
+ "status": "made",
  "run": "53119595892",
  "aspect": "16:9",
  "length": 90,
  "lang": "hi",
  "test": false,
- "stage": "Making the thumbnail",
- "stage_at": 1798796964.717813,
+ "stage": "Video ready (render complete)",
+ "stage_at": 1798796975.62499,
  "story": "The Pratfall Effect: Why Making Mistakes Makes You More Likable",
  "story_url": "",
  "source": "",
@@ -26,5 +26,11 @@
   "gpu": "CPU",
   "free_disk_gb": 2051.9,
   "sdk": "gradio-free"
- }
+ },
+ "title": "गलतियाँ आपको ज़्यादा attractive क्यों बनाती हैं? | Pratfall Effect",
+ "description": "University of Minnesota के एक मशहूर experiment ने साबित कर दिया कि perfection से ज़्यादा लोग आपकी छोटी कमियों से प्यार करते हैं। जानिए Pratfall Effect का यह मनोवैज्ञानिक सच।\n\n#PsychologyFacts #PratfallEffect #HiddenFacts #HumanBehavior",
+ "seconds": 66.8,
+ "made": 1798796975.6249733,
+ "video": "/home/runner/work/_temp/data/jobs/a29391487c/video.mp4",
+ "backup": true
 }
