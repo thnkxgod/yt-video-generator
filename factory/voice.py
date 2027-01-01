@@ -370,6 +370,77 @@ def _sentence_cuts(clip: np.ndarray, lines: list) -> list:
     return [c * hop for c in cuts] + [len(clip)]
 
 
+def _norm(word: str) -> str:
+    """A word as it can be compared with what the speech recognizer heard: no punctuation, case, nukta or moon dot."""
+    word = unicodedata.normalize("NFC", word.lower()).replace("\u093c", "").replace("\u0901", "\u0902")
+    return re.sub(r"[^\w\u0900-\u097f]", "", word)
+
+
+def _heard(clip: np.ndarray, lang: str) -> list:
+    """What was really said, word by word with its time (Whisper on Groq): [{"word", "start", "end"}], or []."""
+    small, rate = clip[::2], SR // 2  # half the rate is plenty for speech recognition, and half the upload
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(rate)
+        w.writeframes((np.clip(small, -1, 1) * 32767).astype(np.int16).tobytes())
+    data = buf.getvalue()
+    res = keys.rotate("groq", lambda a: requests.post(
+        "https://api.groq.com/openai/v1/audio/transcriptions", headers={"Authorization": f"Bearer {a['GROQ_API_KEY']}"},
+        files={"file": ("voice.wav", data, "audio/wav")}, timeout=120,
+        data={"model": "whisper-large-v3", "response_format": "verbose_json", "language": lang,
+              "timestamp_granularities[]": "word"}))
+    if res is None or not res.ok:
+        logs.add("voice", f"Word timing by speech recognition failed: {getattr(res, 'status_code', 'no answer')}", level="warning")
+        return []
+    try:
+        return [w for w in res.json().get("words") or [] if str(w.get("word", "")).strip()]
+    except ValueError:
+        return []
+
+
+def _heard_timings(lines: list, heard: list, lead: float, total: float) -> list:
+    """Each sentence and each subtitle word at the moment it is really spoken: the script's words are matched to the
+    words Whisper heard, and the few it did not match are placed between their matched neighbours."""
+    import difflib
+    words = [(i, w) for i, ln in enumerate(lines) for w in str(ln["say"]).split()]
+    mine = [_norm(w) for _, w in words]
+    theirs = [_norm(str(h["word"])) for h in heard]
+    start, end = [None] * len(words), [None] * len(words)
+    for block in difflib.SequenceMatcher(None, mine, theirs, autojunk=False).get_matching_blocks():
+        for k in range(block.size):
+            h = heard[block.b + k]
+            start[block.a + k], end[block.a + k] = float(h["start"]), float(h["end"])
+    matched = sum(x is not None for x in start)
+    if not words or matched < 0.55 * len(words):
+        logs.add("voice", f"Speech recognition matched only {matched} of {len(words)} words: timing by pauses instead",
+                 level="warning")
+        return []
+    known = [k for k in range(len(words)) if start[k] is not None]
+    for k in range(len(words)):  # unmatched words: spread between the nearest matched ones
+        if start[k] is None:
+            before = max((j for j in known if j < k), default=None)
+            after = min((j for j in known if j > k), default=None)
+            a = end[before] if before is not None else 0.0
+            b = start[after] if after is not None else total
+            lo = before if before is not None else -1
+            hi = after if after is not None else len(words)
+            step = (b - a) / (hi - lo)
+            start[k], end[k] = a + step * (k - lo - 1), a + step * (k - lo) - 0.02
+    timings = []
+    for i in range(len(lines)):
+        idx = [k for k, (li, _) in enumerate(words) if li == i]
+        if not idx:
+            return []
+        first, last = idx[0], idx[-1]
+        nxt = start[last + 1] if last + 1 < len(words) else total
+        timings.append({"start": lead + max(0.0, start[first] - 0.08), "end": lead + max(end[last], nxt - 0.08),
+                        "words": [{"text": words[k][1], "start": lead + start[k], "end": lead + max(end[k], start[k] + 0.05)}
+                                  for k in idx]})
+    for a, b in zip(timings, timings[1:]):  # sentences follow each other without overlap
+        a["end"] = min(a["end"], b["start"])
+    return timings
+
+
 def _narrate_whole(lines: list, job_dir: Path, s: dict, mood: str = ""):
     """Gemini reads the whole script in one go, so it sounds like one story told in one breath, not separate lines."""
     speak = _gemini_speaker({**s, "voice_speed": s["voice_speed"]})
@@ -377,10 +448,16 @@ def _narrate_whole(lines: list, job_dir: Path, s: dict, mood: str = ""):
     script = "\n".join(str(ln["say"]).strip() for ln in lines)
     clip = _trim(speak(DIRECTION[lang].format(feel=FEEL.get(mood, "curious and dramatic")) + script, ""))
     clip = (clip / (np.max(np.abs(clip)) or 1) * 0.92).astype(np.float32)
+    lead = 0.15
+    timings = _heard_timings(lines, _heard(clip, lang), lead, len(clip) / SR)  # the real moment of every word
+    if timings:
+        audio = np.concatenate([np.zeros(int(lead * SR), np.float32), clip, np.zeros(int(0.5 * SR), np.float32)])
+        _write(job_dir / "narration.wav", polish(audio))
+        logs.add("voice", "Subtitles timed by speech recognition", level="info")
+        return len(audio) / SR, timings
     cuts = _sentence_cuts(clip, lines)
     if not cuts:
         raise RuntimeError("the sentences could not be found in the one-go recording")
-    lead = 0.15
     timings = []
     for i, line in enumerate(lines):
         a, b = cuts[i], cuts[i + 1]

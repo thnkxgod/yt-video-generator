@@ -9,6 +9,10 @@ MOODS = ("devotional", "mystery", "energetic", "calm", "sad")
 _DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 # On screen numbers stay as digits; only the spoken script spells them out.
+_THUMB_EG = {  # examples in the video's own language, or the AI copies the language of the examples
+    "hi": ("🤯 सच, 🤫 रहस्य, 🔥 बड़ी खबर, 🙏 आस्था", "सूरज ढलते ही यहाँ कोई नहीं रुकता", "Hindi (Devanagari)"),
+    "en": ("🤯 TRUE, 🤫 SECRET, 🔥 BREAKING, 🧠 FACT", "Nobody stays here after sunset", "English (no Hindi at all)"),
+}
 _SCREEN_RULE = {
     "hi": "LANGUAGE (strict): every label, title, item and text is everyday Hindi in Devanagari; English words "
           "the sentence has in English letters stay in English letters. "
@@ -69,8 +73,9 @@ Pick the type from what the sentence itself is. If two could fit, choose the sim
     "words": "2 to 4 punchy words in the video's spoken language that make people curious (a question, a shocking
      number or a bold claim from the video)",
     "highlight": "the ONE word of "words" to put in a bright box",
-    "badge": "one emoji and 1-2 words in the spoken language that label the video, e.g. 🤯 सच, 🤫 रहस्य, 🔥 बड़ी खबर, 🙏 आस्था",
-    "subline": "5 to 8 words in the spoken language under the big words that tell what the video is about and make people curious, e.g. सूरज ढलते ही यहाँ कोई नहीं रुकता",
+    "badge": "one emoji and 1-2 words in the spoken language that label the video, e.g. {_THUMB_EG[lang][0]}",
+    "subline": "5 to 8 words in the spoken language under the big words that tell what the video is about and make people curious, e.g. {_THUMB_EG[lang][1]}",
+   THUMBNAIL LANGUAGE (strict): "words", "highlight", "badge" and "subline" are in {_THUMB_EG[lang][2]} only.
     "scene": "in English, a detailed picture made only for the thumbnail that shows what the video is about at a glance:
      ONE clear subject from the story, big and close, a strong emotion (shock, awe, fear, curiosity) or its most dramatic
      moment, with one telling detail of the place or time, bold contrasting colours, cinematic light, simple background.
@@ -96,6 +101,10 @@ Return JSON only: {{"mood": "...", "music_track": "...", "thumbnail": {{...}}, "
         return
     script["music"], script["music_track"], script["directed"] = mood, track, True
     words = " ".join(str(thumb.get("words") or "").split()[:5])
+    if words and lang != "hi" and not all(language.is_clean(str(thumb.get(k) or ""), lang) for k in ("words", "badge", "subline")):
+        logs.add("animations", "Thumbnail text was not in the video's language: using the title instead", level="warning")
+        thumb.update(badge="", subline="", highlight="")
+        words = " ".join(str(script.get("thumbnail_text") or script.get("title") or "").split()[:5])
     if words:
         script["thumb"] = {"from": int(thumb["from"]) if str(thumb.get("from", "")).isdigit() else 0, "words": words,
                            "highlight": str(thumb.get("highlight") or "").strip(), "badge": str(thumb.get("badge") or "")[:24],
