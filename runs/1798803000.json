@@ -3,13 +3,13 @@
  "slot_at": 1798803000.0,
  "slot": "01 Jan 17:00 IST",
  "started": 1798795881.4138503,
- "status": "uploading",
+ "status": "scheduled",
  "run": "53119595892",
  "aspect": "16:9",
  "length": 90,
  "lang": "hi",
  "test": false,
- "stage": "Uploading to Facebook",
+ "stage": "Scheduled: YouTube and Facebook go public at 17:00 IST; Instagram is posted at 17:00 IST",
  "stage_at": 1798797054.7642553,
  "story": "The Pratfall Effect: Why Making Mistakes Makes You More Likable",
  "story_url": "",
@@ -32,5 +32,93 @@
  "seconds": 66.8,
  "made": 1798796975.6249733,
  "video": "/home/runner/work/_temp/data/jobs/a29391487c/video.mp4",
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/_I5uzX38bzg",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/30643921681961311"
+ },
+ "later": [
+  "instagram"
+ ],
+ "scheduled_for": 1798803000.0,
+ "uploaded_at": 1798803000.0,
+ "finished": 1798797060.4323294,
+ "metrics": {
+  "machine": "GitHub Actions 1000001308",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 3.2,
+  "cpu_peak_pct": 95.8,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.25,
+  "app_peak_gb": 1.13,
+  "tools_peak_gb": 1.13,
+  "gpu": "none",
+  "disk_free_gb": 89.8,
+  "seconds": 1179,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 228
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 15
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 93
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 27
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 720
+   },
+   {
+    "name": "Picture motion",
+    "seconds": 9
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 72
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 6
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798796131.5407774,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (522c4873-453f-4b7e-a8fe-400a734bb3fe)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798796131.3982255,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (30e6309c-723e-4de3-9c52-6a598bbb8871)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798796131.1629775,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (f319ad45-06cf-4f3a-8df2-d2c2b68cbba8)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798795885.7957468,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.5-flash-lite gave an unreadable answer; using another model",
+   "detail": ""
+  }
+ ]
 }
