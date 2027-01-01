@@ -2,9 +2,24 @@
  "id": "1798764480",
  "at": 1798764480.0,
  "kind": "fact",
- "status": "making",
+ "status": "posted",
  "started": 1798764325.0262065,
  "tries": 1,
  "slot": "01 Jan 06:18 IST",
- "run": "53064277755"
+ "run": "53064277755",
+ "topic": "The Infinite Hotel Paradox",
+ "angle": "How a fully booked hotel with infinite rooms can still accommodate infinitely more guests.",
+ "category": "science facts",
+ "text": "*अनंत* कमरों वाला एक होटल हमेशा फुल होने पर भी नए मेहमानों को जगह दे सकता है। इसे गणितज्ञ *डेविड हिल्बर्ट* ने *1924* में समझाया था जब पहले कमरे वाले को दूसरे में शिफ्ट किया जाता है।",
+ "caption": "होटल के सभी कमरों में लोग होने के बावजूद हर विषम कमरे को खाली करके नए मेहमानों को ठहराया जा सकता है। क्या आपके अनुसार ऐसा गणितीय चमत्कार असली दुनिया में संभव है? #HilbertHotel #MathParadox #DavidHilbert #InfiniteHotel",
+ "photo": "AI picture",
+ "wiki": [],
+ "image": "/home/runner/work/_temp/data/posts/1798764480/post.jpg",
+ "made": 1798764384.4205732,
+ "url": "https://www.facebook.com/1568589849675502_122107370409595087",
+ "links": {
+  "facebook": "https://www.facebook.com/1568589849675502_122107370409595087",
+  "instagram": "https://www.instagram.com/p/DhojCdUnKCS/"
+ },
+ "posted": 1798764394.7699301
 }
