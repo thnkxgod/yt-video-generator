@@ -3,13 +3,13 @@
  "slot_at": 1798808700.0,
  "slot": "01 Jan 18:35 IST",
  "started": 1798803971.6406603,
- "status": "uploading",
+ "status": "scheduled",
  "run": "53133842029",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Uploading to Facebook",
+ "stage": "Scheduled: YouTube and Facebook go public at 18:35 IST; Instagram is posted at 18:35 IST",
  "stage_at": 1798804973.9486966,
  "story": "The Ancient Bird Sanctuary Where Lord Varaha Conversed with Earth",
  "story_url": "",
@@ -32,5 +32,68 @@
  "seconds": 45.0,
  "made": 1798804903.164411,
  "video": "/home/runner/work/_temp/data/jobs/62012bf4ae/video.mp4",
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/lsAaHQ21HNg",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/4456717141306831"
+ },
+ "later": [
+  "instagram"
+ ],
+ "scheduled_for": 1798808700.0,
+ "uploaded_at": 1798808700.0,
+ "finished": 1798804981.2231944,
+ "metrics": {
+  "machine": "GitHub Actions 1000001330",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 3.8,
+  "cpu_peak_pct": 96.1,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.03,
+  "app_peak_gb": 0.31,
+  "tools_peak_gb": 0.85,
+  "gpu": "none",
+  "disk_free_gb": 89.9,
+  "seconds": 1010,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 321
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 24
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 15
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 36
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 546
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 51
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 7
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798804339.5533805,
+   "level": "warning",
+   "area": "voice",
+   "message": "Speech recognition matched only 61 of 140 words: timing by pauses instead",
+   "detail": ""
+  }
+ ]
 }
