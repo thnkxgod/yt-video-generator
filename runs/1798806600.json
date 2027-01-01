@@ -9,12 +9,22 @@
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Picking a fresh topic from the channel's niche",
- "stage_at": 1798799481.3515117,
+ "stage": "Writing the script",
+ "stage_at": 1798799487.3530264,
  "story": "The Cryptic Manuscript That AI Still Cannot Decode: The Voynich Mystery",
  "story_url": "",
  "source": "",
  "why": "People love unsolved ancient puzzles and secret codes that modern technology still fails to crack.",
  "category": "mysteries facts",
- "kind": "content"
+ "kind": "content",
+ "job": "9e5e9f8f4e",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2041.2,
+  "sdk": "gradio-free"
+ }
 }
