@@ -2,9 +2,24 @@
  "id": "1798799520",
  "at": 1798799520.0,
  "kind": "latest",
- "status": "making",
+ "status": "posted",
  "started": 1798799439.1461122,
  "tries": 1,
  "slot": "01 Jan 16:02 IST",
- "run": "53125893610"
+ "run": "53125893610",
+ "topic": "Grok 5 Beta Launch",
+ "angle": "Elon Musk's new AI model Grok 5 Beta launched, outperforming Claude Opus 5.6 in engineering tests.",
+ "category": "new AI model launch",
+ "text": "SpaceXSI ने नया AI मॉडल *Grok 5 Beta* लॉन्च किया है। यह टेस्ला और स्पेसएक्स की इंजीनियरिंग परीक्षाओं में *Claude Opus 5.6* से आगे निकल गया है।",
+ "caption": "एलोन मस्क की कंपनी SpaceXSI द्वारा लॉन्च किए गए इस नए आर्टिफिशियल इंटेलिजेंस मॉडल ने इंजीनियरिंग परीक्षणों में सबको हैरान कर दिया है। क्या आपको लगता है कि यह नया AI मॉडल बाजार के बाकी सभी टूल्स को पीछे छोड़ देगा? #Grok5 #SpaceXSI #ArtificialIntelligence #TechNews",
+ "photo": "AI picture",
+ "wiki": [],
+ "image": "/home/runner/work/_temp/data/posts/1798799520/post.jpg",
+ "made": 1798799506.3820565,
+ "url": "https://www.facebook.com/1568589849675502_122107538073595087",
+ "links": {
+  "facebook": "https://www.facebook.com/1568589849675502_122107538073595087",
+  "instagram": "https://www.instagram.com/p/DhpmBpgQnSF/"
+ },
+ "posted": 1798799517.3506238
 }
