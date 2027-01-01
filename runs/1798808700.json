@@ -3,14 +3,14 @@
  "slot_at": 1798808700.0,
  "slot": "01 Jan 18:35 IST",
  "started": 1798803971.6406603,
- "status": "making",
+ "status": "made",
  "run": "53133842029",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Making the thumbnail",
- "stage_at": 1798804889.9056249,
+ "stage": "Video ready (render complete)",
+ "stage_at": 1798804903.1644306,
  "story": "The Ancient Bird Sanctuary Where Lord Varaha Conversed with Earth",
  "story_url": "",
  "source": "",
@@ -26,5 +26,11 @@
   "gpu": "CPU",
   "free_disk_gb": 2015.7,
   "sdk": "gradio-free"
- }
+ },
+ "title": "Soron Ji: जहाँ Lord Varaha और पृथ्वी का गुप्त संवाद हुआ",
+ "description": "जानिए सोरों जी के प्राचीन गृद्धवट तीर्थ की वह अनसुनी कथा, जहाँ भगवान वराह और देवी पृथ्वी के बीच मानव जाति के उद्धार का सबसे गहरा संवाद हुआ था। #VarahaAvatar #SoronJi #SanatanDharma #AncientTemples #IndianHistory",
+ "seconds": 45.0,
+ "made": 1798804903.164411,
+ "video": "/home/runner/work/_temp/data/jobs/62012bf4ae/video.mp4",
+ "backup": true
 }
