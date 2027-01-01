@@ -9,12 +9,22 @@
  "length": 60,
  "lang": "hi",
  "test": false,
- "stage": "Picking a fresh topic from the channel's niche",
- "stage_at": 1798803971.642254,
+ "stage": "Writing the script",
+ "stage_at": 1798803980.6444914,
  "story": "The Ancient Bird Sanctuary Where Lord Varaha Conversed with Earth",
  "story_url": "",
  "source": "",
  "why": "Viewers love ancient sacred geography and untold stories tied to well-known avatars.",
  "category": "mythology",
- "kind": "content"
+ "kind": "content",
+ "job": "62012bf4ae",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2015.7,
+  "sdk": "gradio-free"
+ }
 }
