@@ -2,8 +2,8 @@
  "id": "1798808700",
  "slot_at": 1798808700.0,
  "slot": "01 Jan 18:35 IST",
- "started": 1798803971.6406603,
- "status": "scheduled",
+ "started": 1798808448.2260337,
+ "status": "rescuing",
  "run": "53133842029",
  "aspect": "9:16",
  "length": 60,
@@ -95,5 +95,6 @@
    "message": "Speech recognition matched only 61 of 140 words: timing by pauses instead",
    "detail": ""
   }
- ]
+ ],
+ "rescue_run": "53141988166"
 }
