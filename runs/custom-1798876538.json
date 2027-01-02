@@ -3,13 +3,13 @@
  "kind": "custom",
  "slot_at": 1798876604.164789,
  "started": 1798876604.1647892,
- "status": "uploading",
+ "status": "uploaded",
  "run": "53268962106",
  "story": "BGMI esports",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 13:26 IST",
  "lang": "hi",
- "stage": "Uploading to YouTube",
+ "stage": "Online on YouTube",
  "stage_at": 1798877390.4086878,
  "job": "35266eeb18",
  "render_worker": {
@@ -25,5 +25,55 @@
  "description": "BGMI के नए update की तारीख आ गई है और साथ ही MS Dhoni ने Jonathan को revive करके इंटरनेट पर तहलका मचा दिया है। देखिए क्या है पूरी खबर।\n\n#BGMI #Esports #MSDhoni #GamingNews",
  "seconds": 49.0,
  "made": 1798877370.7013204,
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/KSQHmixte-E"
+ },
+ "uploaded_at": 1798877451.988583,
+ "finished": 1798877453.8952305,
+ "metrics": {
+  "machine": "GitHub Actions 1000001504",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 2.9,
+  "cpu_peak_pct": 96.6,
+  "ram_total_gb": 15.33,
+  "ram_peak_used_gb": 2.12,
+  "app_peak_gb": 0.58,
+  "tools_peak_gb": 0.91,
+  "gpu": "none",
+  "disk_free_gb": 94.0,
+  "seconds": 850,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 204
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 6
+   },
+   {
+    "name": "Place news photos",
+    "seconds": 3
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 15
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 525
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 30
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 63
+   }
+  ]
+ },
+ "logs": []
 }
