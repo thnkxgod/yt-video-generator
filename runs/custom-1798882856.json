@@ -10,8 +10,8 @@
  "slot": "Your video · 02 Jan 15:11 IST",
  "lang": "hi",
  "channel": "global",
- "stage": "Recording the voice and making pictures",
- "stage_at": 1798883108.8431396,
+ "stage": "Rendering the video (Hugging Face)",
+ "stage_at": 1798883123.8494973,
  "job": "55519e0c2c",
  "render_worker": {
   "used": true,
