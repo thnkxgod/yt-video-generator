@@ -134,8 +134,7 @@ def settings() -> dict:
             "per_day": _number(_variable("AUTO_VIDEO_PER_DAY"), 1, 1, 4),
             "gpu": "kaggle" if _variable("AUTO_VIDEO_GPU") == "kaggle" else "modal",
             "editable": bool(TOKEN), "read_ok": times is not None, "why": why,
-            "sets": {"all": {"name": "all", "times": [t for t in (parse_times(times) if times else parse_times(DEFAULT_TIMES))
-                                                      if t not in _other_channel(_variable("AUTO_SLOT_FORMATS"), "neeraj")],
+            "sets": {"all": {"name": "all", "times": parse_times(times) if times else parse_times(DEFAULT_TIMES),
                              "formats": parse_formats(_variable("AUTO_SLOT_FORMATS")),
                              "posts": parse_post_times(_variable("AUTO_POST_TIMES"))}}}
 
@@ -172,7 +171,7 @@ LENGTHS = [30, 40, 50, 60, 75, 90, 105, 120, 150, 180]  # seconds, up to 3 minut
 SHAPES = {"9:16": "Portrait (9:16)", "16:9": "Landscape (16:9)"}
 POST_KINDS = {"fact": "Unknown fact", "latest": "Latest & upcoming"}
 LANGS = {"hi": "Hindi", "en": "English"}
-CHANNELS = {"main": "Main channel: Facts & stories", "global": "Global channel: BGMI News"}
+CHANNELS = {"main": "Curious With Why: Facts", "global": "Curious Updater: BGMI News", "neeraj": "Neeraj: BGMI News"}
 
 
 def format_text(formats: dict) -> str:
@@ -537,7 +536,7 @@ def save_settings():
         for (t, shape, sec, lang), chan in zip(rows, chans + ["main"] * 50):
             for hhmm in parse_times(t):
                 formats[hhmm] = (shape if shape in SHAPES else "9:16", _number(sec, DEFAULT_LENGTH, 30, 180),
-                                 "en" if lang == "en" else "hi", "global" if chan == "global" else "main")
+                                 "en" if lang == "en" else "hi", chan if chan in CHANNELS else "main")
         posts = {}
         for t, kind in zip(f.getlist(prefix + "post_time"), f.getlist(prefix + "post_kind")):
             for hhmm in parse_times(t):
@@ -545,9 +544,7 @@ def save_settings():
         return formats, sorted(posts.items())[:6]
 
     def as_text(formats, posts):
-        return {"times": ",".join(sorted(formats)),
-                "formats": ",".join(f"{t}={a}/{n}" + ("/en" if g == "en" else "") + ("/news" if c == "global" else "")
-                                    for t, (a, n, g, c) in sorted(formats.items())),
+        return {"times": ",".join(sorted(formats)), "formats": format_text(formats),
                 "posts": ",".join(f"{t}={k}" for t, k in posts)}
 
     formats, post_times = read_set("")
@@ -581,9 +578,7 @@ def save_settings():
         error = f"At most {MAX_TIMES} videos a day."
     else:
         try:
-            neeraj = _other_channel(_variable("AUTO_SLOT_FORMATS"), "neeraj")  # the Neeraj tab's times stay
-            neeraj = {t: f for t, f in neeraj.items() if t not in formats}
-            _set_variable("AUTO_NEWS_TIMES", ",".join(sorted(set(times) | set(neeraj))))
+            _set_variable("AUTO_NEWS_TIMES", ",".join(times))  # every channel's times are on this page
             _set_variable("AUTO_NEWS_MODE", mode)
             _set_variable("AUTO_NEWS_CATEGORIES", cats)  # kept while Random is chosen
             _set_variable("AUTO_CONTENT_CATEGORIES", content)
@@ -596,7 +591,7 @@ def save_settings():
             news_per_day = _number(request.form.get("news_per_day"), 0, 0, 8)
             _set_variable("AUTO_NEWS_PER_DAY", str(news_per_day))
             _set_variable("AUTO_BREAKING", "on" if news_per_day else "off")
-            _set_variable("AUTO_SLOT_FORMATS", format_text({**formats, **neeraj}))
+            _set_variable("AUTO_SLOT_FORMATS", format_text(formats))
             if VIDEO_ON:  # video mode is switched off: its variables are left alone
                 _set_variable("AUTO_VISUAL_MODE", make)
                 _set_variable("AUTO_VIDEO_MODEL", model)
@@ -1478,18 +1473,23 @@ SETTINGS_BODY = """
 {% macro timeset(p, m) %}
   <div class="modeset">
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Videos a day: <span class="count">{{ m.times | length }}</span></h2>
-  <p class="mute">The main channel's videos (Facts &amp; stories): at each time one video goes online on the main YouTube
-  channel, Facebook and Instagram (India time). The Global channel's news videos have no times: they are made as the
-  news comes in (set below). Keep 20 minutes or more between two times; up to 6 videos a day in all is safe for YouTube.</p>
+  <p class="mute">At each time one video goes online on the channel chosen in its row (India time).
+  <b>Curious With Why</b>: Facts &amp; stories on YouTube, Facebook and Instagram. <b>Neeraj</b>: BGMI News on his YouTube
+  channel (movies south), never a story another channel already used. <b>Curious Updater</b>: a BGMI News video at that time; its other
+  news videos come by themselves as the news comes in (set below). Keep 20 minutes or more between two times.
+  Your channels share about 6 YouTube uploads a day; Neeraj's channel has its own 6.</p>
+  <p class="mute chancount" style="margin-top:0"></p>
   <div class="times">{% for t in m.times %}{% set f = (m.formats or {}).get(t) or ('9:16', s.length, 'hi', 'main') %}<div class="row slotrow"><input type="time" name="{{ p }}time" value="{{ t }}" required>
   <select name="{{ p }}shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="{{ p }}length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
   <select name="{{ p }}lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <select name="{{ p }}chan" aria-label="Channel" onchange="count(this.closest('.modeset'))">{% for k, v in CHANNELS.items() %}<option value="{{ k }}" {% if f[3] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div>{% endfor %}</div>
   <template class="slotrow">{% set t = '' %}{% set f = ('9:16', s.length, 'hi', 'main') %}<div class="row slotrow"><input type="time" name="{{ p }}time" value="{{ t }}" required>
   <select name="{{ p }}shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="{{ p }}length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
   <select name="{{ p }}lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <select name="{{ p }}chan" aria-label="Channel" onchange="count(this.closest('.modeset'))">{% for k, v in CHANNELS.items() %}<option value="{{ k }}" {% if f[3] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div></template>
   <button type="button" class="alt" onclick="add(this)" style="margin-top:6px">+ Add a time</button>
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg> Photo posts a day: {{ (m.posts or []) | length }}</h2>
@@ -1570,7 +1570,12 @@ function addCat(c){const b=document.getElementById('catbox');useCats();
  const have=b.value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
  if(!have.includes(c.toLowerCase()))b.value=(b.value.trim()?b.value.trim().replace(/,$/,'')+', ':'')+c;b.focus()}
 document.addEventListener('DOMContentLoaded',()=>{mode();document.getElementById('catbox').addEventListener('input',useCats)});
-function count(set){set.querySelector('.count').textContent=set.querySelectorAll('.times input').length}
+const CHAN_NAMES={{ CHANNELS | tojson }};
+function count(set){set.querySelector('.count').textContent=set.querySelectorAll('.times input').length;
+ const n={};set.querySelectorAll('.times select[name$="chan"]').forEach(x=>{n[x.value]=(n[x.value]||0)+1});
+ const out=Object.keys(CHAN_NAMES).filter(k=>n[k]).map(k=>CHAN_NAMES[k]+': '+n[k]);
+ const box=set.querySelector('.chancount');if(box)box.textContent=out.length?'Per channel: '+out.join(' · '):''}
+document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('.modeset').forEach(count));
 function drop(b){const set=b.closest('.modeset');b.parentNode.remove();count(set)}
 function add(b){const set=b.closest('.modeset');if(set.querySelectorAll('.times input').length>={{ max_times }})return;
  const r=set.querySelector('template.slotrow').content.firstElementChild.cloneNode(true);
@@ -1666,7 +1671,6 @@ button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display
  <a class="tab {{ 'on' if tab == 'videos' }}" href="/videos"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg> Videos</a>
  <a class="tab {{ 'on' if tab == 'waiting' }}" href="/waiting"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Waiting{% if waiting_count %}<span class="badge">{{ waiting_count }}</span>{% endif %}</a>
  <a class="tab {{ 'on' if tab == 'posts' }}" href="/posts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg> Posts</a>
- <a class="tab {{ 'on' if tab == 'neeraj' }}" href="/neeraj"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Neeraj</a>
  <a class="tab {{ 'on' if tab == 'music' }}" href="/music"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> Music</a>
  <a class="tab {{ 'on' if tab == 'settings' }}" href="/settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> Settings</a>
  <a class="tab {{ 'on' if tab == 'errors' }}" href="/errors" style="margin-left:10px;font-size:13px">Problems{% if d.errors %}<span class="badge red">{{ d.errors | length }}</span>{% endif %}</a>
