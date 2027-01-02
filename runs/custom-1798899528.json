@@ -10,8 +10,8 @@
  "slot": "Your video · 02 Jan 19:49 IST",
  "lang": "hi",
  "channel": "neeraj",
- "stage": "Recording the voice and making pictures",
- "stage_at": 1798899788.3118036,
+ "stage": "Rendering the video (Hugging Face)",
+ "stage_at": 1798899803.3170278,
  "job": "4fd160cf10",
  "render_worker": {
   "used": true,
