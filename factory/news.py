@@ -299,6 +299,42 @@ def _convert(content: bytes, out: Path) -> bool:
         return False
 
 
+def clean_photo(path: Path) -> bool:
+    """False when the photo carries a watermark, a website / channel / TV logo, or big text or a caption printed on it
+    (a Gemini look at a small copy). When the check cannot be made, the photo is kept."""
+    import base64
+    import io
+    from . import keys
+    try:
+        from PIL import Image
+        im = Image.open(path).convert("RGB")
+        im.thumbnail((768, 768))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=85)
+    except Exception:
+        return True
+    body = {"contents": [{"parts": [
+        {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(buf.getvalue()).decode()}},
+        {"text": "Look at this news photo. Answer JSON only: {\"watermark\": true/false, \"logo\": true/false, "
+                 "\"text\": true/false}. watermark: any watermark or stamp. logo: a website, news channel, TV or app "
+                 "logo or name placed on the photo (a logo that is simply part of the scene, like a jersey sponsor, is "
+                 "false). text: a headline, caption or big words printed over the photo."}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0}}
+    for model in ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite"):
+        try:
+            res = keys.rotate("gemini", lambda a, m=model: requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
+                headers={"x-goog-api-key": a["GEMINI_API_KEY"]}, json=body, timeout=30))
+            if res is None or not res.ok:
+                continue
+            text = res.json()["candidates"][0]["content"]["parts"][0]["text"]
+            found = json.loads(text[text.find("{"): text.rfind("}") + 1])
+            return not (found.get("watermark") or found.get("logo") or found.get("text"))
+        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
+            continue
+    return True
+
+
 def download_photos(stories: list, job_dir: Path, aspect: str) -> list:
     """Saves up to MAX_PHOTOS news photos, fitted to the video's shape. Returns [{file, caption, story}]."""
     def one(item):
@@ -322,6 +358,9 @@ def download_photos(stories: list, job_dir: Path, aspect: str) -> list:
                     raw = raw.with_suffix(".png")
                 w, h = _photo_size(raw)
                 if min(w, h) < 300 or max(w, h) > 4 * min(w, h):  # icons, logos and banners
+                    continue
+                if not clean_photo(raw):  # a watermark, a site or channel logo, or big text on it: not used
+                    logs.add("news", f"Photo left out (watermark, logo or text on it): {story['title'][:60]}", level="info")
                     continue
                 if _fit(job_dir, raw, f"news{n}.png", aspect):
                     full = job_dir / f"news{n}_full{raw.suffix}"  # the whole photo, uncropped, for the thumbnail
