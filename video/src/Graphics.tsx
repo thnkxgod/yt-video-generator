@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 
 export type Graphic = (
   | { type: "number"; value: number; suffix: string; label: string }
@@ -258,8 +258,30 @@ const Quote: React.FC<{ g: Extract<Graphic, { type: "quote" }> }> = ({ g }) => {
   );
 };
 
+/** News mode: what someone said, as a broadcast quote card: who said it on a red bar, their words on a dark panel. */
+const NewsQuote: React.FC<{ g: Extract<Graphic, { type: "quote" }> }> = ({ g }) => {
+  const { unit } = useUnit();
+  const frame = useCurrentFrame();
+  const words = g.text.split(" ");
+  const enter = interpolate(frame, [g.at[0], g.at[0] + 10], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  return (
+    <div style={{ width: "88%", transform: `translateX(${(1 - enter) * -30}%)`, opacity: enter }}>
+      <div style={{ display: "inline-flex", alignItems: "center", gap: 14 * unit, background: "#e11d2e", color: "#fff",
+        padding: `${12 * unit}px ${26 * unit}px`, fontSize: 48 * unit, fontWeight: 900, letterSpacing: 1 * unit }}>
+        <span style={{ fontSize: 60 * unit, lineHeight: 0.6 }}>“</span>{g.who || "ON STREAM"}
+      </div>
+      <div style={{ background: "rgba(8,12,24,0.86)", borderLeft: `${10 * unit}px solid #e11d2e`, padding: `${30 * unit}px ${36 * unit}px`,
+        fontSize: 68 * unit, fontWeight: 800, lineHeight: 1.35, color: "#fff", boxShadow: "0 18px 50px rgba(0,0,0,0.5)" }}>
+        {words.map((w, i) => (
+          <span key={i} style={{ opacity: interpolate(frame, [g.at[0] + 6 + i * 3, g.at[0] + 12 + i * 3], [0.1, 1], clamp) }}>{w} </span>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 /** Drawn over the darkened picture, above the area kept for the captions. */
-export const GraphicCard: React.FC<{ graphic: Graphic }> = ({ graphic }) => {
+export const GraphicCard: React.FC<{ graphic: Graphic; news?: boolean }> = ({ graphic, news }) => {
   const { height, width, tall } = useUnit();
   return (
     <AbsoluteFill
@@ -276,7 +298,7 @@ export const GraphicCard: React.FC<{ graphic: Graphic }> = ({ graphic }) => {
       {graphic.type === "steps" ? <Steps g={graphic} /> : null}
       {graphic.type === "percent" ? <Percent g={graphic} /> : null}
       {graphic.type === "fact" ? <Fact g={graphic} /> : null}
-      {graphic.type === "quote" ? <Quote g={graphic} /> : null}
+      {graphic.type === "quote" ? (news ? <NewsQuote g={graphic} /> : <Quote g={graphic} />) : null}
     </AbsoluteFill>
   );
 };

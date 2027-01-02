@@ -122,6 +122,9 @@ def _read(story: dict) -> dict:
             break
     if paragraphs:
         story["text"] = " ".join(paragraphs)[:1800]
+    found = re.search(r"(?:youtube\.com/(?:watch\?v=|embed/|live/|shorts/)|youtu\.be/)([\w-]{11})", page)
+    if found:
+        story["youtube"] = f"https://youtu.be/{found[1]}"  # the original stream or video the story is about
     return story
 
 
@@ -221,6 +224,9 @@ def brief(topic: str, stories: list, picked: bool = False) -> str:
   line with its name, number or date, strongest first. Then why it matters to the viewer and what happens next.
   Short, urgent anchor sentences of 5 to 12 words. No invented scenes, characters, suspense or slow build-up.
   The very last line asks viewers to subscribe and like for the latest news and updates (never "more stories").
+- If a story quotes what a player, streamer or creator said (on a live stream, a post or an interview), give ONE line
+  that says who said it and then their words exactly as the story quotes them ("Scout ने live में कहा: ..."). Never
+  make up or reword a quote; no quote in the stories means no quote line.
 - No made-up people, scenes, dialogue or examples: every sentence is reporting from these stories, or plain
   explanation of what it means.
 - Say when it happened in viewer terms (today, yesterday, this week). Do not read out source names or numbers in brackets.
@@ -367,7 +373,7 @@ def collect(topic: str, job_dir: Path, aspect: str, pick: dict = None) -> dict:
         raise RuntimeError("No recent news found for this topic. Try a more specific or more current topic, "
                            "or turn off news mode.")
     data = {"topic": topic, "searched": time.time(), "brief": brief(topic, stories[:MAX_STORIES + 4], picked=bool(pick)),
-            "stories": [{k: s.get(k, "") for k in ("title", "url", "source", "time", "headline_only")} for s in stories],
+            "stories": [{k: s.get(k, "") for k in ("title", "url", "source", "time", "headline_only", "youtube")} for s in stories],
             "photos": download_photos(stories, job_dir, aspect)}
     record.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     return data

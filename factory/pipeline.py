@@ -191,6 +191,17 @@ def render(job_id: str) -> None:
 
 
 
+def _original_link(job_dir: Path) -> str:
+    """News: a link to the original stream or video the news is about (from the story's own page), so viewers can
+    watch what was really said there."""
+    try:
+        stories = json.loads((job_dir / "news.json").read_text(encoding="utf-8")).get("stories") or []
+    except (OSError, ValueError):
+        return ""
+    link = next((st.get("youtube") for st in stories[:3] if st.get("youtube")), "")
+    return f"\n\n▶ Original stream / video: {link}" if link else ""
+
+
 def _real_photos_everywhere(job: dict, script: dict, found: dict, job_dir: Path) -> bool:
     """Every pictured sentence of a news video gets a real photo: the stories' own photos first, then free Wikimedia
     photos of the topic, then the same real photos again (never the same one twice in a row). An AI picture is made
@@ -468,7 +479,7 @@ def _build(job_id: str) -> None:
         job_id, status="review", progress=100, message="Ready: watch it, then upload",
         title=script.get("title") or job["topic"],
         # the news sites are not listed: a clean description reads better; a music licence that asks for it is credited
-        description=script.get("description", "") + (f"\n\nMusic: {music_credit}" if music_credit else ""),
+        description=script.get("description", "") + _original_link(job_dir) + (f"\n\nMusic: {music_credit}" if music_credit else ""),
         tags=script.get("tags", []), privacy=s["privacy"], warnings=script.get("fact_warnings", []),
         sources=sorted({m["source"] for m in media}), seconds=round(total, 1),
         dirty=False, version=int(time.time()),

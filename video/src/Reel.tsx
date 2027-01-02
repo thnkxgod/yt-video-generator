@@ -86,7 +86,7 @@ const Scene: React.FC<{ shot: Shot; index: number; news?: boolean }> = ({ shot, 
       <Media shot={shot} style={{ transform: shot.depth ? `scale(${1.01 + kick})` /* the depth motion already moves */ : `scale(${scale + kick}) translate(${x}%, ${y}%)`, filter: shot.graphic ? "blur(18px) brightness(0.38) saturate(1.3)" : "saturate(1.2) contrast(1.08)" }} />
       </AbsoluteFill>
       {/* no floating particles (bubbles, bokeh, coins, hearts...): they looked cheap; the look stays clean */}
-      {shot.graphic ? <GraphicCard graphic={shot.graphic} /> : null}
+      {shot.graphic ? <GraphicCard graphic={shot.graphic} news={news} /> : null}
     </AbsoluteFill>
   );
 };
