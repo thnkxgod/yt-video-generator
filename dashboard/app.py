@@ -1244,13 +1244,14 @@ NEERAJ = """
   {% if connected %}<p class="ok">Connected.</p>{% elif connected is none %}<p class="mute">Could not check the connection (the token may not read secrets).</p>
   {% else %}<p class="bad">Not connected yet. Neeraj signs in once on the PC (tools/connect_channel.py neeraj); until then his times are skipped with an error mail.</p>{% endif %}
 </div>{% endif %}
-<div class="card" style="max-width:760px"><h2>Your limit: {{ limit }} videos a day</h2>
+<div class="card" style="max-width:760px" id="askcard"><h2>Your limit: {{ limit }} videos a day</h2>
   <p class="mute" style="margin-top:0">You may use up to {{ limit }} times a day (fewer is fine). For more, ask below:
   when it is approved, your limit goes up by one.</p>
   {% if asked %}<p class="ok">Sent. You will see the new limit here once it is approved.</p>{% endif %}
-  {% if myreq %}<p class="mute">Your request for one more video a day is waiting for approval.</p>
+  {% if myreq %}<p class="mute">Your request for one more video a day{% if myreq.time %} at {{ myreq.time }}{% endif %} is waiting for approval.</p>
   {% elif session.get('who') == 'neeraj' %}<form method="post" action="/neeraj/request" class="row">
-    <input name="note" maxlength="200" placeholder="Why (optional)" style="flex:1"><button>Ask for one more video a day</button></form>{% endif %}
+    <label>At <input type="time" name="time" required></label>
+    <input name="note" maxlength="200" placeholder="Why (optional)" style="flex:1"><button>Ask for this extra time</button></form>{% endif %}
 </div>
 <form method="post" class="card" style="max-width:760px">
   <h2>Videos a day: {{ times|length }} of {{ limit }}</h2>
@@ -1266,7 +1267,7 @@ NEERAJ = """
   <select name="length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == 60 %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}</select>
   <select name="lang">{% for k, v in LANGS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="this.parentNode.remove()">Remove</button></div></template>
-  <button type="button" class="alt" id="naddbtn" onclick="if(document.querySelectorAll('#ntimes .slotrow').length>={{ limit }}){alert('Your limit is {{ limit }} videos a day. Ask for one more above.');return}var r=document.getElementById('nrow').content.firstElementChild.cloneNode(true);document.getElementById('ntimes').appendChild(r);r.querySelector('input').focus()" style="margin-top:6px">+ Add a time</button>
+  <button type="button" class="alt" id="naddbtn" onclick="if(document.querySelectorAll('#ntimes .slotrow').length>={{ limit }}){var c=document.getElementById('askcard');c.scrollIntoView({behavior:'smooth'});var t=c.querySelector('input[type=time]');if(t)t.focus();return}var r=document.getElementById('nrow').content.firstElementChild.cloneNode(true);document.getElementById('ntimes').appendChild(r);r.querySelector('input').focus()" style="margin-top:6px">+ Add a time</button>
   {% if not nj %}
   <h2 style="margin-top:18px">What his videos are</h2>
   <label class="opt"><input type="radio" name="kind" value="news" {% if kind != 'content' %}checked{% endif %}><span><b>BGMI News</b><br>
@@ -1363,11 +1364,14 @@ def neeraj_ask():
     if not _same_site() or not _is_neeraj():
         return Response("Refused.", 403)
     note = " ".join(str(request.form.get("note") or "").split())[:200]
-    _set_variable("NEERAJ_REQUEST", json.dumps({"at": time.time(), "note": note}, ensure_ascii=False))
+    wanted = (parse_times(str(request.form.get("time") or "")) or [""])[0]
+    if not wanted:
+        return redirect("/neeraj", 303)
+    _set_variable("NEERAJ_REQUEST", json.dumps({"at": time.time(), "note": note, "time": wanted}, ensure_ascii=False))
     try:
         from factory import mailer as _m  # a short mail to the owner, when mail is set up here
         if _m.ready():
-            _m.send("Neeraj asks for one more video a day", f"Neeraj asks for one more video a day on his channel.\n"
+            _m.send(f"Neeraj asks for one more video a day at {wanted}", f"Neeraj asks for one more video a day on his channel, at {wanted}.\n"
                     f"Note: {note or '-'}\nAnswer it in the dashboard: Settings (top).")
     except Exception:  # the request is saved either way; the mail is only a nudge
         pass
@@ -1383,16 +1387,30 @@ def neeraj_answer():
         return redirect("/settings", 303)
     msg = "Declined."
     if request.form.get("answer") == "yes":
+        req = neeraj_request()
         formats = parse_formats(_variable("AUTO_SLOT_FORMATS"))
+        wanted = req.get("time") or ""
         mine = sorted(t for t, f in formats.items() if f[3] == "main")
-        if mine:  # the owner's last planned time of the day moves to Neeraj's channel; Neeraj may change its time
+        if wanted and formats.get(wanted, ("", 0, "", ""))[3] == "main":
+            a, n, g, _c = formats[wanted]  # he asked for one of the owner's own times: that video becomes his
+            formats[wanted] = (a, n, g, "neeraj")
+            msg = f"Approved: your {wanted} video now goes to Neeraj's channel."
+        elif wanted and wanted not in formats:
+            formats[wanted] = ("9:16", 60, "hi", "neeraj")
+            gone = ""
+            if mine:  # the owner gives up his last time of the day, so the day's total stays the same
+                gone = mine[-1]
+                formats.pop(gone)
+            msg = f"Approved: Neeraj gets {wanted}." + (f" Your {gone} video is removed so the day's total stays the same." if gone else "")
+        elif mine:  # no time given (older request): the owner's last time moves to him
             t = mine[-1]
             a, n, g, _c = formats[t]
             formats[t] = (a, n, g, "neeraj")
-            _set_variable("AUTO_SLOT_FORMATS", format_text(formats))
             msg = f"Approved: your {t} video now goes to Neeraj's channel (he can change its time)."
         else:
             msg = "Approved: Neeraj may add one more time."
+        _set_variable("AUTO_SLOT_FORMATS", format_text(formats))
+        _set_variable("AUTO_NEWS_TIMES", ",".join(sorted(formats)))
         _set_variable("NEERAJ_MAX", str(neeraj_max() + 1))
     _set_variable("NEERAJ_REQUEST", "")
     with _lock:
@@ -1670,8 +1688,9 @@ SETTINGS_BODY = """
 {% if error %}<p class="bad">{{ error }}</p>{% endif %}
 {% if nmsg %}<p class="ok">{{ nmsg }}</p>{% endif %}
 {% if nreq %}<div class="card" style="border-color:#b45309"><h2>Neeraj asks for one more video a day</h2>
-  <p class="mute" style="margin-top:0">Now {{ nmax }} a day on his channel.{% if nreq.note %} His note: “{{ nreq.note }}”{% endif %}
-  If you approve, your last planned time of the day goes to his channel (the day's total stays the same).</p>
+  <p class="mute" style="margin-top:0">Now {{ nmax }} a day on his channel.{% if nreq.time %} He asks for <b>{{ nreq.time }}</b>.{% endif %}
+  {% if nreq.note %} His note: “{{ nreq.note }}”{% endif %}
+  If you approve, he gets that time and your last planned time of the day is removed, so the day's total stays the same.</p>
   <form method="post" action="/neeraj/answer" class="row"><button name="answer" value="yes">Approve</button>
   <button name="answer" value="no" class="alt">Decline</button></form></div>{% endif %}
 {% if not s.read_ok %}<p class="bad">The saved schedule could not be read from GitHub; showing the default.
