@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798899595.1826262,
  "started": 1798899595.1826274,
- "status": "making",
+ "status": "made",
  "run": "53309522522",
  "story": "Skyesports Championship Vanguard BGMI Points Table: Higgboson Lead by 20 Points After Day 1",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 19:49 IST",
  "lang": "hi",
  "channel": "global",
- "stage": "Making the thumbnail",
+ "stage": "Video ready (render complete)",
  "stage_at": 1798900633.5180185,
  "job": "5f724795a4",
  "render_worker": {
@@ -21,5 +21,10 @@
   "gpu": "CPU",
   "free_disk_gb": 1985.2,
   "sdk": "gradio-free"
- }
+ },
+ "title": "Skyesports Vanguard Day 1: Higgboson 20 points से lead कर रही है",
+ "description": "Skyesports Championship Vanguard BGMI Day 1 match के बाद points table का complete breakdown। Higgboson Esports 75 points के साथ lead कर रही है, वहीं Veltrik ने ज़बरदस्त comeback करके 3rd place हासिल कर ली है!\n\n#BGMI #Skyesports #Higgboson #Esports #Vanguard",
+ "seconds": 35.4,
+ "made": 1798900647.1155984,
+ "backup": true
 }
