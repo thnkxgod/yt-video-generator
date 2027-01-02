@@ -529,7 +529,7 @@ _tries: dict = {}  # address -> [failed login times], to slow down password gues
 
 @app.before_request
 def guard():
-    if request.path in ("/healthz", "/login", "/manifest.webmanifest", "/sw.js", "/offline") or request.path.startswith("/static/"):
+    if request.path in ("/healthz", "/login", "/manifest.webmanifest", "/sw.js", "/offline", "/ui/hi", "/ui/en") or request.path.startswith("/static/"):
         return None  # the app files a phone needs to install the dashboard; they hold no data
     if not PASSWORD:
         return Response("Set DASHBOARD_PASSWORD in Render's environment settings to open the dashboard.", 503)
@@ -561,7 +561,10 @@ def login():
                 NEERAJ_PASSWORD and hmac.compare_digest(str(request.form.get("password") or ""), NEERAJ_PASSWORD))):
             neeraj = not hmac.compare_digest(str(request.form.get("password") or ""), PASSWORD)
             _tries.pop(addr, None)
+            ui = session.get("ui")
             session.clear()
+            if ui:
+                session["ui"] = ui
             session.permanent = request.form.get("remember") == "on"
             session["ok"] = True
             if neeraj:
@@ -575,9 +578,29 @@ def login():
     return render_template_string(LOGIN_PAGE, error=error)
 
 
+@app.get("/ui/<lang>")
+def ui_language(lang: str):
+    """The dashboard's language: English, or easy Hindi (kept in the login cookie, also before logging in)."""
+    session["ui"] = "hi" if lang == "hi" else "en"
+    back = urlparse(request.headers.get("Referer") or "")
+    path = back.path if back.netloc == request.host and back.path.startswith("/") else "/"
+    return redirect(path + (f"?{back.query}" if back.query and back.netloc == request.host else ""), 303)
+
+
+@app.after_request
+def hindi_pages(res):
+    if session.get("ui") == "hi" and res.mimetype == "text/html" and not res.direct_passthrough:
+        from dashboard import hindi
+        res.set_data(hindi.translate(res.get_data(as_text=True)))
+    return res
+
+
 @app.post("/logout")
 def logout():
+    ui = session.get("ui")
     session.clear()
+    if ui:
+        session["ui"] = ui
     return redirect("/login", 303)
 
 
@@ -741,6 +764,8 @@ def _page(tab: str, body: str, title: str, **ctx):
     """Every page: one layout with the navigation bar and the light/dark theme."""
     d = ctx.pop("d", None) or data()
     waiting = ctx.pop("waiting_count", None)
+    if not _is_neeraj() and TOKEN:
+        ctx.setdefault("bell", {"slot": bool(neeraj_request()), "videos": len(video_requests())})
     if waiting is None:
         waiting = len(_visible_pending()) if TOKEN else 0
     return render_template_string(LAYOUT.replace("%%BODY%%", body), tab=tab, title=title, d=d, when=_when, safe=_safe,
@@ -1289,6 +1314,15 @@ def neeraj_max() -> int:
     return _number(saved, 0, 0, 12) if saved not in (None, "") else len(_other_channel(_variable("AUTO_SLOT_FORMATS"), "neeraj"))
 
 
+def video_requests() -> list:
+    """Videos Neeraj asked to make, waiting for the owner's OK: [{id, at, rid, when, job}]."""
+    try:
+        reqs = json.loads(_variable("NEERAJ_VIDEO_REQUESTS") or "[]")
+        return [r for r in reqs if isinstance(r, dict) and r.get("job")] if isinstance(reqs, list) else []
+    except ValueError:
+        return []
+
+
 def neeraj_request() -> dict:
     """Neeraj's open request for one more video a day: {"at": time, "note": text} or {}."""
     try:
@@ -1415,7 +1449,58 @@ def neeraj_answer():
     _set_variable("NEERAJ_REQUEST", "")
     with _lock:
         _cache["at"] = 0
-    return redirect(f"/settings?nmsg={requests.utils.quote(msg)}", 303)
+    return redirect(f"/requests?msg={requests.utils.quote(msg)}", 303)
+
+
+REQUESTS = """
+<h1>🔔 Requests</h1>
+<p class="mute" style="margin:0">What Neeraj asked for. Nothing happens until you approve it.</p>
+{% if msg %}<div class="note">{{ msg }}</div>{% endif %}
+{% if slot %}<div class="card"><h2>One more video a day{% if slot.time %} at {{ slot.time }}{% endif %}</h2>
+  <p class="mute" style="margin-top:0">Now {{ nmax }} a day on his channel.{% if slot.note %} His note: “{{ slot.note }}”{% endif %}
+  If you approve, he gets that time and your last planned time of the day is removed, so the day's total stays the same.</p>
+  <form method="post" action="/neeraj/answer" class="row"><button name="answer" value="yes">Approve</button>
+  <button name="answer" value="no" class="alt">Decline</button></form></div>{% endif %}
+{% for v in videos %}<div class="card"><h2>Video: {{ v.job.topic }}</h2>
+  <p class="mute" style="margin-top:0">{{ 'News' if v.job.kind == 'news' else 'Facts & stories' }} · {{ 'Hindi' if v.job.lang != 'en' else 'English' }}
+  · {{ v.job.aspect }} · {{ length_label(v.job.duration) }} · asked {{ when(v.at) }} IST
+  {% if v.job.instructions %}<br>His note: “{{ v.job.instructions[:300] }}”{% endif %}</p>
+  <form method="post" action="/requests/video/{{ v.id }}" class="row"><button name="answer" value="yes">Approve: make it</button>
+  <button name="answer" value="no" class="alt">Decline</button></form></div>{% endfor %}
+{% if not slot and not videos %}<div class="card"><p class="mute">No requests.</p></div>{% endif %}
+"""
+
+
+@app.get("/requests")
+def requests_page():
+    return _page("requests", REQUESTS, "Requests", slot=neeraj_request(), videos=video_requests(), nmax=neeraj_max(),
+                 msg=request.args.get("msg", ""))
+
+
+@app.post("/requests/video/<vid>")
+def request_video_answer(vid: str):
+    if not _same_site() or _is_neeraj():
+        return Response("Refused.", 403)
+    reqs = video_requests()
+    item = next((r for r in reqs if r.get("id") == vid), None)
+    if not item:
+        return redirect("/requests?msg=" + requests.utils.quote("That request is gone."), 303)
+    msg = "Declined."
+    if request.form.get("answer") == "yes":
+        job = {**item["job"], "channel": "neeraj", "platforms": ["youtube"]}
+        rid = item.get("rid") or f"custom-{int(time.time())}"
+        if rid.isdigit() and float(rid) < time.time() + 25 * 60:  # its planned time has passed: make it now instead
+            rid, job["upload_at"] = f"custom-{int(time.time())}", 0
+        res = _api("POST", f"/actions/workflows/{WORKFLOW}/dispatches",
+                   json={"ref": "main", "inputs": {"slot": f"custom:{rid}", "mode": "upload", "job": json.dumps(job, ensure_ascii=False)}})
+        if res.status_code != 204:
+            return redirect("/requests?msg=" + requests.utils.quote(f"GitHub did not start it ({res.status_code})."), 303)
+        with _lock:
+            _started.append({"topic": job.get("topic", ""), "at": time.time()})
+            _cache["at"] = 0
+        msg = "Approved: the video is being made for Neeraj's channel (about 25 minutes)."
+    _set_variable("NEERAJ_VIDEO_REQUESTS", json.dumps([r for r in reqs if r.get("id") != vid], ensure_ascii=False) if len(reqs) > 1 else "")
+    return redirect("/requests?msg=" + requests.utils.quote(msg), 303)
 
 
 @app.get("/waiting")
@@ -1536,8 +1621,21 @@ def create_video():
            "video_gpu": "kaggle" if request.form.get("video_gpu") == "kaggle" else "modal"}
     if request.form.get("where") == "private":
         job.update(privacy="private", platforms=["youtube"])
-    if _is_neeraj():  # everything Neeraj makes goes only to his own YouTube channel
+    if _is_neeraj():  # everything Neeraj makes goes only to his own YouTube channel, after the owner's OK
         job.update(channel="neeraj", platforms=["youtube"])
+        reqs = video_requests()
+        if len(reqs) >= 10:
+            return redirect("/create?msg=" + requests.utils.quote("You already have 10 videos waiting for approval."), 303)
+        reqs.append({"id": f"v{int(time.time())}", "at": time.time(), "rid": rid, "when": when, "job": job})
+        _set_variable("NEERAJ_VIDEO_REQUESTS", json.dumps(reqs, ensure_ascii=False))
+        try:
+            from factory import mailer as _m
+            if _m.ready():
+                _m.send(f"Neeraj asks to make a video: {topic[:60]}", f"Neeraj asks to make a video on his channel.\n"
+                        f"Topic: {topic}\nApprove or decline it in the dashboard (the bell at the top).")
+        except Exception:  # the request is saved either way
+            pass
+        return redirect("/mine?msg=" + requests.utils.quote("Sent for approval. It is made as soon as it is approved."), 303)
     res = _api("POST", f"/actions/workflows/{WORKFLOW}/dispatches",
                json={"ref": "main", "inputs": {"slot": f"custom:{rid}", "mode": "upload", "job": json.dumps(job, ensure_ascii=False)}})
     if res.status_code != 204:
@@ -1558,6 +1656,8 @@ MINE = """
 <p class="mute" style="margin:0">{{ "Today's news videos on your channel: planned, being made, online, and any problem (India time)." if today
   else "All your channel's videos of the last 14 days (India time)." }}</p>
 {% if msg %}<div class="note">{{ msg }}</div>{% endif %}
+{% if today and asked %}<div class="card"><h2>Waiting for approval</h2>
+  {% for v in asked %}<div style="padding:4px 0">{{ v.job.topic }} <span class="mute" style="font-size:13px">· asked {{ when(v.at) }}</span></div>{% endfor %}</div>{% endif %}
 {% if today %}<div class="card"><h2>Planned today</h2>
   {% if planned %}{% for t in planned %}<span class="chip" style="display:inline-block;margin:2px 6px 2px 0;padding:4px 10px;border:1px solid var(--line);border-radius:14px">{{ t }}</span>{% endfor %}
   {% else %}<p class="mute">No planned times. Add them under Settings.</p>{% endif %}</div>{% endif %}
@@ -1597,7 +1697,7 @@ def mine_page():
                      "error": str(r.get("error") or "")[:300]})
     planned = sorted(t for t, f in settings()["formats"].items() if f[3] == "neeraj")
     return _page("mine" if today else "myvideos", MINE, "Today" if today else "Your videos", d=d, rows=rows, planned=planned,
-                 today=today, msg=request.args.get("msg", ""))
+                 today=today, asked=video_requests() if today else [], msg=request.args.get("msg", ""))
 
 
 @app.post("/skip/<rid>")
@@ -1655,6 +1755,7 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
 button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display:inline-block;width:13px;height:13px;margin-left:8px;vertical-align:-2px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 </style></head><body>
+<a class="theme" href="/ui/{{ 'en' if session.get('ui') == 'hi' else 'hi' }}" style="text-decoration:none" aria-label="Language">{{ 'English' if session.get('ui') == 'hi' else 'हिंदी' }}</a>
 <button class="theme" type="button" onclick="var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.setItem('theme',t)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg> Theme</button>
 <form class="box" method="post">
  <div class="logo"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg></div>
@@ -1915,6 +2016,7 @@ button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display
 {% endif %}
  <span class="spacer"></span>
  <span class="mlinks"><a class="{{ 'on' if tab == 'errors' }}" href="/errors"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>{% if d.errors %} {{ d.errors | length }}{% endif %}</a><a class="{{ 'on' if tab == 'system' }}" href="/system"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></a></span>
+ <a class="theme" href="/ui/{{ 'en' if session.get('ui') == 'hi' else 'hi' }}" style="text-decoration:none" aria-label="Language">{{ 'English' if session.get('ui') == 'hi' else 'हिंदी' }}</a>
  <form method="post" action="/logout" style="margin:0 6px 0 6px"><button class="theme" type="submit" aria-label="Log out"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg><span class="tlabel"> Log out</span></button></form>
  <button class="theme" id="install" type="button" hidden aria-label="Install the app"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span class="tlabel"> Install app</span></button>
  <button class="theme" type="button" onclick="var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.setItem('theme',t)" aria-label="Switch light or dark theme"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span class="tlabel"> Theme</span></button>
@@ -1930,6 +2032,8 @@ button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display
 </div>
 <main>
 {% for p in d.problems %}<p class="bad">{{ p }}</p>{% endfor %}
+{% if bell and (bell.slot or bell.videos) and tab != 'requests' %}<a href="/requests" class="note" style="display:block;text-decoration:none;border-color:#b45309">🔔 <b>Neeraj is waiting for you:</b>
+{% if bell.slot %}1 extra time{% endif %}{% if bell.slot and bell.videos %} · {% endif %}{% if bell.videos %}{{ bell.videos }} video{{ 's' if bell.videos > 1 }} to approve{% endif %} → See</a>{% endif %}
 %%BODY%%
 <p class="mute" style="margin-top:18px;font-size:12px">{{ when(d.now) }} IST{% if refresh %} · refreshes every {{ '30 seconds' if (d.making or d.started) else '2 min' }}{% endif %} ·
  <a href="https://github.com/{{ repo }}/actions" rel="noreferrer">GitHub Actions</a></p>
