@@ -3,15 +3,15 @@
  "slot_at": 1798893000.0,
  "slot": "02 Jan 18:00 IST",
  "started": 1798885878.020319,
- "status": "making",
+ "status": "made",
  "run": "53284914986",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "channel": "main",
  "test": false,
- "stage": "Making the thumbnail",
- "stage_at": 1798887021.3088102,
+ "stage": "Video ready (render complete)",
+ "stage_at": 1798887031.8226442,
  "story": "The Von Restorff Effect: Why Your Brain Only Remembers the Odd One Out",
  "story_url": "",
  "source": "",
@@ -27,5 +27,11 @@
   "gpu": "CPU",
   "free_disk_gb": 1615.7,
   "sdk": "gradio-free"
- }
+ },
+ "title": "Why Your Brain Only Remembers the Odd One Out? 🧠",
+ "description": "हमारा brain एक जैसी चीज़ें तुरंत भूल जाता है, लेकिन अनोखी चीज़ memory में छप जाती है! जानिए Von Restorff Effect का ये सच।\n\n#psychologyfacts #mindhacks #brainfacts #vonrestorff",
+ "seconds": 53.5,
+ "made": 1798887031.822628,
+ "video": "/home/runner/work/_temp/data/jobs/53cbf5f60d/video.mp4",
+ "backup": true
 }
