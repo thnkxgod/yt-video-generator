@@ -10,6 +10,16 @@
  "slot": "Your video · 02 Jan 15:11 IST",
  "lang": "hi",
  "channel": "global",
- "stage": "Searching the latest news on your topic",
- "stage_at": 1798882913.670019
+ "stage": "Picking the news story",
+ "stage_at": 1798882916.671513,
+ "job": "55519e0c2c",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1938.6,
+  "sdk": "gradio-free"
+ }
 }
