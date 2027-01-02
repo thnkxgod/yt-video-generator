@@ -67,6 +67,7 @@ env:
   YOUTUBE_TOKEN_NEERAJ_B64: ${{ secrets.YOUTUBE_TOKEN_NEERAJ_B64 }}   # Neeraj's YouTube channel (the Neeraj tab)
   NEERAJ_CATEGORIES: ${{ vars.NEERAJ_CATEGORIES }}
   NEERAJ_EMAIL: ${{ vars.NEERAJ_EMAIL }}               # Neeraj's own 9 PM report
+  NEERAJ_KIND: ${{ vars.NEERAJ_KIND }}                 # news (BGMI News, default) or content (Facts & stories)
   PYTHONUNBUFFERED: "1"
 
 jobs:

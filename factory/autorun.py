@@ -60,6 +60,7 @@ def setup() -> None:
     changes["slot_formats"] = os.environ.get("AUTO_SLOT_FORMATS", "").strip()  # shape and length of each time
     changes["neeraj_categories"] = os.environ.get("NEERAJ_CATEGORIES", "").strip()
     changes["neeraj_email"] = os.environ.get("NEERAJ_EMAIL", "").strip()
+    changes["neeraj_kind"] = "content" if os.environ.get("NEERAJ_KIND", "").strip() == "content" else "news"
     when = os.environ.get("AUTO_NEWS_WHEN", "").strip()
     changes["news_window"] = when if when in ("today", "upcoming") else "upcoming"  # only current news
     config.save_settings(changes)

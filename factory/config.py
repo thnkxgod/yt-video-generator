@@ -49,6 +49,7 @@ DEFAULTS = {
     "auto_news": "off",                 # on: news videos are made and uploaded by themselves at auto_news_times
     "auto_news_times": "05:00,06:00,17:00,18:00,18:35",
     "neeraj_categories": "",
+    "neeraj_kind": "news",              # Neeraj's channel: "news" (BGMI News, like the Global channel) or "content"
     "neeraj_email": "",                 # Neeraj gets his own 9 PM report of his channel's videos            # Neeraj's channel: the subjects of its Facts & stories videos
     "slot_formats": "",                 # per time: "05:00=9:16/60,17:00=16:9/90" (shape/seconds); missing times use aspect + duration_sec  # India time (IST), when each video goes online
     "auto_news_topic": "",              # empty: the day's top news; else news on this topic

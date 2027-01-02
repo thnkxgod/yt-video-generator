@@ -1166,7 +1166,7 @@ def breaking_answer(rid: str):
 
 NEERAJ = """
 <h1>Neeraj's channel</h1>
-<p class="mute" style="margin:0">Facts &amp; stories videos made with this setup, uploaded only to Neeraj's YouTube channel.</p>
+<p class="mute" style="margin:0">Videos made with this setup, uploaded only to Neeraj's YouTube channel.</p>
 {% if saved %}<p class="ok">Saved. The new times start within 15 minutes.</p>{% endif %}
 {% if error %}<p class="bad">{{ error }}</p>{% endif %}
 <div class="card" style="max-width:760px"><h2>YouTube channel</h2>
@@ -1188,7 +1188,12 @@ NEERAJ = """
   <select name="lang">{% for k, v in LANGS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="this.parentNode.remove()">Remove</button></div></template>
   <button type="button" class="alt" onclick="var r=document.getElementById('nrow').content.firstElementChild.cloneNode(true);document.getElementById('ntimes').appendChild(r);r.querySelector('input').focus()" style="margin-top:6px">+ Add a time</button>
-  <h2 style="margin-top:18px">Neeraj's subjects</h2>
+  <h2 style="margin-top:18px">What his videos are</h2>
+  <label class="opt"><input type="radio" name="kind" value="news" {% if kind != 'content' %}checked{% endif %}><span><b>BGMI News</b><br>
+    <span class="mute">The same news videos as the Global channel, on the news subjects in Settings (never the same story twice).</span></span></label>
+  <label class="opt"><input type="radio" name="kind" value="content" {% if kind == 'content' %}checked{% endif %}><span><b>Facts &amp; stories</b><br>
+    <span class="mute">Facts and stories on his own subjects below.</span></span></label>
+  <h2 style="margin-top:18px">Neeraj's subjects <span class="mute" style="font-size:14px">(Facts &amp; stories only)</span></h2>
   <p class="mute">What his videos are about, with commas in between. A topic is never used twice.</p>
   <input name="categories" value="{{ categories }}" maxlength="1300" placeholder="e.g. cricket facts, history mysteries, motivation" style="width:100%">
   <p><button>Save</button></p>
@@ -1203,7 +1208,8 @@ def _neeraj_state() -> dict:
     if TOKEN:
         res = _api("GET", "/actions/secrets/YOUTUBE_TOKEN_NEERAJ_B64")
         connected = True if res.ok else (False if res.status_code == 404 else None)
-    return {"times": sorted(formats), "formats": formats, "categories": _variable("NEERAJ_CATEGORIES") or "", "connected": connected}
+    return {"times": sorted(formats), "formats": formats, "categories": _variable("NEERAJ_CATEGORIES") or "", "connected": connected,
+            "kind": "content" if _variable("NEERAJ_KIND") == "content" else "news"}
 
 
 @app.get("/neeraj")
@@ -1230,15 +1236,17 @@ def neeraj_save():
         error = "Add a GITHUB_TOKEN on Render so the dashboard can save."
     elif clash:
         error = f"{', '.join(clash)} is already a time of your own channels. Choose another time."
-    elif mine and not cats:
-        error = "Type at least one subject for Neeraj's videos."
+    elif mine and not cats and f.get("kind") == "content":
+        error = "Type at least one subject for Neeraj's Facts & stories videos."
     if error:
-        st = {**_neeraj_state(), "times": sorted(mine), "formats": mine, "categories": cats}
+        st = {**_neeraj_state(), "times": sorted(mine), "formats": mine, "categories": cats,
+              "kind": "content" if f.get("kind") == "content" else "news"}
         return _page("neeraj", NEERAJ, "Neeraj", **st, saved="", error=error), 400
     try:
         _set_variable("AUTO_NEWS_TIMES", ",".join(sorted(set(other_times) | set(mine))))
         _set_variable("AUTO_SLOT_FORMATS", format_text({**others, **mine}))
         _set_variable("NEERAJ_CATEGORIES", cats)
+        _set_variable("NEERAJ_KIND", "content" if f.get("kind") == "content" else "news")
     except (RuntimeError, requests.RequestException) as exc:
         return _page("neeraj", NEERAJ, "Neeraj", **_neeraj_state(), saved="", error=str(exc)), 400
     with _lock:

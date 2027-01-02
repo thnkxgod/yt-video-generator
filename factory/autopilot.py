@@ -499,7 +499,8 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
 
     sampler.on_step = on_step
     try:
-        content = channel != "global"  # the main channel makes Facts & stories, the Global channel BGMI News
+        # the main channel makes Facts & stories, the Global channel BGMI News; Neeraj's channel what its tab says
+        content = channel == "main" or (channel == "neeraj" and s.get("neeraj_kind") == "content")
         _stage(record, "Picking a fresh topic from the channel's niche" if content else "Picking the news story",
                share=upload)
         story = pick_content(at, record["id"]) if content else pick_story(at, record["id"])
