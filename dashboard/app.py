@@ -22,6 +22,18 @@ from flask import Flask, Response, jsonify, redirect, render_template_string, re
 REPO = os.environ.get("GITHUB_REPO", "").strip()  # owner/name of the repo that makes the videos (set on Render)
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 PASSWORD = os.environ.get("DASHBOARD_PASSWORD", "")
+# Neeraj's own login (set NEERAJ_PASSWORD on Render): he sees only his channel's videos, Waiting, Create and his times
+NEERAJ_PASSWORD = os.environ.get("NEERAJ_PASSWORD", "")
+NEERAJ_PATHS = re.compile(r"/(mine|waiting|create|neeraj|neeraj/request|logout|media/\d+|waiting/[\w-]+/\w+)?")
+
+
+def _is_neeraj() -> bool:
+    return session.get("who") == "neeraj"
+
+
+def _mine(record: dict) -> bool:
+    """A record of Neeraj's channel (older records without a channel are the owner's)."""
+    return (record or {}).get("channel") == "neeraj"
 DEFAULT_TIMES = os.environ.get("AUTO_NEWS_TIMES", "05:00,06:00,17:00,18:00,18:35")
 MAX_TIMES = 24
 WORKFLOW = "auto-news.yml"
@@ -478,6 +490,11 @@ def guard():
     if not REPO:
         return Response("Set GITHUB_REPO (your-github-name/your-repo) in Render's environment settings.", 503)
     if session.get("ok"):
+        if _is_neeraj():
+            if request.path == "/":
+                return redirect("/mine", 303)
+            if not NEERAJ_PATHS.fullmatch(request.path):
+                return Response("This page is not part of Neeraj's dashboard.", 403)
         return None
     if request.method == "GET":
         return redirect("/login?next=" + requests.utils.quote(request.full_path.rstrip("?")), 303)
@@ -494,12 +511,16 @@ def login():
         recent = [t for t in _tries.get(addr, []) if t > time.time() - 600]
         if len(recent) >= 5:
             error = "Too many wrong passwords. Wait 10 minutes and try again."
-        elif _same_site() and hmac.compare_digest(str(request.form.get("password") or ""), PASSWORD):
+        elif _same_site() and (hmac.compare_digest(str(request.form.get("password") or ""), PASSWORD) or (
+                NEERAJ_PASSWORD and hmac.compare_digest(str(request.form.get("password") or ""), NEERAJ_PASSWORD))):
+            neeraj = not hmac.compare_digest(str(request.form.get("password") or ""), PASSWORD)
             _tries.pop(addr, None)
             session.clear()
             session.permanent = request.form.get("remember") == "on"
             session["ok"] = True
-            nxt = str(request.args.get("next") or "/")
+            if neeraj:
+                session["who"] = "neeraj"
+            nxt = "/mine" if neeraj else str(request.args.get("next") or "/")
             return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else "/", 303)
         else:
             _tries[addr] = recent + [time.time()]
@@ -517,6 +538,7 @@ def logout():
 @app.get("/settings")
 def settings_page():
     return _page("settings", SETTINGS_BODY, "Settings", s=settings(), saved=request.args.get("saved"), error="",
+                 nreq=neeraj_request(), nmax=neeraj_max(), nmsg=request.args.get("nmsg", ""),
                  max_times=MAX_TIMES, cleaned=request.args.get("cleaned", ""))
 
 
@@ -592,6 +614,7 @@ def save_settings():
             _set_variable("AUTO_NEWS_PER_DAY", str(news_per_day))
             _set_variable("AUTO_BREAKING", "on" if news_per_day else "off")
             _set_variable("AUTO_SLOT_FORMATS", format_text(formats))
+            _set_variable("NEERAJ_MAX", str(sum(1 for f in formats.values() if f[3] == "neeraj")))
             if VIDEO_ON:  # video mode is switched off: its variables are left alone
                 _set_variable("AUTO_VISUAL_MODE", make)
                 _set_variable("AUTO_VIDEO_MODEL", model)
@@ -673,7 +696,7 @@ def _page(tab: str, body: str, title: str, **ctx):
     d = ctx.pop("d", None) or data()
     waiting = ctx.pop("waiting_count", None)
     if waiting is None:
-        waiting = len(pending()) if TOKEN else 0
+        waiting = len(_visible_pending()) if TOKEN else 0
     return render_template_string(LAYOUT.replace("%%BODY%%", body), tab=tab, title=title, d=d, when=_when, safe=_safe,
                                   PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, SHAPES=SHAPES, POST_KINDS=POST_KINDS, LANGS=LANGS, CHANNELS=CHANNELS, VIDEO_MODELS=VIDEO_MODELS, VIDEO_GPUS=VIDEO_GPUS, VIDEO_ON=VIDEO_ON, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
 
@@ -772,8 +795,14 @@ def _update_record(rid: str, **changes) -> bool:
     return False
 
 
+def _visible_pending(fresh: bool = False) -> list:
+    """The waiting videos this login may see: Neeraj only his channel's."""
+    items = pending(fresh)
+    return [i for i in items if _mine(i.get("record"))] if _is_neeraj() else items
+
+
 def _known(rid: str) -> dict:
-    return next((i for i in pending() if i["id"] == rid), {})
+    return next((i for i in _visible_pending() if i["id"] == rid), {})
 
 
 # ---- background music: songs in the private draft release "music-library", one file each ---------------------
@@ -1160,7 +1189,7 @@ def breaking_answer(rid: str):
 # ---- Neeraj's channel: its own YouTube channel, times and subjects (the videos are made with this setup) -------
 
 NEERAJ = """
-<h1>Neeraj's channel</h1>
+<h1>{% if session.get('who') == 'neeraj' %}Settings{% else %}Neeraj's channel{% endif %}</h1>
 <p class="mute" style="margin:0">Videos made with this setup, uploaded only to Neeraj's YouTube channel.</p>
 {% if saved %}<p class="ok">Saved. The new times start within 15 minutes.</p>{% endif %}
 {% if error %}<p class="bad">{{ error }}</p>{% endif %}
@@ -1168,8 +1197,16 @@ NEERAJ = """
   {% if connected %}<p class="ok">Connected.</p>{% elif connected is none %}<p class="mute">Could not check the connection (the token may not read secrets).</p>
   {% else %}<p class="bad">Not connected yet. Neeraj signs in once on the PC (tools/connect_channel.py neeraj); until then his times are skipped with an error mail.</p>{% endif %}
 </div>
+<div class="card" style="max-width:760px"><h2>Your limit: {{ limit }} videos a day</h2>
+  <p class="mute" style="margin-top:0">You may use up to {{ limit }} times a day (fewer is fine). For more, ask below:
+  when it is approved, your limit goes up by one.</p>
+  {% if asked %}<p class="ok">Sent. You will see the new limit here once it is approved.</p>{% endif %}
+  {% if myreq %}<p class="mute">Your request for one more video a day is waiting for approval.</p>
+  {% elif session.get('who') == 'neeraj' %}<form method="post" action="/neeraj/request" class="row">
+    <input name="note" maxlength="200" placeholder="Why (optional)" style="flex:1"><button>Ask for one more video a day</button></form>{% endif %}
+</div>
 <form method="post" class="card" style="max-width:760px">
-  <h2>Videos a day: {{ times|length }}</h2>
+  <h2>Videos a day: {{ times|length }} of {{ limit }}</h2>
   <p class="mute">At each time one video goes online on Neeraj's channel (India time). These times are part of the day's
   videos made by this setup: keep 20 minutes or more from the other times.</p>
   <div id="ntimes">{% for t in times %}{% set f = formats.get(t) %}<div class="row slotrow"><input type="time" name="time" value="{{ t }}" required>
@@ -1196,6 +1233,21 @@ NEERAJ = """
 """
 
 
+def neeraj_max() -> int:
+    """Neeraj's videos a day at most: set by the owner (his rows in Settings, plus each approved request)."""
+    saved = _variable("NEERAJ_MAX")
+    return _number(saved, 0, 0, 12) if saved not in (None, "") else len(_other_channel(_variable("AUTO_SLOT_FORMATS"), "neeraj"))
+
+
+def neeraj_request() -> dict:
+    """Neeraj's open request for one more video a day: {"at": time, "note": text} or {}."""
+    try:
+        req = json.loads(_variable("NEERAJ_REQUEST") or "{}")
+        return req if isinstance(req, dict) and req.get("at") else {}
+    except ValueError:
+        return {}
+
+
 def _neeraj_state() -> dict:
     text = _variable("AUTO_SLOT_FORMATS") or ""
     formats = _other_channel(text, "neeraj")
@@ -1204,7 +1256,8 @@ def _neeraj_state() -> dict:
         res = _api("GET", "/actions/secrets/YOUTUBE_TOKEN_NEERAJ_B64")
         connected = True if res.ok else (False if res.status_code == 404 else None)
     return {"times": sorted(formats), "formats": formats, "categories": _variable("NEERAJ_CATEGORIES") or "", "connected": connected,
-            "kind": "content" if _variable("NEERAJ_KIND") == "content" else "news"}
+            "kind": "content" if _variable("NEERAJ_KIND") == "content" else "news", "limit": neeraj_max(),
+            "myreq": neeraj_request(), "asked": request.args.get("asked")}
 
 
 @app.get("/neeraj")
@@ -1230,7 +1283,10 @@ def neeraj_save():
     if not TOKEN:
         error = "Add a GITHUB_TOKEN on Render so the dashboard can save."
     elif clash:
-        error = f"{', '.join(clash)} is already a time of your own channels. Choose another time."
+        error = f"{', '.join(clash)} is already a time of {'the other channels' if _is_neeraj() else 'your own channels'}. Choose another time."
+    elif len(mine) > neeraj_max():
+        error = (f"At most {neeraj_max()} videos a day. Remove a time, or ask for one more below."
+                 if _is_neeraj() else f"Neeraj's limit is {neeraj_max()} a day: change it in Settings (the channel of each time).")
     elif mine and not cats and f.get("kind") == "content":
         error = "Type at least one subject for Neeraj's Facts & stories videos."
     if error:
@@ -1249,16 +1305,59 @@ def neeraj_save():
     return redirect("/neeraj?saved=1", 303)
 
 
+@app.post("/neeraj/request")
+def neeraj_ask():
+    """Neeraj asks the owner for one more video a day; the owner sees it in Settings and answers there."""
+    if not _same_site() or not _is_neeraj():
+        return Response("Refused.", 403)
+    note = " ".join(str(request.form.get("note") or "").split())[:200]
+    _set_variable("NEERAJ_REQUEST", json.dumps({"at": time.time(), "note": note}, ensure_ascii=False))
+    try:
+        from factory import mailer as _m  # a short mail to the owner, when mail is set up here
+        if _m.ready():
+            _m.send("Neeraj asks for one more video a day", f"Neeraj asks for one more video a day on his channel.\n"
+                    f"Note: {note or '-'}\nAnswer it in the dashboard: Settings (top).")
+    except Exception:  # the request is saved either way; the mail is only a nudge
+        pass
+    return redirect("/neeraj?asked=1", 303)
+
+
+@app.post("/neeraj/answer")
+def neeraj_answer():
+    """The owner approves (one of his own planned times becomes Neeraj's, so the day's total stays) or declines."""
+    if not _same_site() or _is_neeraj():
+        return Response("Refused.", 403)
+    if not neeraj_request():
+        return redirect("/settings", 303)
+    msg = "Declined."
+    if request.form.get("answer") == "yes":
+        formats = parse_formats(_variable("AUTO_SLOT_FORMATS"))
+        mine = sorted(t for t, f in formats.items() if f[3] == "main")
+        if mine:  # the owner's last planned time of the day moves to Neeraj's channel; Neeraj may change its time
+            t = mine[-1]
+            a, n, g, _c = formats[t]
+            formats[t] = (a, n, g, "neeraj")
+            _set_variable("AUTO_SLOT_FORMATS", format_text(formats))
+            msg = f"Approved: your {t} video now goes to Neeraj's channel (he can change its time)."
+        else:
+            msg = "Approved: Neeraj may add one more time."
+        _set_variable("NEERAJ_MAX", str(neeraj_max() + 1))
+    _set_variable("NEERAJ_REQUEST", "")
+    with _lock:
+        _cache["at"] = 0
+    return redirect(f"/settings?nmsg={requests.utils.quote(msg)}", 303)
+
+
 @app.get("/waiting")
 def waiting_page():
-    items = pending(fresh=request.args.get("fresh") == "1")
+    items = _visible_pending(fresh=request.args.get("fresh") == "1")
     return _page("waiting", WAITING, "Waiting", items=items, waiting_count=len(items), msg=request.args.get("msg", ""))
 
 
 @app.get("/media/<int:asset>")
 def media(asset: int):
     """The video or thumbnail of a waiting video: a short-lived link from GitHub (only for our own copies)."""
-    if not any(asset in (i["video"], i["thumb"]) for i in pending()):
+    if not any(asset in (i["video"], i["thumb"]) for i in _visible_pending()):
         return Response("Not found.", 404)
     res = _api("GET", f"/releases/assets/{asset}", headers={"Accept": "application/octet-stream"}, allow_redirects=False)
     if res.status_code in (301, 302, 303, 307) and res.headers.get("Location", "").startswith("https://"):
@@ -1318,7 +1417,10 @@ def _free_slots(now: float) -> list:
     out = []
     for day in (0, 1):
         base = datetime.fromtimestamp(now, IST).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=day)
+        chans = {t: f[3] for t, f in conf["formats"].items()}
         for t in conf["times"]:
+            if (chans.get(t) == "neeraj") != _is_neeraj():
+                continue  # Neeraj replaces only his own planned videos, the owner only his
             h, m = (int(x) for x in t.split(":"))
             at = (base + timedelta(hours=h, minutes=m)).timestamp()
             if at > now + 25 * 60 and str(int(at)) not in taken:
@@ -1364,6 +1466,8 @@ def create_video():
            "video_gpu": "kaggle" if request.form.get("video_gpu") == "kaggle" else "modal"}
     if request.form.get("where") == "private":
         job.update(privacy="private", platforms=["youtube"])
+    if _is_neeraj():  # everything Neeraj makes goes only to his own YouTube channel
+        job.update(channel="neeraj", platforms=["youtube"])
     res = _api("POST", f"/actions/workflows/{WORKFLOW}/dispatches",
                json={"ref": "main", "inputs": {"slot": f"custom:{rid}", "mode": "upload", "job": json.dumps(job, ensure_ascii=False)}})
     if res.status_code != 204:
@@ -1374,7 +1478,49 @@ def create_video():
     msg = {"slot": "Started: it replaces that scheduled video and goes online at its time.",
            "at": "Started: it goes online at the time you chose.", "keep": "Started: it appears in the Waiting tab in about 25 minutes.",
            }.get(when, "Started: it goes online in about 25 minutes.")
-    return redirect(f"/?msg={requests.utils.quote(msg)}", 303)
+    return redirect(f"/{'mine' if _is_neeraj() else ''}?msg={requests.utils.quote(msg)}", 303)
+
+
+# ---- Neeraj's own page: his channel's videos, their times and status ----------------------------------------------
+
+MINE = """
+<h1>Your videos</h1>
+<p class="mute" style="margin:0">Your YouTube channel's videos: planned, being made, online, and any problem (India time).</p>
+{% if msg %}<div class="note">{{ msg }}</div>{% endif %}
+<div class="card"><h2>Planned today</h2>
+  {% if planned %}{% for t in planned %}<span class="chip" style="display:inline-block;margin:2px 6px 2px 0;padding:4px 10px;border:1px solid var(--line);border-radius:14px">{{ t }}</span>{% endfor %}
+  {% else %}<p class="mute">No planned times. Add them under Settings.</p>{% endif %}</div>
+<div class="card"><h2>Videos</h2>
+{% if rows %}<table style="width:100%;border-collapse:collapse">
+<tr style="text-align:left;color:var(--mute)"><th style="padding:6px">When</th><th style="padding:6px">Video</th><th style="padding:6px">Status</th></tr>
+{% for r in rows %}<tr style="border-top:1px solid var(--line)"><td style="padding:8px;white-space:nowrap">{{ r.when }}</td>
+<td style="padding:8px"><b>{{ r.title }}</b>{% if r.link %}<br><a href="{{ r.link }}" target="_blank" rel="noopener">{{ r.link }}</a>{% endif %}
+{% if r.stage %}<br><span class="mute" style="font-size:13px">{{ r.stage }}</span>{% endif %}
+{% if r.error %}<br><span class="bad" style="font-size:13px">{{ r.error }}</span>{% endif %}</td>
+<td style="padding:8px;font-weight:700;color:{{ r.color }}">{{ r.state }}</td></tr>{% endfor %}</table>
+{% else %}<p class="mute">No videos yet.</p>{% endif %}</div>
+"""
+
+
+@app.get("/mine")
+def mine_page():
+    d = data()
+    now = time.time()
+    rows = []
+    for r in d.get("records") or []:
+        if not _mine(r) or r.get("test") or r.get("slot_at", 0) < now - 14 * 86400:
+            continue
+        link = (r.get("links") or {}).get("youtube", "")
+        status = str(r.get("status") or "")
+        state, color = (("Online", "#0a7d2c") if link and status == "uploaded" else ("Scheduled", "#2563eb") if link
+                        else ("Failed", "#c00") if status == "failed" else ("Being made", "#b45309") if status in ("making", "claimed", "uploading")
+                        else (status.capitalize() or "?", "var(--mute)"))
+        rows.append({"when": datetime.fromtimestamp(r.get("upload_at") or r.get("slot_at", 0), IST).strftime("%d %b, %I:%M %p"),
+                     "title": r.get("title") or r.get("story") or "(topic not picked yet)", "link": link, "state": state,
+                     "color": color, "stage": "" if state == "Online" else r.get("stage", ""),
+                     "error": str(r.get("error") or "")[:300]})
+    planned = sorted(t for t, f in settings()["formats"].items() if f[3] == "neeraj")
+    return _page("mine", MINE, "Your videos", d=d, rows=rows, planned=planned, msg=request.args.get("msg", ""))
 
 
 @app.post("/skip/<rid>")
@@ -1463,6 +1609,12 @@ SETTINGS_BODY = """
 {% if cleaned == '1' %}<p class="ok"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg> Cleaning started. Old data is gone in about 2 minutes.</p>
 {% elif cleaned %}<p class="bad">The clean-up could not be started ({{ cleaned }}). The GITHUB_TOKEN needs "Actions: Read and write".</p>{% endif %}
 {% if error %}<p class="bad">{{ error }}</p>{% endif %}
+{% if nmsg %}<p class="ok">{{ nmsg }}</p>{% endif %}
+{% if nreq %}<div class="card" style="border-color:#b45309"><h2>Neeraj asks for one more video a day</h2>
+  <p class="mute" style="margin-top:0">Now {{ nmax }} a day on his channel.{% if nreq.note %} His note: “{{ nreq.note }}”{% endif %}
+  If you approve, your last planned time of the day goes to his channel (the day's total stays the same).</p>
+  <form method="post" action="/neeraj/answer" class="row"><button name="answer" value="yes">Approve</button>
+  <button name="answer" value="no" class="alt">Decline</button></form></div>{% endif %}
 {% if not s.read_ok %}<p class="bad">The saved schedule could not be read from GitHub; showing the default.
 {% if s.why %}<br>Reason: {{ s.why }}{% endif %}</p>{% endif %}
 <div class="card" id="appcard"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg> Use it like an app</h2>
@@ -1666,6 +1818,12 @@ button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display
 <nav><div class="navin">
  <a href="/" style="display:flex;align-items:center;margin-right:8px"><img src="/static/logo.png" alt="" width="32" height="32" style="border-radius:9px;display:block"></a>
  <span class="brand"><span class="dot {{ d.health }}"></span>News videos</span>
+{% if session.get('who') == 'neeraj' %}
+ <a class="tab {{ 'on' if tab == 'mine' }}" href="/mine"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> My videos</a>
+ <a class="tab {{ 'on' if tab == 'create' }}" href="/create"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg> Create</a>
+ <a class="tab {{ 'on' if tab == 'waiting' }}" href="/waiting"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Waiting{% if waiting_count %}<span class="badge">{{ waiting_count }}</span>{% endif %}</a>
+ <a class="tab {{ 'on' if tab == 'neeraj' }}" href="/neeraj"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> Settings</a>
+{% else %}
  <a class="tab {{ 'on' if tab == 'overview' }}" href="/"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> Today</a>
  <a class="tab {{ 'on' if tab == 'create' }}" href="/create"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg> Create</a>
  <a class="tab {{ 'on' if tab == 'videos' }}" href="/videos"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg> Videos</a>
@@ -1675,6 +1833,7 @@ button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display
  <a class="tab {{ 'on' if tab == 'settings' }}" href="/settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> Settings</a>
  <a class="tab {{ 'on' if tab == 'errors' }}" href="/errors" style="margin-left:10px;font-size:13px">Problems{% if d.errors %}<span class="badge red">{{ d.errors | length }}</span>{% endif %}</a>
  <a class="tab {{ 'on' if tab == 'system' }}" href="/system" style="font-size:13px">Technical</a>
+{% endif %}
  <span class="spacer"></span>
  <span class="mlinks"><a class="{{ 'on' if tab == 'errors' }}" href="/errors"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>{% if d.errors %} {{ d.errors | length }}{% endif %}</a><a class="{{ 'on' if tab == 'system' }}" href="/system"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></a></span>
  <form method="post" action="/logout" style="margin:0 6px 0 6px"><button class="theme" type="submit" aria-label="Log out"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg><span class="tlabel"> Log out</span></button></form>
@@ -1714,14 +1873,15 @@ document.addEventListener('submit',function(e){if(e.defaultPrevented)return;var 
 CREATE = """
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg> Make your own video</h1>
 <p class="mute" style="margin:0">Type a topic. The video is made for you in about 25 minutes.
-  Want a photo post instead? <a href="/posts">Create a post</a>.</p>
+  {% if session.get('who') != 'neeraj' %}Want a photo post instead? <a href="/posts">Create a post</a>.{% endif %}</p>
 {% if msg %}<div class="note">{{ msg }}</div>{% endif %}
 <form method="post" class="card" style="max-width:760px">
   <h2>What is it about?</h2>
   <input name="topic" required maxlength="300" placeholder="e.g. Virat Kohli's best match ever" style="width:100%">
   <h2 style="margin-top:16px">Mode</h2>
-  <label class="opt"><input type="radio" name="kind" value="content" checked><span><b>Facts &amp; stories mode</b><br><span class="mute">Interesting facts or a story about it, told like a story with AI pictures. Goes to the main channel.</span></span></label>
-  <label class="opt"><input type="radio" name="kind" value="news"><span><b>News mode</b><br><span class="mute">The latest news on it: facts from news sites, real photos only, breaking-news style and sound. Goes to the Global channel.</span></span></label>
+  {% set nj = session.get('who') == 'neeraj' %}
+  <label class="opt"><input type="radio" name="kind" value="content" {% if not nj %}checked{% endif %}><span><b>Facts &amp; stories mode</b><br><span class="mute">Interesting facts or a story about it, told like a story with AI pictures. {% if nj %}Goes to your channel.{% else %}Goes to the main channel.{% endif %}</span></span></label>
+  <label class="opt"><input type="radio" name="kind" value="news" {% if nj %}checked{% endif %}><span><b>News mode</b><br><span class="mute">The latest news on it: facts from news sites, real photos only, breaking-news style and sound. {% if nj %}Goes to your channel.{% else %}Goes to the Global channel.{% endif %}</span></span></label>
   <h2 style="margin-top:16px">Language</h2>
   <label class="opt"><input type="radio" name="lang" value="hi" checked><span><b>Hindi</b><br><span class="mute">The video is spoken and written in Hindi.</span></span></label>
   <label class="opt"><input type="radio" name="lang" value="en"><span><b>English</b><br><span class="mute">Everything in English: script, voice, captions, title and thumbnail.</span></span></label>
@@ -1736,7 +1896,7 @@ CREATE = """
   <label class="opt"><input type="radio" name="visual" value="video"><span><b>Video mode</b> <select name="video_model" style="margin-left:6px">{% for k, v in VIDEO_MODELS.items() %}<option value="{{ k }}">{{ v[0] }}</option>{% endfor %}</select> on <select name="video_gpu">{% for k, v in VIDEO_GPUS.items() %}<option value="{{ k }}">{{ v[0] }}</option>{% endfor %}</select><br><span class="mute">Real AI video clips: about 15 minutes on Modal, 1 to 1.5 hours on Kaggle. 1:00 to 1:10 long.</span></span></label>
   {% endif %}
   <h2 style="margin-top:16px">Where?</h2>
-  <label class="opt"><input type="radio" name="where" value="all" checked><span><b>YouTube, Facebook and Instagram</b>, public</span></label>
+  <label class="opt"><input type="radio" name="where" value="all" checked><span><b>{% if nj %}Your YouTube channel{% else %}YouTube, Facebook and Instagram{% endif %}</b>, public</span></label>
   <label class="opt"><input type="radio" name="where" value="private"><span><b>Only YouTube, private</b><br><span class="mute">To watch it yourself first in YouTube Studio.</span></span></label>
   <h2 style="margin-top:16px">Anything to add? (optional)</h2>
   <textarea name="instructions" rows="3" maxlength="3000" placeholder="Points to say, how to end it... or your own full script" style="width:100%;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit"></textarea>
