@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798899581.256157,
  "started": 1798899581.2561572,
- "status": "uploading",
+ "status": "uploaded",
  "run": "53309513218",
  "story": "Tollywood 2026 Box Office Recap: Ram Charan's Peddi Leads Year-End Rankings",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 19:49 IST",
  "lang": "hi",
  "channel": "neeraj",
- "stage": "Uploading to YouTube",
+ "stage": "Online on YouTube",
  "stage_at": 1798900835.620451,
  "job": "4fd160cf10",
  "render_worker": {
@@ -26,5 +26,81 @@
  "description": "Tollywood 2026 box office report आ चुकी है! Ram Charan की Peddi ने ₹333 करोड़ के साथ साल का पहला spot हासिल किया है। जानिए top rankings की पूरी लिस्ट इस video में।\n\n#Tollywood2026 #RamCharan #Peddi #BoxOffice #TeluguCinema",
  "seconds": 42.0,
  "made": 1798900815.339181,
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/cTLd-vT66LU"
+ },
+ "uploaded_at": 1798900937.3671682,
+ "finished": 1798900940.1316996,
+ "metrics": {
+  "machine": "GitHub Actions 1000001654",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 2.4,
+  "cpu_peak_pct": 97.7,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.05,
+  "app_peak_gb": 0.47,
+  "tools_peak_gb": 0.86,
+  "gpu": "none",
+  "disk_free_gb": 89.9,
+  "seconds": 1359,
+  "steps": [
+   {
+    "name": "Search news",
+    "seconds": 6
+   },
+   {
+    "name": "Write script",
+    "seconds": 183
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 12
+   },
+   {
+    "name": "Place news photos",
+    "seconds": 3
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 15
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 999
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 33
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 105
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798900907.3588104,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798900876.8196688,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798899801.286925,
+   "level": "warning",
+   "area": "voice",
+   "message": "Speech recognition matched only 63 of 153 words: timing by pauses instead",
+   "detail": ""
+  }
+ ]
 }
