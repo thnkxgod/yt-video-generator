@@ -56,7 +56,7 @@ def setup() -> None:
         changes["video_per_day"] = 1
     changes["slot_formats"] = os.environ.get("AUTO_SLOT_FORMATS", "").strip()  # shape and length of each time
     when = os.environ.get("AUTO_NEWS_WHEN", "").strip()
-    changes["news_window"] = when if when in ("recent", "today", "upcoming", "all") else "recent"
+    changes["news_window"] = when if when in ("today", "upcoming") else "upcoming"  # only current news
     config.save_settings(changes)
     print("Settings ready. Render:", changes["render_mode"], "| email to:", "set" if mailer.recipient() else "NOT SET")
 

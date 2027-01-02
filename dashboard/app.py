@@ -127,7 +127,8 @@ def settings() -> dict:
             "formats": parse_formats(_variable("AUTO_SLOT_FORMATS")),
             "posts": parse_post_times(_variable("AUTO_POST_TIMES")),
             "breaking": _variable("AUTO_BREAKING") == "on",
-            "when": (_variable("AUTO_NEWS_WHEN") or "recent") if (_variable("AUTO_NEWS_WHEN") or "recent") in NEWS_WHEN else "recent",
+            "news_per_day": _number(_variable("AUTO_NEWS_PER_DAY"), 0, 0, 8),
+            "when": (_variable("AUTO_NEWS_WHEN") or "upcoming") if (_variable("AUTO_NEWS_WHEN") or "upcoming") in NEWS_WHEN else "upcoming",
             "make": "video" if _variable("AUTO_VISUAL_MODE") == "video" else "photo",
             "model": _variable("AUTO_VIDEO_MODEL") if _variable("AUTO_VIDEO_MODEL") in VIDEO_MODELS else "ltx",
             "per_day": _number(_variable("AUTO_VIDEO_PER_DAY"), 1, 1, 4),
@@ -208,10 +209,8 @@ def length_label(sec: int) -> str:
     return f"{sec} seconds" if sec < 60 else (f"{sec // 60} min" + (f" {sec % 60} s" if sec % 60 else ""))
 
 
-NEWS_WHEN = {"recent": ("Last few days + today", "The newest news of the past week (default)."),
-             "today": ("Only today", "Only news from the last 24 hours."),
-             "upcoming": ("Today + what is coming", "Today's news about upcoming matches, launches, releases and events."),
-             "all": ("Any time", "Anything up to a month old, if it is still hot.")}
+NEWS_WHEN = {"upcoming": ("Today + what is coming", "The latest news (the last 36 hours) and news about upcoming matches, launches and events (default)."),
+             "today": ("Only today", "Only news from the last 24 hours.")}
 
 
 def clean_categories(text: str) -> str:
@@ -548,7 +547,7 @@ def save_settings():
     topic = cats if mode == "categories" else ""  # what the GitHub runs read
     lead = _number(request.form.get("lead"), 2, 1, 5)
     keep = _number(request.form.get("keep"), 3, 1, 7)
-    when = request.form.get("when") if request.form.get("when") in NEWS_WHEN else "recent"
+    when = request.form.get("when") if request.form.get("when") in NEWS_WHEN else "upcoming"
     length = formats[times[0]][1] if times else DEFAULT_LENGTH  # for anything without its own length
     make = "video" if request.form.get("make") == "video" else "photo"
     model = request.form.get("model") if request.form.get("model") in VIDEO_MODELS else "ltx"
@@ -579,7 +578,9 @@ def save_settings():
             _set_variable("AUTO_NEWS_WHEN", when)
             _set_variable("AUTO_VIDEO_SECONDS", str(length))
             _set_variable("AUTO_POST_TIMES", ",".join(f"{t}={k}" for t, k in post_times))
-            _set_variable("AUTO_BREAKING", "on" if request.form.get("breaking") == "on" and live == "news" else "off")
+            news_per_day = _number(request.form.get("news_per_day"), 0, 0, 8)
+            _set_variable("AUTO_NEWS_PER_DAY", str(news_per_day))
+            _set_variable("AUTO_BREAKING", "on" if news_per_day else "off")
             _set_variable("AUTO_SLOT_FORMATS", as_text(formats, post_times)["formats"])
             if VIDEO_ON:  # video mode is switched off: its variables are left alone
                 _set_variable("AUTO_VISUAL_MODE", make)
@@ -591,7 +592,7 @@ def save_settings():
             return redirect("/settings?saved=1", 303)
         except (RuntimeError, requests.RequestException) as exc:
             error = str(exc)
-    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "formats": formats, "posts": post_times, "breaking": request.form.get("breaking") == "on",
+    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "formats": formats, "posts": post_times, "news_per_day": _number(request.form.get("news_per_day"), 0, 0, 8),
                  "sets": {"all": {"name": "all", "times": times, "formats": formats, "posts": post_times}}, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length, "make": make, "model": model, "per_day": per_day, "gpu": gpu,
                  "lead": lead, "keep": keep, "editable": bool(TOKEN), "read_ok": True},
                  saved="", error=error, max_times=MAX_TIMES, cleaned=""), 400
@@ -1030,6 +1031,66 @@ def posts_skip(rid: str):
     return redirect("/posts", 303)
 
 
+# ---- the news mail's "Make this video" links (factory/breaking.py): behind the dashboard login ---------------
+
+NEWS_MAKE = """
+<div class="card" style="max-width:620px">
+  <p style="color:#e11d2e;font-weight:800;letter-spacing:1px;margin:0">{{ 'BREAKING NEWS' if item.level == 'breaking' else 'NEWS' }} · {{ item.subject }}</p>
+  <h1 style="margin:8px 0">{{ item.title }}</h1>
+  <p class="mute">{{ item.source }}{% if item.url %} · <a href="{{ item.url }}" rel="noreferrer" target="_blank">story</a>{% endif %}</p>
+  {% if msg %}<div class="note">{{ msg }}</div>{% elif item.made %}<p class="ok">This video was already started.</p>
+  {% else %}<form method="post"><input type="hidden" name="key" value="{{ key }}">
+  <button style="background:#e11d2e;width:100%;padding:14px;font-size:17px">Make this video and put it online</button></form>
+  <p class="mute" style="font-size:13px">A News mode video on the Global channel (Curious Updater): real photos, breaking-news style. Online in about 25 minutes.</p>{% endif %}
+</div>
+"""
+
+
+def _news_item(did: str, n: int, key: str):
+    """(digest, sha, item) for a news mail's story link, when its key matches, else (None, None, None)."""
+    import hmac
+    if not re.fullmatch(r"d\d{6,12}", did):
+        return None, None, None
+    digest, sha = _alert(did)
+    if not digest or not hmac.compare_digest(str(digest.get("key", "")), str(key or "")):
+        return None, None, None
+    items = digest.get("items") or []
+    return (digest, sha, items[n]) if 0 <= n < len(items) else (None, None, None)
+
+
+@app.get("/news/<did>/<int:n>")
+def news_make_page(did: str, n: int):
+    key = request.args.get("key", "")
+    _, _, item = _news_item(did, n, key)
+    if not item:
+        return Response("This link is not valid (or it is old).", 404)
+    return _page("overview", NEWS_MAKE, "Make this video", item=item, key=key, msg="")
+
+
+@app.post("/news/<did>/<int:n>")
+def news_make(did: str, n: int):
+    if not _same_site():
+        return Response("Refused.", 403)
+    key = request.form.get("key", "")
+    digest, sha, item = _news_item(did, n, key)
+    if not item:
+        return Response("This link is not valid (or it is old).", 404)
+    if item.get("made"):
+        return _page("overview", NEWS_MAKE, "Make this video", item=item, key=key, msg="This video was already started.")
+    job = {"topic": item["title"][:300], "kind": "news", "upload_at": 0, "duration": 60, "aspect": "9:16", "lang": "hi",
+           "instructions": f"{'BREAKING NEWS. ' if item.get('level') == 'breaking' else ''}The video is about this one story: "
+                           f"{item['title']} ({item.get('source', '')})."}
+    res = _api("POST", f"/actions/workflows/{WORKFLOW}/dispatches",
+               json={"ref": "main", "inputs": {"slot": f"custom:custom-{int(time.time())}", "mode": "upload",
+                                               "job": json.dumps(job, ensure_ascii=False)}})
+    if res.status_code != 204:
+        return _page("overview", NEWS_MAKE, "Make this video", item=item, key=key, msg=f"GitHub did not start it ({res.status_code}). Try again.")
+    item["made"] = time.time()
+    _save_alert(did, digest, sha, "News video started from the mail")
+    return _page("overview", NEWS_MAKE, "Make this video", item=item, key=key,
+                 msg="Started: the video is being made and goes online in about 25 minutes on the Global channel.")
+
+
 # ---- breaking news alerts (factory/breaking.py): the email's link opens this page ------------------------------
 
 def _alert(rid: str):
@@ -1309,19 +1370,15 @@ SETTINGS_BODY = """
 {% macro timeset(p, m) %}
   <div class="modeset">
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Videos a day: <span class="count">{{ m.times | length }}</span></h2>
-  <p class="mute">At each time one video goes online (India time). Choose its channel: <b>Main channel</b> makes a Facts &amp;
-  stories video (main YouTube channel, Facebook and Instagram); <b>Global channel</b> makes a BGMI News video
-  (Curious With Why Global and its Facebook Page). The number of times per channel is that channel's videos a day.
-  Then the shape, the length and the language. Keep 20 minutes or more between two times; up to 6 a day in all is safe
-  for YouTube.</p>
+  <p class="mute">The main channel's videos (Facts &amp; stories): at each time one video goes online on the main YouTube
+  channel, Facebook and Instagram (India time). The Global channel's news videos have no times: they are made as the
+  news comes in (set below). Keep 20 minutes or more between two times; up to 6 videos a day in all is safe for YouTube.</p>
   <div class="times">{% for t in m.times %}{% set f = (m.formats or {}).get(t) or ('9:16', s.length, 'hi', 'main') %}<div class="row slotrow"><input type="time" name="{{ p }}time" value="{{ t }}" required>
-  <select name="{{ p }}chan" aria-label="Channel">{% for k, v in CHANNELS.items() %}<option value="{{ k }}" {% if f[3] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="{{ p }}shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="{{ p }}length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
   <select name="{{ p }}lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div>{% endfor %}</div>
   <template class="slotrow">{% set t = '' %}{% set f = ('9:16', s.length, 'hi', 'main') %}<div class="row slotrow"><input type="time" name="{{ p }}time" value="{{ t }}" required>
-  <select name="{{ p }}chan" aria-label="Channel">{% for k, v in CHANNELS.items() %}<option value="{{ k }}" {% if f[3] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="{{ p }}shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="{{ p }}length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
   <select name="{{ p }}lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
@@ -1356,7 +1413,7 @@ SETTINGS_BODY = """
   {% endif %}
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> What the videos are about</h2>
   <div id="newsopts" class="sub">
-    <b>Global channel: BGMI News</b> <span class="mute">(for the times set to the Global channel)</span>
+    <b>Global channel (Curious Updater): BGMI News</b>
     <b style="margin-top:6px">Which news</b>
     <label class="opt"><input type="radio" name="mode" value="random" {% if s.mode != 'categories' %}checked{% endif %} onchange="mode()">
       <span><b>Any top news</b><br><span class="mute">The biggest news in India right now, on any subject.</span></span></label>
@@ -1368,16 +1425,17 @@ SETTINGS_BODY = """
       <div style="margin-top:8px">{% for c in ['cricket', 'IPL', 'esports', 'BGMI', 'football', 'Free Fire', 'Valorant', 'chess', 'technology', 'Bollywood', 'science', 'world news'] %}
         <button type="button" class="alt chip" onclick="addCat('{{ c }}')">+ {{ c }}</button>{% endfor %}</div>
     </div>
-    <label class="opt" style="margin-top:10px"><input type="checkbox" name="breaking" value="on" {% if s.breaking %}checked{% endif %}>
-      <span><b>Breaking news videos</b><br><span class="mute">Every 30 minutes the news on your subjects is checked. When something
-      big breaks, its video is made and put online at once, in place of the day's next scheduled video (so the number of
-      videos a day stays as you set it), and you get an email about it.</span></span></label>
+    <label style="margin-top:10px;display:block"><b>News videos a day (at most)</b>
+      <select name="news_per_day">{% for n in range(0, 9) %}<option value="{{ n }}" {% if n == s.news_per_day %}selected{% endif %}>{{ n if n else 'Off' }}</option>{% endfor %}</select></label>
+    <span class="mute" style="font-size:13px">No fixed times: every 30 minutes the news on your subjects is checked and a video is
+    made as soon as there is a good story, on the Global channel (Curious Updater) and its Facebook Page. Breaking news
+    goes at once; other stories are spread over the day (none at night). You get an email for each video.</span>
     <div style="margin-top:12px"><b>News from</b>
      <div style="display:grid;gap:6px;margin-top:6px">{% for k, v in NEWS_WHEN.items() %}<label class="opt" style="margin:0">
       <input type="radio" name="when" value="{{ k }}" {% if s.when == k %}checked{% endif %}><span><b>{{ v[0] }}</b><br><span class="mute">{{ v[1] }}</span></span></label>{% endfor %}</div></div>
   </div>
   <div id="contentopts" class="sub">
-    <b>Main channel: Facts &amp; stories</b> <span class="mute">(for the times set to the main channel)</span>
+    <b>Main channel: Facts &amp; stories</b> <span class="mute">(the times above)</span>
     <b style="margin-top:6px">Your subjects</b> <span class="mute">A topic is never used twice.</span>
     <input name="content" id="contentbox" value="{{ s.content }}" maxlength="1300" placeholder="mythology, amazing facts, science, technology, AI" style="width:100%;margin-top:6px">
   </div>

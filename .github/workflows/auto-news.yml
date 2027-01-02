@@ -45,7 +45,8 @@ env:
   AUTO_VIDEO_SECONDS: ${{ vars.AUTO_VIDEO_SECONDS }}
   AUTO_SLOT_FORMATS: ${{ vars.AUTO_SLOT_FORMATS }}
   AUTO_POST_TIMES: ${{ vars.AUTO_POST_TIMES }}
-  AUTO_BREAKING: ${{ vars.AUTO_BREAKING }}             # on: News mode makes breaking news videos by itself (checked every 30 minutes)         # photo posts (Facebook + Instagram), e.g. "07:00=fact,08:30=latest"     # each time's shape and length, e.g. "05:00=9:16/60,17:00=16:9/90"
+  AUTO_BREAKING: ${{ vars.AUTO_BREAKING }}
+  AUTO_NEWS_PER_DAY: ${{ vars.AUTO_NEWS_PER_DAY }}     # Global channel: at most this many news videos a day, made as the news comes         # photo posts (Facebook + Instagram), e.g. "07:00=fact,08:30=latest"     # each time's shape and length, e.g. "05:00=9:16/60,17:00=16:9/90"
   VIDEO_MODE_FEATURE: ${{ vars.VIDEO_MODE_FEATURE }}   # video mode is switched off unless this is "on"
   AUTO_VISUAL_MODE: ${{ vars.AUTO_VISUAL_MODE }}       # photo (default) | video: AI video clips made on Kaggle
   AUTO_VIDEO_MODEL: ${{ vars.AUTO_VIDEO_MODEL }}       # ltx | wan
@@ -316,8 +317,8 @@ jobs:
           exit 1
 
   breaking:
-    # News mode: every 30 minutes, breaking news on the subjects is looked for; a real one is made into a video and
-    # put online at once in place of the day's next scheduled video, with an email (factory/breaking.py).
+    # Global channel (BGMI News): every 30 minutes the news is checked and a video is made as the news comes in, up to
+    # AUTO_NEWS_PER_DAY a day, with an email for each (factory/breaking.py).
     if: (github.event_name == 'schedule' && github.event.schedule != '30 15 * * *') || (github.event_name == 'workflow_dispatch' && inputs.slot == 'next')
     runs-on: ubuntu-latest
     timeout-minutes: 15

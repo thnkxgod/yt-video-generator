@@ -128,20 +128,20 @@ def _read(story: dict) -> dict:
     return story
 
 
-WINDOWS = {"recent": 7, "today": 1, "upcoming": 2, "all": 30}  # setting -> oldest story kept, in days
+WINDOWS = {"today": 1, "upcoming": 1.5}  # setting -> oldest story kept, in days: only current news, never old
 
 
 def window() -> str:
     """recent: the last days and today; today: only the last 24 hours; upcoming: today's news about what is
     coming next (matches, launches, releases, events); all: anything up to a month old."""
-    value = str(config.settings().get("news_window") or "recent")
-    return value if value in WINDOWS else "recent"
+    value = str(config.settings().get("news_window") or "upcoming")
+    return value if value in WINDOWS else "upcoming"  # the old "recent" and "all" (a week, a month) are gone
 
 
 def _fresh_unique(found: list) -> list:
     days = WINDOWS[window()]
     fresh = time.time() - days * 86400
-    need_date = days <= 2  # "only today" must not let undated stories through
+    need_date = True  # an undated story could be old: it is never taken
     seen, stories = set(), []
     for story in found:
         key = re.sub(r"\W+", "", story["title"].lower())[:60]
