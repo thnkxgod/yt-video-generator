@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798899581.256157,
  "started": 1798899581.2561572,
- "status": "making",
+ "status": "made",
  "run": "53309513218",
  "story": "Tollywood 2026 Box Office Recap: Ram Charan's Peddi Leads Year-End Rankings",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 19:49 IST",
  "lang": "hi",
  "channel": "neeraj",
- "stage": "Making the thumbnail",
+ "stage": "Video ready (render complete)",
  "stage_at": 1798900802.6082277,
  "job": "4fd160cf10",
  "render_worker": {
@@ -21,5 +21,10 @@
   "gpu": "CPU",
   "free_disk_gb": 1922.3,
   "sdk": "gradio-free"
- }
+ },
+ "title": "Tollywood 2026 Box Office: Ram Charan की Peddi बनी No. 1!",
+ "description": "Tollywood 2026 box office report आ चुकी है! Ram Charan की Peddi ने ₹333 करोड़ के साथ साल का पहला spot हासिल किया है। जानिए top rankings की पूरी लिस्ट इस video में।\n\n#Tollywood2026 #RamCharan #Peddi #BoxOffice #TeluguCinema",
+ "seconds": 42.0,
+ "made": 1798900815.339181,
+ "backup": true
 }
