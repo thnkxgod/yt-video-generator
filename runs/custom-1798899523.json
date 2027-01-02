@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798899575.6008358,
  "started": 1798899575.6008363,
- "status": "uploading",
+ "status": "uploaded",
  "run": "53309503407",
  "story": "Fauzi, Varanasi, Dragon To Dharman: Biggest South Indian Films Arriving In 2027",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 19:49 IST",
  "lang": "hi",
  "channel": "neeraj",
- "stage": "Uploading to YouTube",
+ "stage": "Online on YouTube",
  "stage_at": 1798900989.061987,
  "job": "4391fd0188",
  "render_worker": {
@@ -26,5 +26,77 @@
  "description": "2027 में South Indian cinema का सबसे बड़ा तूफ़ान शुरू हो चुका है। Mysaa और Vidudala से लेकर Varanasi और Dragon तक, जानिए कौन-सी mega films theaters में आ रही हैं।\n#SouthCinema #2027Movies #BoxOffice #Varanasi #Mysaa\n\n▶ Original stream / video: https://youtu.be/gEAcPM_d3kw",
  "seconds": 49.1,
  "made": 1798900966.9113867,
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/34NIBF0es3Y"
+ },
+ "uploaded_at": 1798901108.6162198,
+ "finished": 1798901111.4222898,
+ "metrics": {
+  "machine": "GitHub Actions 1000001653",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 2.2,
+  "cpu_peak_pct": 96.6,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.1,
+  "app_peak_gb": 0.34,
+  "tools_peak_gb": 0.88,
+  "gpu": "none",
+  "disk_free_gb": 89.9,
+  "seconds": 1536,
+  "steps": [
+   {
+    "name": "Search news",
+    "seconds": 15
+   },
+   {
+    "name": "Write script",
+    "seconds": 219
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 15
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 18
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 1107
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 36
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 122
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798901078.6074452,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798901048.416476,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798899844.1579309,
+   "level": "warning",
+   "area": "voice",
+   "message": "Speech recognition matched only 85 of 176 words: timing by pauses instead",
+   "detail": ""
+  }
+ ]
 }
