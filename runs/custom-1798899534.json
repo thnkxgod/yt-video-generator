@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798899595.1826262,
  "started": 1798899595.1826274,
- "status": "uploading",
+ "status": "uploaded",
  "run": "53309522522",
  "story": "Skyesports Championship Vanguard BGMI Points Table: Higgboson Lead by 20 Points After Day 1",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 19:49 IST",
  "lang": "hi",
  "channel": "global",
- "stage": "Uploading to Facebook",
+ "stage": "Online on YouTube, Facebook",
  "stage_at": 1798900756.5774677,
  "job": "5f724795a4",
  "render_worker": {
@@ -26,5 +26,89 @@
  "description": "Skyesports Championship Vanguard BGMI Day 1 match के बाद points table का complete breakdown। Higgboson Esports 75 points के साथ lead कर रही है, वहीं Veltrik ने ज़बरदस्त comeback करके 3rd place हासिल कर ली है!\n\n#BGMI #Skyesports #Higgboson #Esports #Vanguard",
  "seconds": 35.4,
  "made": 1798900647.1155984,
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/r7s-PMdidAM",
+  "facebook": "https://www.facebook.com/1579554388568799/videos/4251480551809056"
+ },
+ "uploaded_at": 1798900761.2834203,
+ "finished": 1798900763.807228,
+ "metrics": {
+  "machine": "GitHub Actions 1000001655",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 2.8,
+  "cpu_peak_pct": 96.9,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.01,
+  "app_peak_gb": 0.42,
+  "tools_peak_gb": 0.9,
+  "gpu": "none",
+  "disk_free_gb": 89.9,
+  "seconds": 1169,
+  "steps": [
+   {
+    "name": "Search news",
+    "seconds": 3
+   },
+   {
+    "name": "Write script",
+    "seconds": 120
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 15
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 15
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 882
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 24
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 99
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 7
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798900725.7574081,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798900695.392985,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798899749.3432164,
+   "level": "warning",
+   "area": "voice",
+   "message": "Speech recognition matched only 67 of 141 words: timing by pauses instead",
+   "detail": ""
+  },
+  {
+   "time": 1798899718.7158983,
+   "level": "warning",
+   "area": "gemini",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 17h38m1.300192076s.\",\n "
+  }
+ ]
 }
