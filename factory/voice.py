@@ -539,7 +539,7 @@ def narrate(lines: list, job_dir: Path, mood: str = ""):
 CUTS = ("whoosh", "swish", "shimmer", "thump")
 # Effects support the voice and must never tire the viewer: all are played soft, and never on top of each other.
 SOFTNESS = {"whoosh": 0.55, "swish": 0.45, "shimmer": 0.6, "thump": 0.35, "tick": 0.5, "pop": 0.45, "ding": 0.55, "boom": 0.4,
-            "impact": 0.55, "riser": 0.42}
+            "impact": 0.55, "riser": 0.42, "zap": 0.55, "slam": 0.6}
 SFX_FOLDER = config.ROOT / "sfx"  # optional real sound files: sfx/<kind>/*.wav|mp3 are used instead of the made ones
 
 
@@ -613,6 +613,21 @@ def _effect(kind: str, n: int = 0) -> np.ndarray:
         body = np.concatenate([_sweep_noise(sec * 0.6, 300, 6000, 3 + n), _sweep_noise(sec * 0.4, 6000, 500, 5 + n)])
         t = np.arange(len(body)) / SR
         return _reverb((body * np.sin(np.pi * t / sec) ** 2 * 0.5).astype(np.float32), 0.5, 0.22)
+    if kind == "zap":  # news / esports transition: a fast digital swipe with a falling synth blip
+        sec = 0.24
+        t = np.arange(int(sec * SR)) / SR
+        air = _sweep_noise(sec, 900, 14000, 17 + n) * np.sin(np.pi * t / sec) ** 1.5
+        f = 2400 * np.exp(-t * 9) + 180
+        blip = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * np.exp(-t * 14) * 0.35
+        crushed = np.round((air * 0.7 + blip) * 12) / 12  # a little bit-crush: the digital edge of esports graphics
+        return _reverb((crushed * 0.55).astype(np.float32), 0.35, 0.15)
+    if kind == "slam":  # news / esports hit: a punchy sub drop, a hard transient and a short metallic ring
+        t = np.arange(int(0.7 * SR)) / SR
+        sub = np.sin(2 * np.pi * (70 * t - 40 * t * t)) * np.exp(-t * 7)
+        click = np.random.default_rng(23).standard_normal(len(t)) * np.exp(-t * 90)
+        ring = (np.sin(2 * np.pi * 2480 * t) + 0.6 * np.sin(2 * np.pi * 3720 * t)) * np.exp(-t * 16) * 0.18
+        hit = np.tanh((sub * 1.2 + click * 0.5 + ring) * 1.8) * np.minimum(1, t / 0.002)
+        return _reverb((hit * 0.6).astype(np.float32), 0.6, 0.2)
     if kind == "impact":  # a cinematic hit: deep body, a crack on top, a long tail
         t = np.arange(int(1.2 * SR)) / SR
         sub = np.sin(2 * np.pi * (58 * t - 18 * t * t)) * np.exp(-t * 3.2)
@@ -668,7 +683,7 @@ def effects_track(path: Path, total: float, events: list) -> None:
     track = np.zeros(int(total * SR) + 3 * SR, np.float32)
     for n, (when, kind) in enumerate(kept):
         sound = _effect(kind, n % 4) * SOFTNESS[kind]
-        lead = {"whoosh": 0.3, "swish": 0.2, "riser": 1.55}.get(kind, 0)  # these build up before the moment
+        lead = {"whoosh": 0.3, "swish": 0.2, "riser": 1.55, "zap": 0.12}.get(kind, 0)  # these build up before the moment
         a = max(0, int((when - lead) * SR))
         b = min(len(track), a + len(sound))
         if b > a:

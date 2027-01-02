@@ -17,6 +17,7 @@ from pathlib import Path
 
 EVERY_SEC = 2 * 3600
 WAIT_HOURS = 6  # an alert nobody answered is not shown as new after this
+FRESH_HOURS = 36  # breaking news is from today or yesterday only (or about something coming up)
 
 
 def folder() -> Path:
@@ -71,6 +72,18 @@ def check() -> int:
             pass
     if not found:
         print("No news could be loaded.")
+        return 0
+    # only current news: published in the last 36 hours (today and yesterday); undated ones are left out
+    found = [st for st in found if float(st.get("time") or 0) >= time.time() - FRESH_HOURS * 3600]
+    # never the same story twice: not one already alerted, nor one a recent video was about (the same event is often
+    # told with other words, so half the words shared means the same story)
+    from .autopilot import _key, _same, history
+    seen = [a.get("title", "") for a in alerts()[-200:]]
+    seen += [r.get("story", "") for r in history() if r.get("slot_at", 0) > time.time() - 5 * 86400]
+    seen_keys = [_key(t) for t in seen if t]
+    found = [st for st in found if not any(_same(_key(st["title"]), k) for k in seen_keys)]
+    if not found:
+        print("No fresh, new news now.")
         return 0
     old = [a.get("title", "") for a in alerts()[-100:]]
     answer = writer._quick(f"""You watch the news for a Hindi news channel about: {', '.join(s or 'top news in India' for s in _subjects())}.

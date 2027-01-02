@@ -34,41 +34,54 @@ def _hz(semitone: float) -> float:
 
 
 def _news_loop() -> np.ndarray:
-    """A news bulletin bed made here (no licence needed): a ticking clock, a driving bass pulse, a kick on the beat
-    and a bright synth stab each bar, at 120 beats a minute in A minor. 8 seconds, repeated to fill the video."""
-    beat, bars = 0.5, 4
+    """An intense breaking-news bed made here (no licence needed), 128 beats a minute in D minor: a kick on every
+    beat, a clap on 2 and 4, a ticking clock, a driving sixteenth-note bass, hard synth stabs, a low tension drone and
+    a rising swell into each loop. 7.5 seconds, repeated to fill the video."""
+    beat, bars = 60 / 128, 4
     n = int(beat * 4 * bars * SR)
     out = np.zeros(n, np.float32)
     rng = np.random.default_rng(7)
+
     def put(at, sound):
         a = int(at * SR)
-        out[a: a + len(sound)] += sound[: max(0, n - a)]
-    def saw(freq, secs, bright=8):
+        if a < n:
+            out[a: a + len(sound)] += sound[: n - a]
+
+    def saw(freq, secs, bright=9):
         t = np.arange(int(secs * SR)) / SR
         return sum(np.sin(2 * np.pi * freq * k * t) / k for k in range(1, bright)) * 0.6
-    tick_t = np.arange(int(0.03 * SR)) / SR
-    tick = rng.standard_normal(len(tick_t)) * np.exp(-tick_t * 180)
-    kick_t = np.arange(int(0.22 * SR)) / SR
-    kick = np.sin(2 * np.pi * (48 + 110 * np.exp(-kick_t * 35)) * kick_t) * np.exp(-kick_t * 14)
-    roots = [0, 0, -4, -2]  # Am, Am, F, G
+
+    tick_t = np.arange(int(0.025 * SR)) / SR
+    tick = rng.standard_normal(len(tick_t)) * np.exp(-tick_t * 200)
+    kick_t = np.arange(int(0.25 * SR)) / SR
+    kick = np.tanh(np.sin(2 * np.pi * (45 + 130 * np.exp(-kick_t * 40)) * kick_t) * np.exp(-kick_t * 12) * 2.2)
+    clap_t = np.arange(int(0.18 * SR)) / SR
+    clap = rng.standard_normal(len(clap_t)) * (np.exp(-clap_t * 30) + 0.5 * np.exp(-np.abs(clap_t - 0.012) * 400))
+    roots = [2, 2, -2, 0]  # Dm, Dm, Bb, C
     for bar in range(bars):
         root = roots[bar]
-        for step in range(16):  # sixteenth notes
+        for step in range(16):
             at = (bar * 4 + step / 4) * beat
-            put(at, tick * (0.55 if step % 4 == 0 else 0.25))
-            if step % 2 == 0:  # the driving eighth-note bass
-                secs = beat / 2 * 0.9
-                t = np.arange(int(secs * SR)) / SR
-                put(at, saw(_hz(root - 12), secs, 6) * np.exp(-t * 6) * 0.5)
-            if step % 8 == 0:
-                put(at, kick * 1.2)
-        stab_secs = 0.35
+            put(at, tick * (0.5 if step % 2 == 0 else 0.22))
+            secs = beat / 4 * 0.85  # the driving sixteenth-note bass
+            t = np.arange(int(secs * SR)) / SR
+            put(at, saw(_hz(root - 12 + (12 if step % 8 == 7 else 0)), secs, 7) * np.exp(-t * 9) * 0.42)
+            if step % 4 == 0:
+                put(at, kick * 1.3)
+            if step % 8 == 4:
+                put(at, clap * 0.5)
+        stab_secs = 0.3
         t = np.arange(int(stab_secs * SR)) / SR
-        chord = [root + 12, root + 15, root + 19]
-        put(bar * 4 * beat, sum(saw(_hz(c), stab_secs) for c in chord) / 3 * np.exp(-t * 7) * 0.55)
-    swell_t = np.arange(int(2 * beat * SR)) / SR  # a rising swell into the loop's start
-    put((bars * 4 - 2) * beat, rng.standard_normal(len(swell_t)) * (swell_t / swell_t[-1]) ** 2 * 0.12)
-    return (out / np.max(np.abs(out)) * 0.3).astype(np.float32)
+        for hit in (0, 2.5):  # two hard stabs a bar
+            put((bar * 4 + hit) * beat, sum(saw(_hz(c), stab_secs) for c in (root + 12, root + 15, root + 19)) / 3
+                * np.exp(-t * 8) * 0.55)
+    t = np.arange(n) / SR
+    out += (np.sin(2 * np.pi * _hz(-10) * t) + 0.5 * np.sin(2 * np.pi * _hz(-10) * 1.005 * t)) * 0.08  # tension drone
+    swell = int(4 * beat * SR)
+    st = np.arange(swell) / SR
+    out[n - swell:] += (rng.standard_normal(swell) * 0.1 + np.sin(2 * np.pi * (300 + 900 * st / st[-1]) * st) * 0.05) \
+        * (st / st[-1]) ** 2.5
+    return (out / np.max(np.abs(out)) * 0.32).astype(np.float32)
 
 
 def _loop(mood: str) -> np.ndarray:

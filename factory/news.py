@@ -210,7 +210,9 @@ def brief(topic: str, stories: list, picked: bool = False) -> str:
 {chr(10).join(parts)}
 >>>
 {"The creator chose story [1]: the whole video is about that story. Use the others only where they add facts about the same event." + chr(10) if picked else ""}This is a NEWS video. Report what these stories say happened, newest and most important first:
-- Use only facts found in these stories: names, numbers, places and dates exactly as written. Invent nothing. Where the
+- Use only facts found in these stories: names, numbers, places and dates exactly as written. Invent nothing.
+  Numbers (points, finishes, ranks, kills, prize money, dates) are said exactly as a story writes them; a number
+  that is in no story is never said, not even a rounded or guessed one. Where the
   stories disagree or are unclear, say so plainly ("reports say ...") instead of choosing.
 - Pick the 2-4 developments that matter most to a viewer; you need not use every story. Leave out ads, menus and
   anything unrelated to the topic.
@@ -218,6 +220,7 @@ def brief(topic: str, stories: list, picked: bool = False) -> str:
   (who, what, a number) said like breaking news. The next lines give the next strongest facts, one hard fact per
   line with its name, number or date, strongest first. Then why it matters to the viewer and what happens next.
   Short, urgent anchor sentences of 5 to 12 words. No invented scenes, characters, suspense or slow build-up.
+  The very last line asks viewers to subscribe and like for the latest news and updates (never "more stories").
 - No made-up people, scenes, dialogue or examples: every sentence is reporting from these stories, or plain
   explanation of what it means.
 - Say when it happened in viewer terms (today, yesterday, this week). Do not read out source names or numbers in brackets.

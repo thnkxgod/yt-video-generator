@@ -317,6 +317,10 @@ LINE_JSON = """{
 
 SUBSCRIBE = {"hi": 'for example "ऐसी ही और कहानियों के लिए चैनल को अभी सब्सक्राइब कर लीजिए।"',
              "en": 'for example "Subscribe now for more stories like this." - in English, never Hindi'}
+NEWS_SUBSCRIBE = {  # news videos end with a news call to action, never "more stories"
+    "hi": 'subscribe and like for the latest news and updates, for example "ऐसी ही ताज़ा खबरों और नए updates के लिए channel को subscribe कीजिए और video को like कीजिए।"',
+    "en": 'subscribe and like for the latest news and updates, for example "Subscribe and like for the latest news and updates." - in English',
+}
 SPOKEN = {"hi": "everyday spoken Hindi with the common English words people mix in: Hindi in Devanagari, English words in English letters", "en": "conversational English"}
 
 
@@ -394,6 +398,15 @@ HOOK_RULES = """- The opening line is under 10 words: a surprising fact, a contr
 
 
 # What makes someone stay. Short videos are left in the first seconds, and a lecture is left soonest.
+NEWS_RULES = """- This is NEWS, told like a sharp TV anchor, not a story: no invented people, scenes, dialogue or suspense.
+- Line 1 is the headline in under 10 words: who + what + the biggest number or fact ("BGMI में आया सबसे बड़ा update!").
+  Then the strongest hard facts, one per line, newest and biggest first, each with its name, number or date.
+- Use the exact names of players, teams, creators, tournaments and companies as the reports write them.
+- Say plainly what is confirmed and what is only reported ("रिपोर्ट्स के मुताबिक", "अभी official नहीं").
+- Then one line on what it means for players or fans, and one line on what happens next (a date, a match, a launch).
+- Present tense and urgency ("अभी-अभी", "आज", "इस हफ्ते"), short punchy sentences, no filler, no moral, no summary."""
+
+
 STORY_RULES = """- Show, do not lecture. Put the viewer inside ONE concrete situation: a person, a place, a moment, an object, a spoken
   word. "रात के दो बजे राहुल ने उसका last seen देखा" holds people; "negative thinking is a toxic loop" does not.
 - One thread from first line to last. Each line happens BECAUSE of the line before it or turns it around. If two lines
@@ -761,19 +774,18 @@ def write_script(topic: str, duration: int = 0, aspect: str = "", draft: dict = 
     ready = bool(idea.get("ready"))
     prompt = f"""
 Write {'a landscape YouTube video' if aspect == '16:9' else 'a vertical short video'} about: {topic}
-Channel style: {s['channel_prompt'] or 'curious, punchy storytelling'}
+Channel style: {'a fast, trusted news channel: breaking news told like a TV anchor' if s.get('news_brief') else (s['channel_prompt'] or 'curious, punchy storytelling')}
 Spoken language: {lang}. About {words} words in total.
 {language.rule(s['language'])}
 
 What keeps viewers watching:
-{HOOK_RULES}
-{STORY_RULES}
+{NEWS_RULES if s.get('news_brief') else HOOK_RULES + chr(10) + STORY_RULES}
 - One idea per line, one complete sentence of 4 to 16 words, everyday speech. Mix short and long: a very short line hits hardest.
 - No filler, no repeating, no "as we know". Tell the WHOLE story: every key point from the start to the end, in order,
   so nothing important is missing and nothing jumps.
 - End with exactly two lines: first ONE strong, specific question about this story that makes viewers want to answer
   in the comments (a choice, a guess or their own experience; never "are you ready?"), then ONE short warm line
-  asking them to subscribe for more such stories, in the video's language ({SUBSCRIBE.get(s["language"], SUBSCRIBE["en"])}).
+  asking them to {NEWS_SUBSCRIBE.get(s["language"], NEWS_SUBSCRIBE["en"]) if s.get("news_brief") else "subscribe for more such stories, in the video's language (" + SUBSCRIBE.get(s["language"], SUBSCRIBE["en"]) + ")"}.
   No other goodbye or summary.
 
 {_idea_text(idea)}

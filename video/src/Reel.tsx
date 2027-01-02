@@ -73,7 +73,7 @@ const Scene: React.FC<{ shot: Shot; index: number; news?: boolean }> = ({ shot, 
   const whip = index === 0 ? 1 : interpolate(frame, [0, 7], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
   const side = index % 2 ? -1 : 1;
   const transition: React.CSSProperties = news
-    ? { translate: `${(1 - whip) * 100 * side}% 0`, filter: `blur(${(1 - whip) * 14}px)` }
+    ? { translate: `${(1 - whip) * 12 * side}% 0`, scale: `${1 + (1 - whip) * 0.08}` }
     : [
     { opacity: enter, filter: `blur(${soft}px) brightness(${1 + (1 - enter) * 0.35})`, scale: `${1.04 - 0.04 * enter}` },
     { opacity: enter, filter: `blur(${soft}px) brightness(${1 + (1 - enter) * 0.35})` },
@@ -163,19 +163,27 @@ const LightLeak: React.FC<{ index: number }> = ({ index }) => {
   );
 };
 
-/** News: a white flash and a red band sweeping across on every cut. */
-const NewsFlash: React.FC<{ index: number }> = ({ index }) => {
+/** News: a broadcast wipe on every cut. Three slanted bars (red, white, navy) sweep across one after the other,
+ *  cover the frame at the cut and leave on the other side, with a thin light streak at their edge. */
+const NewsWipe: React.FC<{ index: number }> = ({ index }) => {
   const frame = useCurrentFrame();
-  const flash = interpolate(frame, [0, 2, 7], [0, 0.55, 0], clamp);
-  const band = interpolate(frame, [0, 10], [-30, 130], { ...clamp, easing: Easing.inOut(Easing.cubic) });
   const dir = index % 2 ? -1 : 1;
+  const bars = [
+    { color: "#e11d2e", delay: 0 },
+    { color: "#f5f7fb", delay: 2 },
+    { color: "#0b1530", delay: 4 },
+  ];
   return (
-    <>
-      <AbsoluteFill style={{ background: "#fff", opacity: flash }} />
-      <div style={{ position: "absolute", top: "-10%", bottom: "-10%", width: "22%", left: `${dir > 0 ? band : 100 - band}%`,
-        background: "linear-gradient(90deg, transparent, rgba(220,20,40,0.85), transparent)", transform: "skewX(-14deg)",
-        opacity: interpolate(frame, [0, 3, 10], [0, 1, 0], clamp) }} />
-    </>
+    <AbsoluteFill style={{ overflow: "hidden" }}>
+      {bars.map((bar, i) => {
+        const x = interpolate(frame - bar.delay, [0, 14], [-140, 140], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+        return (
+          <div key={i} style={{ position: "absolute", top: "-20%", bottom: "-20%", width: "120%", left: "-10%",
+            transform: `translateX(${x * dir}%) skewX(${-18 * dir}deg)`, background: bar.color,
+            boxShadow: i === 0 ? `${dir * 24}px 0 60px rgba(255,60,80,0.55)` : undefined }} />
+        );
+      })}
+    </AbsoluteFill>
   );
 };
 
@@ -206,7 +214,7 @@ export const Reel: React.FC<Props> = ({ frames, shots, music = "music.wav", musi
   return (
     <AbsoluteFill style={{ background: "#05030a" }}>
       <Audio src={staticFile("narration.wav")} />
-      {music ? <Audio src={staticFile(music)} volume={music === "music.wav" ? 0.18 : 0.45} loop /> : null}
+      {music ? <Audio src={staticFile(music)} volume={music === "music.wav" ? (news ? 0.26 : 0.18) : 0.45} loop /> : null}
       <Audio src={staticFile("sfx.wav")} volume={0.55} />
       {shots.map((shot, i) => (
         <Sequence key={i} from={shot.from} durationInFrames={shot.to - shot.from + OVERLAP}>
@@ -215,7 +223,7 @@ export const Reel: React.FC<Props> = ({ frames, shots, music = "music.wav", musi
       ))}
       {shots.slice(1).map((shot, i) => (
         news
-          ? <Sequence key={`n${i}`} from={shot.from} durationInFrames={12}><NewsFlash index={i} /></Sequence>
+          ? <Sequence key={`n${i}`} from={Math.max(0, shot.from - 9)} durationInFrames={22}><NewsWipe index={i} /></Sequence>
           : <Sequence key={`l${i}`} from={Math.max(0, shot.from - 6)} durationInFrames={24}>
               <LightLeak index={i} />
             </Sequence>
