@@ -50,9 +50,9 @@ def main() -> None:
         put("YOUTUBE_TOKEN_B64", base64.b64encode(token.read_bytes()).decode(), where)
     else:
         print("  YouTube is not connected in the app, so videos will not go to YouTube.")
-    english = DATA / "youtube_token_en.json"  # the English channel (tools/connect_english_channel.py)
-    if english.is_file():
-        put("YOUTUBE_TOKEN_EN_B64", base64.b64encode(english.read_bytes()).decode(), where)
+    for extra in sorted(DATA.glob("youtube_token_*.json")):  # the other channels: _en (Global), _neeraj, ...
+        name = extra.stem.split("youtube_token_", 1)[1].upper()
+        put(f"YOUTUBE_TOKEN_{name}_B64", base64.b64encode(extra.read_bytes()).decode(), where)
     put("NOTIFY_EMAIL", sys.argv[1].strip(), where)
     print("Done. Test it on GitHub: Actions -> Auto news videos -> Run workflow (mode: test).")
 
