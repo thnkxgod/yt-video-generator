@@ -1,9 +1,15 @@
 {
  "id": "custom-1798882856",
- "slot_at": 1798882867.6628256,
- "slot": "02 Jan 15:11 IST",
- "started": 1798882867.6628942,
- "status": "claimed",
  "kind": "custom",
- "run": "53279771429"
+ "slot_at": 1798882913.6695275,
+ "started": 1798882913.669528,
+ "status": "making",
+ "run": "53279771429",
+ "story": "BGMI",
+ "category": "Your topic",
+ "slot": "Your video · 02 Jan 15:11 IST",
+ "lang": "hi",
+ "channel": "global",
+ "stage": "Searching the latest news on your topic",
+ "stage_at": 1798882913.670019
 }
