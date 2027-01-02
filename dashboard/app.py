@@ -131,7 +131,29 @@ def settings() -> dict:
             "model": _variable("AUTO_VIDEO_MODEL") if _variable("AUTO_VIDEO_MODEL") in VIDEO_MODELS else "ltx",
             "per_day": _number(_variable("AUTO_VIDEO_PER_DAY"), 1, 1, 4),
             "gpu": "kaggle" if _variable("AUTO_VIDEO_GPU") == "kaggle" else "modal",
-            "editable": bool(TOKEN), "read_ok": times is not None, "why": why}
+            "editable": bool(TOKEN), "read_ok": times is not None, "why": why,
+            "sets": _mode_sets(mode, parse_times(times) if times else parse_times(DEFAULT_TIMES),
+                               parse_formats(_variable("AUTO_SLOT_FORMATS")), parse_post_times(_variable("AUTO_POST_TIMES")))}
+
+
+def _mode_sets(mode: str, times: list, formats: dict, posts: list) -> dict:
+    """The times of each mode: News mode and Facts & stories mode keep their own video and post times. The chosen
+    mode's times are the live variables the runs read; the other mode's are kept in AUTO_MODE_SETS."""
+    live = "content" if mode == "content" else "news"
+    try:
+        kept = json.loads(_variable("AUTO_MODE_SETS") or "{}")
+    except ValueError:
+        kept = {}
+    out = {}
+    for name in ("news", "content"):
+        if name == live:
+            out[name] = {"name": name, "times": times, "formats": formats, "posts": posts}
+        else:
+            other = kept.get(name) or {}
+            out[name] = {"name": name, "times": parse_times(other.get("times", "")) if other else list(times),
+                         "formats": parse_formats(other.get("formats", "")) if other else dict(formats),
+                         "posts": parse_post_times(other.get("posts", "")) if other else []}
+    return out
 
 
 def _number(text, default: int, low: int, high: int) -> int:
@@ -487,21 +509,33 @@ def save_settings():
     origin = request.headers.get("Origin") or request.headers.get("Referer") or ""
     if urlparse(origin).netloc != request.host:
         return Response("Refused: the request did not come from this dashboard.", 403)
-    langs = request.form.getlist("lang")
-    rows = zip(request.form.getlist("time"), request.form.getlist("shape"), request.form.getlist("length"),
-               langs + ["hi"] * (len(request.form.getlist("time")) - len(langs)))
-    formats = {}
-    for t, shape, sec, lang in rows:
-        for hhmm in parse_times(t):
-            formats[hhmm] = (shape if shape in SHAPES else "9:16", _number(sec, DEFAULT_LENGTH, 30, 180),
-                             "en" if lang == "en" else "hi")
+    def read_set(prefix: str):
+        f = request.form
+        langs = f.getlist(prefix + "lang")
+        rows = zip(f.getlist(prefix + "time"), f.getlist(prefix + "shape"), f.getlist(prefix + "length"),
+                   langs + ["hi"] * (len(f.getlist(prefix + "time")) - len(langs)))
+        formats = {}
+        for t, shape, sec, lang in rows:
+            for hhmm in parse_times(t):
+                formats[hhmm] = (shape if shape in SHAPES else "9:16", _number(sec, DEFAULT_LENGTH, 30, 180),
+                                 "en" if lang == "en" else "hi")
+        posts = {}
+        for t, kind in zip(f.getlist(prefix + "post_time"), f.getlist(prefix + "post_kind")):
+            for hhmm in parse_times(t):
+                posts[hhmm] = kind if kind in POST_KINDS else "fact"
+        return formats, sorted(posts.items())[:6]
+
+    def as_text(formats, posts):
+        return {"times": ",".join(sorted(formats)),
+                "formats": ",".join(f"{t}={a}/{n}" + ("/en" if g == "en" else "") for t, (a, n, g) in sorted(formats.items())),
+                "posts": ",".join(f"{t}={k}" for t, k in posts)}
+
+    sets = {"content": read_set(""), "news": read_set("n_")}
+    live = "content" if request.form.get("family") == "content" else "news"
+    formats, post_times = sets[live]
     times = sorted(formats)
-    post_times = {}
-    for t, kind in zip(request.form.getlist("post_time"), request.form.getlist("post_kind")):
-        for hhmm in parse_times(t):
-            post_times[hhmm] = kind if kind in POST_KINDS else "fact"
-    post_times = sorted(post_times.items())[:6]
     mode = request.form.get("mode") if request.form.get("mode") in ("categories", "content") else "random"
+    mode = "content" if live == "content" else ("categories" if mode == "categories" else "random")
     cats = clean_categories(request.form.get("categories"))
     content = clean_categories(request.form.get("content"))
     topic = cats if mode == "categories" else ""  # what the GitHub runs read
@@ -538,6 +572,7 @@ def save_settings():
             _set_variable("AUTO_NEWS_WHEN", when)
             _set_variable("AUTO_VIDEO_SECONDS", str(length))
             _set_variable("AUTO_POST_TIMES", ",".join(f"{t}={k}" for t, k in post_times))
+            _set_variable("AUTO_MODE_SETS", json.dumps({name: as_text(*sets[name]) for name in sets}))
             _set_variable("AUTO_SLOT_FORMATS", ",".join(f"{t}={a}/{n}" + ("/en" if g == "en" else "") for t, (a, n, g) in sorted(formats.items())))
             if VIDEO_ON:  # video mode is switched off: its variables are left alone
                 _set_variable("AUTO_VISUAL_MODE", make)
@@ -549,7 +584,8 @@ def save_settings():
             return redirect("/settings?saved=1", 303)
         except (RuntimeError, requests.RequestException) as exc:
             error = str(exc)
-    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "formats": formats, "posts": post_times, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length, "make": make, "model": model, "per_day": per_day, "gpu": gpu,
+    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "formats": formats, "posts": post_times,
+                 "sets": {n: {"name": n, "times": sorted(sets[n][0]), "formats": sets[n][0], "posts": sets[n][1]} for n in sets}, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length, "make": make, "model": model, "per_day": per_day, "gpu": gpu,
                  "lead": lead, "keep": keep, "editable": bool(TOKEN), "read_ok": True},
                  saved="", error=error, max_times=MAX_TIMES, cleaned=""), 400
 
@@ -1207,34 +1243,46 @@ SETTINGS_BODY = """
   iPhone (Safari): tap Share <b><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg></b> → <b>Add to Home Screen</b>.</p></div>
 <script>if(matchMedia('(display-mode: standalone)').matches)document.getElementById('appcard').hidden=true</script>
 <form method="post" class="card">
-  <h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Videos a day: <span id="count">{{ s.times | length }}</span></h2>
-  <p class="mute">At each time one video goes online on YouTube, Facebook and Instagram (India time).
-  Keep 20 minutes or more between two times. Up to 6 a day is safe for YouTube.</p>
-  <p class="mute" style="margin-top:0">For each time choose the shape, the length and the language. English videos are
-  made fully in English and go only to the English YouTube channel. Portrait (9:16) goes out as a
-  Short / Reel; landscape (16:9) is a normal wide YouTube video (on Instagram it shows with bars above and below).</p>
-  <div id="times">{% for t in s.times %}{% set f = (s.formats or {}).get(t) or ('9:16', s.length, 'hi') %}<div class="row slotrow"><input type="time" name="time" value="{{ t }}" required>
-  <select name="shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
-  <select name="length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
-  <select name="lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <h2>Mode</h2>
+  <div class="modes">
+  <label class="opt"><input type="radio" name="family" value="news" {% if s.mode != 'content' %}checked{% endif %} onchange="mode()">
+    <span><b>News mode</b><br><span class="mute">Real news: facts from news sites, real photos, breaking-news style, the news sound.</span></span></label>
+  <label class="opt"><input type="radio" name="family" value="content" {% if s.mode == 'content' %}checked{% endif %} onchange="mode()">
+    <span><b>Facts &amp; stories mode</b><br><span class="mute">Fresh facts, stories and mysteries, told like a story with AI pictures.</span></span></label>
+  </div>
+  <p class="mute" style="margin:4px 0 0">Each mode keeps its own times below. Only the chosen mode's times run.</p>
+{% macro timeset(p, m) %}
+  <div class="modeset" data-mode="{{ m.name }}">
+  <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Videos a day: <span class="count">{{ m.times | length }}</span></h2>
+  <p class="mute">At each time one video goes online (India time). Keep 20 minutes or more between two times. Up to 6 a day
+  is safe for YouTube. For each time choose the shape, the length and the language: English videos are made fully in
+  English for the English channel. Portrait (9:16) is a Short / Reel; landscape (16:9) is a normal wide video.</p>
+  <div class="times">{% for t in m.times %}{% set f = (m.formats or {}).get(t) or ('9:16', s.length, 'hi') %}<div class="row slotrow"><input type="time" name="{{ p }}time" value="{{ t }}" required>
+  <select name="{{ p }}shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <select name="{{ p }}length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
+  <select name="{{ p }}lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div>{% endfor %}</div>
-  <template id="slotrow">{% set t = '' %}{% set f = ('9:16', s.length, 'hi') %}<div class="row slotrow"><input type="time" name="time" value="{{ t }}" required>
-  <select name="shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
-  <select name="length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
-  <select name="lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <template class="slotrow">{% set t = '' %}{% set f = ('9:16', s.length, 'hi') %}<div class="row slotrow"><input type="time" name="{{ p }}time" value="{{ t }}" required>
+  <select name="{{ p }}shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <select name="{{ p }}length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
+  <select name="{{ p }}lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div></template>
-  <button type="button" class="alt" onclick="add()" style="margin-top:6px">+ Add a time</button>
-  <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg> Photo posts a day: {{ (s.posts or []) | length }}</h2>
+  <button type="button" class="alt" onclick="add(this)" style="margin-top:6px">+ Add a time</button>
+  <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg> Photo posts a day: {{ (m.posts or []) | length }}</h2>
   <p class="mute" style="margin-top:0">At each time one photo post (a real photo with a few Hindi lines and your logo) goes on
   Facebook and Instagram. <b>Unknown fact</b>: a surprising fact few people know. <b>Latest &amp; upcoming</b>: what is new
-  or coming soon in your categories. Remove every time to stop the posts.</p>
-  <div id="posttimes">{% for t, kind in (s.posts or []) %}<div class="row slotrow"><input type="time" name="post_time" value="{{ t }}" required>
-  <select name="post_kind" aria-label="Kind of post">{% for k, v in POST_KINDS.items() %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  or coming soon. Remove every time to stop the posts.</p>
+  <div class="posttimes">{% for t, kind in (m.posts or []) %}<div class="row slotrow"><input type="time" name="{{ p }}post_time" value="{{ t }}" required>
+  <select name="{{ p }}post_kind" aria-label="Kind of post">{% for k, v in POST_KINDS.items() %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="this.parentNode.remove()" aria-label="Remove post at {{ t }}">Remove</button></div>{% endfor %}</div>
-  <template id="postrow">{% set t = '' %}{% set kind = 'fact' %}<div class="row slotrow"><input type="time" name="post_time" value="{{ t }}" required>
-  <select name="post_kind" aria-label="Kind of post">{% for k, v in POST_KINDS.items() %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <template class="postrow">{% set t = '' %}{% set kind = 'latest' if m.name == 'news' else 'fact' %}<div class="row slotrow"><input type="time" name="{{ p }}post_time" value="{{ t }}" required>
+  <select name="{{ p }}post_kind" aria-label="Kind of post">{% for k, v in POST_KINDS.items() %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="this.parentNode.remove()" aria-label="Remove post at {{ t }}">Remove</button></div></template>
-  <button type="button" class="alt" onclick="var r=document.getElementById('postrow').content.firstElementChild.cloneNode(true);document.getElementById('posttimes').appendChild(r);r.querySelector('input').focus()" style="margin-top:6px">+ Add a post time</button>
+  <button type="button" class="alt" onclick="addPost(this)" style="margin-top:6px">+ Add a post time</button>
+  </div>
+{% endmacro %}
+  {{ timeset('', s.sets.content) }}
+  {{ timeset('n_', s.sets.news) }}
   {% if VIDEO_ON %}
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg> How the videos are made</h2>
   <label class="opt"><input type="radio" name="make" value="photo" {% if s.make != 'video' %}checked{% endif %}>
@@ -1249,12 +1297,6 @@ SETTINGS_BODY = """
   </div>
   {% endif %}
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> What the videos are about</h2>
-  <div class="modes">
-  <label class="opt"><input type="radio" name="family" value="news" {% if s.mode != 'content' %}checked{% endif %} onchange="mode()">
-    <span><b>News mode</b><br><span class="mute">Real news: facts from news sites, real photos, breaking-news style, the news sound.</span></span></label>
-  <label class="opt"><input type="radio" name="family" value="content" {% if s.mode == 'content' %}checked{% endif %} onchange="mode()">
-    <span><b>Facts &amp; stories mode</b><br><span class="mute">Fresh facts, stories and mysteries, told like a story with AI pictures.</span></span></label>
-  </div>
   <div id="newsopts" class="sub">
     <b>Which news</b>
     <label class="opt"><input type="radio" name="mode" value="random" {% if s.mode not in ('categories', 'content') %}checked{% endif %} onchange="mode()">
@@ -1296,6 +1338,7 @@ SETTINGS_BODY = """
 function useCats(){document.querySelector('input[name=family][value=news]').checked=true;document.querySelector('input[name=mode][value=categories]').checked=true;mode()}
 function mode(){const news=document.querySelector('input[name=family][value=news]').checked;
  document.getElementById('newsopts').hidden=!news;document.getElementById('contentopts').hidden=news;
+ document.querySelectorAll('.modeset').forEach(x=>{x.hidden=x.dataset.mode!==(news?'news':'content')});
  const content=document.querySelector('input[name=mode][value=content]');
  if(!news)content.checked=true;else if(content.checked)document.querySelector('input[name=mode][value=random]').checked=true;
  document.getElementById('cats').style.opacity=document.querySelector('input[name=mode][value=categories]').checked?1:.6}
@@ -1303,11 +1346,13 @@ function addCat(c){const b=document.getElementById('catbox');useCats();
  const have=b.value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
  if(!have.includes(c.toLowerCase()))b.value=(b.value.trim()?b.value.trim().replace(/,$/,'')+', ':'')+c;b.focus()}
 document.addEventListener('DOMContentLoaded',()=>{mode();document.getElementById('catbox').addEventListener('input',useCats)});
-function count(){document.getElementById('count').textContent=document.querySelectorAll('#times input').length}
-function drop(b){if(document.querySelectorAll('#times input').length>1){b.parentNode.remove();count()}}
-function add(){if(document.querySelectorAll('#times input').length>={{ max_times }})return;
- const r=document.getElementById('slotrow').content.firstElementChild.cloneNode(true);
- document.getElementById('times').appendChild(r);count();r.querySelector('input').focus()}
+function count(set){set.querySelector('.count').textContent=set.querySelectorAll('.times input').length}
+function drop(b){const set=b.closest('.modeset');b.parentNode.remove();count(set)}
+function add(b){const set=b.closest('.modeset');if(set.querySelectorAll('.times input').length>={{ max_times }})return;
+ const r=set.querySelector('template.slotrow').content.firstElementChild.cloneNode(true);
+ set.querySelector('.times').appendChild(r);count(set);r.querySelector('input').focus()}
+function addPost(b){const set=b.closest('.modeset');const r=set.querySelector('template.postrow').content.firstElementChild.cloneNode(true);
+ set.querySelector('.posttimes').appendChild(r);r.querySelector('input').focus()}
 </script>
 """
 
@@ -1350,7 +1395,7 @@ button,.btn{background:linear-gradient(135deg,var(--accent),var(--accent2));colo
 button.alt,.btn.alt{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:500}button.danger{background:transparent;color:var(--red);border:1px solid var(--red)}
 button:disabled{opacity:.45;cursor:default}input[type=time]{width:140px}
 .opt{display:flex;gap:10px;align-items:flex-start;margin:10px 0;cursor:pointer}.opt input{margin-top:5px}
-.chip{padding:4px 10px;font-size:13px;margin:0 4px 6px 0;border-radius:999px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}.sub{margin:6px 0 4px 28px;padding:10px 12px;border-left:3px solid var(--line);display:grid;gap:4px}.sub[hidden]{display:none}.row.slotrow{flex-wrap:wrap}.ok{color:var(--green)}.bad{color:var(--red)}.note{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);margin-top:12px}
+.chip{padding:4px 10px;font-size:13px;margin:0 4px 6px 0;border-radius:999px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}.sub{margin:6px 0 4px 28px;padding:10px 12px;border-left:3px solid var(--line);display:grid;gap:4px}.sub[hidden]{display:none}.modeset[hidden]{display:none}.row.slotrow{flex-wrap:wrap}.ok{color:var(--green)}.bad{color:var(--red)}.note{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);margin-top:12px}
 @media (max-width:720px){
  body{font-size:15px;padding-bottom:76px}main{padding:12px 12px}h1{font-size:22px}
  nav a.tab{display:none}.navin{padding:0 12px}.brand{font-size:16px}
