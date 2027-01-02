@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798889508.41827,
  "started": 1798889508.4182703,
- "status": "uploading",
+ "status": "uploaded",
  "run": "53291241552",
  "story": "The Mystery of the 'Mirror Neurons' in Celeb Obsession",
  "category": "mysteries facts",
  "slot": "Your video · 02 Jan 17:01 IST",
  "lang": "hi",
  "channel": "global",
- "stage": "Uploading to Facebook",
+ "stage": "Online on YouTube, Facebook",
  "stage_at": 1798891023.8466392,
  "job": "4bbb45b423",
  "render_worker": {
@@ -26,5 +26,113 @@
  "description": "जानिए कैसे आपका brain किसी celebrity को आपका असली दोस्त मानने लगता है। जानिए Mirror Neurons के पीछे का रहस्य और क्यों किसी अजनबी का रिश्ता टूटने पर दर्द आपको महसूस होता है।\n\n#MirrorNeurons #BrainFacts #PsychologyHindi #CelebObsession #HiddenFacts",
  "seconds": 56.1,
  "made": 1798890893.07528,
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/glXHSRvzDIU",
+  "facebook": "https://www.facebook.com/1579554388568799/videos/2481651209275368"
+ },
+ "uploaded_at": 1798891028.9813788,
+ "finished": 1798891031.1006262,
+ "metrics": {
+  "machine": "GitHub Actions 1000001609",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 2.1,
+  "cpu_peak_pct": 96.0,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.11,
+  "app_peak_gb": 0.55,
+  "tools_peak_gb": 0.86,
+  "gpu": "none",
+  "disk_free_gb": 89.9,
+  "seconds": 1523,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 618
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 39
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 21
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 21
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 684
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 123
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 7
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798890993.5338447,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798890963.145077,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798890173.7862532,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (6206b8bd-a8e3-4667-b7de-719f49a28c35)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798890173.771471,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (0017b579-4c9f-4cac-a707-c44023fab12c)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798890173.7267284,
+   "level": "warning",
+   "area": "cloudflare",
+   "message": "One key failed with 429; trying the next one",
+   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (c230e02b-ad7e-4ba6-bb82-c9f3fccb6eaf)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
+  },
+  {
+   "time": 1798889894.6395113,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.6-flash did not answer in time; trying the next Gemini model",
+   "detail": ""
+  },
+  {
+   "time": 1798889664.6395497,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-flash-latest did not answer in time; trying the next Gemini model",
+   "detail": ""
+  },
+  {
+   "time": 1798889511.8147714,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.5-flash-lite gave an unreadable answer; using another model",
+   "detail": ""
+  }
+ ]
 }
