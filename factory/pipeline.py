@@ -450,6 +450,11 @@ def _build(job_id: str) -> None:
             thumb_image = "thumb_bg.jpg"
     pictured = [i for i, sh in enumerate(shots) if sh["kind"] != "none" and not sh.get("graphic")]
     thumb_shot = thumb.get("from") if thumb.get("from") in pictured else (pictured[0] if pictured else 0)
+    if job.get("news") and shots:  # the news thumbnail shows the whole real photo, not the one fitted to the video
+        m = re.fullmatch(r"news(\d+)\.png", str(shots[thumb_shot].get("file", "")))
+        full = next(iter(sorted(job_dir.glob(f"news{m[1]}_full.*"))), None) if m else None
+        if full:
+            thumb_image = full.name
     props = {"music": track, "musicMood": mood, "width": width, "height": height, "frames": total_frames, "shots": shots,
              "thumbnailText": thumb.get("words") or script.get("thumbnail_text") or job["topic"],
              "thumbHighlight": thumb.get("highlight", ""), "thumbBadge": thumb.get("badge", ""), "thumbShot": thumb_shot,

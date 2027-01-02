@@ -315,7 +315,9 @@ def download_photos(stories: list, job_dir: Path, aspect: str) -> list:
                 if min(w, h) < 300 or max(w, h) > 4 * min(w, h):  # icons, logos and banners
                     continue
                 if _fit(job_dir, raw, f"news{n}.png", aspect):
-                    return {"file": f"news{n}.png", "caption": story["title"], "story": n}
+                    full = job_dir / f"news{n}_full{raw.suffix}"  # the whole photo, uncropped, for the thumbnail
+                    raw.replace(full)
+                    return {"file": f"news{n}.png", "full": full.name, "caption": story["title"], "story": n}
             except (requests.RequestException, OSError):
                 continue
             finally:

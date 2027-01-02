@@ -236,7 +236,50 @@ const BADGE: Record<string, string> = {
   news: "#e11d2e", mystery: "#7c3aed", facts: "#e11d48", energetic: "#ef4444", calm: "#0ea5a4", sad: "#2563eb", devotional: "#f97316",
 };
 
-export const Thumbnail: React.FC<Props> = ({ shots, thumbnailText, thumbHighlight = "", thumbBadge = "", thumbShot, thumbImage = "", thumbSubline = "", musicMood = "" }) => {
+/** News mode: a clean, professional esports/news thumbnail. The real photo sits on top, fully visible; the text has
+ *  its own dark panel below (never over the faces): a straight red BREAKING NEWS bar, the headline with one word in
+ *  yellow, and a line under it. No tilted meme text. */
+const NewsThumbnail: React.FC<{ shot: Shot; words: string[]; bright: number; badge: string; subline: string; image: string }> = ({ shot, words, bright, badge, subline, image }) => {
+  const { width, height } = useVideoConfig();
+  const tall = height > width * 1.4;
+  const unit = Math.min(width, height) / 1080;
+  const RED = "#e11d2e";
+  const photoH = height * (tall ? 0.58 : 0.62);
+  const head = (words.join(" ").length > 22 ? 100 : 118) * unit;
+  const label = badge.replace(/\p{Extended_Pictographic}/gu, "").trim();
+  return (
+    <AbsoluteFill style={{ background: "linear-gradient(#0b1020, #05070c)", overflow: "hidden" }}>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: photoH, overflow: "hidden" }}>
+        {image ? <Img src={staticFile(image)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 30%",
+          filter: "saturate(1.12) contrast(1.08)" }} /> : (
+        <Freeze frame={15}>
+          <Media shot={{ ...shot, wide: undefined, depth: undefined }} still
+            style={{ objectFit: "cover", objectPosition: "50% 30%", filter: "saturate(1.12) contrast(1.08)" }} />
+        </Freeze>)}
+        <AbsoluteFill style={{ background: "linear-gradient(transparent 70%, rgba(5,7,12,0.85) 96%, #070a14)" }} />
+      </div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: photoH - 6 * unit, height: 8 * unit, background: RED }} />
+      <div style={{ position: "absolute", left: 56 * unit, right: 56 * unit, top: photoH + 20 * unit, bottom: 60 * unit,
+        display: "flex", flexDirection: "column", justifyContent: "center", gap: 26 * unit }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 * unit, fontFamily: "'Segoe UI', 'Noto Sans', sans-serif",
+          fontWeight: 900, color: "#fff" }}>
+          <span style={{ background: RED, padding: `${12 * unit}px ${24 * unit}px`, borderRadius: 6 * unit, display: "flex",
+            alignItems: "center", gap: 14 * unit, fontSize: 42 * unit, letterSpacing: 3 * unit }}>
+            <span style={{ width: 16 * unit, height: 16 * unit, borderRadius: "50%", background: "#fff" }} /> BREAKING NEWS
+          </span>
+          {label ? <span style={{ fontFamily: FONT, fontSize: 40 * unit, fontWeight: 800, color: "#ffd60a" }}>{label}</span> : null}
+        </div>
+        <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: head, lineHeight: 1.1, color: "#fff", letterSpacing: -1 * unit }}>
+          {words.map((w, i) => <span key={i} style={{ color: i === bright ? "#ffd60a" : "#fff" }}>{w}{i < words.length - 1 ? " " : ""}</span>)}
+        </div>
+        {subline ? <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 48 * unit, lineHeight: 1.3, color: "#c9d0de",
+          borderLeft: `${8 * unit}px solid ${RED}`, paddingLeft: 22 * unit }}>{subline}</div> : null}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+export const Thumbnail: React.FC<Props> = ({ shots, thumbnailText, thumbHighlight = "", thumbBadge = "", thumbShot, thumbImage = "", thumbSubline = "", musicMood = "", look = "" }) => {
   const picked = thumbShot !== undefined ? shots[thumbShot] : undefined;
   const shot = picked && picked.kind !== "none" && !picked.graphic ? picked : shots.find((s) => s.kind !== "none" && !s.graphic) ?? shots[0];
   const words = thumbnailText.split(" ").filter(Boolean);
@@ -249,6 +292,7 @@ export const Thumbnail: React.FC<Props> = ({ shots, thumbnailText, thumbHighligh
   const unit = Math.min(width, height) / 1080;
   const size = (words.length <= 2 ? 205 : words.length === 3 ? 180 : 160) * unit;
   const accent = BADGE[musicMood] ?? "#e11d48";
+  if (look === "news") return <NewsThumbnail shot={shot} words={words} bright={bright} badge={thumbBadge} subline={thumbSubline} image={thumbImage} />;
   return (
     <AbsoluteFill style={{ background: "#05030a", overflow: "hidden" }}>
       {thumbImage ? (
