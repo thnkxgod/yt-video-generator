@@ -1,9 +1,15 @@
 {
  "id": "custom-1798889456",
- "slot_at": 1798889464.4781837,
- "slot": "02 Jan 17:01 IST",
- "started": 1798889464.4782324,
- "status": "claimed",
  "kind": "custom",
- "run": "53291241552"
+ "slot_at": 1798889508.41827,
+ "started": 1798889508.4182703,
+ "status": "making",
+ "run": "53291241552",
+ "story": "The Mystery of the 'Mirror Neurons' in Celeb Obsession",
+ "category": "mysteries facts",
+ "slot": "Your video · 02 Jan 17:01 IST",
+ "lang": "hi",
+ "channel": "global",
+ "stage": "Writing about your topic",
+ "stage_at": 1798889514.2800055
 }
