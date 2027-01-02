@@ -3,14 +3,14 @@
  "slot_at": 1798889400.0,
  "slot": "02 Jan 17:00 IST",
  "started": 1798882283.0598686,
- "status": "uploading",
+ "status": "scheduled",
  "run": "53278678862",
  "aspect": "16:9",
  "length": 90,
  "lang": "hi",
  "channel": "main",
  "test": false,
- "stage": "Uploading to Facebook",
+ "stage": "Scheduled: YouTube and Facebook go public at 17:00 IST; Instagram is posted at 17:00 IST",
  "stage_at": 1798883888.5622022,
  "story": "The Data Storage That Lasts 5 Billion Years",
  "story_url": "",
@@ -33,5 +33,75 @@
  "seconds": 64.8,
  "made": 1798883791.0429704,
  "video": "/home/runner/work/_temp/data/jobs/de8cc127bf/video.mp4",
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/zJaNnOkUcmA",
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1915661122949554"
+ },
+ "later": [
+  "instagram"
+ ],
+ "scheduled_for": 1798889400.0,
+ "uploaded_at": 1798889400.0,
+ "finished": 1798883897.4848537,
+ "metrics": {
+  "machine": "GitHub Actions 1000001570",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 2.9,
+  "cpu_peak_pct": 96.7,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.36,
+  "app_peak_gb": 1.18,
+  "tools_peak_gb": 1.18,
+  "gpu": "none",
+  "disk_free_gb": 89.8,
+  "seconds": 1614,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 435
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 6
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 24
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 42
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 1008
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 75
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 9
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798882592.19814,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.7-flash did not answer in time; trying the next Gemini model",
+   "detail": ""
+  },
+  {
+   "time": 1798882291.4692996,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-3.5-flash-lite did not answer (503); using another model",
+   "detail": ""
+  }
+ ]
 }
