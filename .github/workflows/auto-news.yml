@@ -44,7 +44,8 @@ env:
   AUTO_NEWS_WHEN: ${{ vars.AUTO_NEWS_WHEN }}
   AUTO_VIDEO_SECONDS: ${{ vars.AUTO_VIDEO_SECONDS }}
   AUTO_SLOT_FORMATS: ${{ vars.AUTO_SLOT_FORMATS }}
-  AUTO_POST_TIMES: ${{ vars.AUTO_POST_TIMES }}         # photo posts (Facebook + Instagram), e.g. "07:00=fact,08:30=latest"     # each time's shape and length, e.g. "05:00=9:16/60,17:00=16:9/90"
+  AUTO_POST_TIMES: ${{ vars.AUTO_POST_TIMES }}
+  AUTO_BREAKING: ${{ vars.AUTO_BREAKING }}             # on: News mode checks for breaking news every 2 hours and mails an approval link         # photo posts (Facebook + Instagram), e.g. "07:00=fact,08:30=latest"     # each time's shape and length, e.g. "05:00=9:16/60,17:00=16:9/90"
   VIDEO_MODE_FEATURE: ${{ vars.VIDEO_MODE_FEATURE }}   # video mode is switched off unless this is "on"
   AUTO_VISUAL_MODE: ${{ vars.AUTO_VISUAL_MODE }}       # photo (default) | video: AI video clips made on Kaggle
   AUTO_VIDEO_MODEL: ${{ vars.AUTO_VIDEO_MODEL }}       # ltx | wan
@@ -307,6 +308,69 @@ jobs:
           git add -A
           git diff --cached --quiet && exit 0
           git commit -q -m "Post history: ${{ steps.claim.outputs.id }}"
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase origin autopilot-data 2>/dev/null || true
+            git push -q origin HEAD:autopilot-data && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
+
+  breaking:
+    # News mode: every 2 hours, breaking news on the subjects is looked for; a real one is mailed for approval
+    # (factory/breaking.py). The dashboard's Approve starts the video.
+    if: (github.event_name == 'schedule' && github.event.schedule != '30 15 * * *') || (github.event_name == 'workflow_dispatch' && inputs.slot == 'next')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the run history
+        run: |
+          if git ls-remote --exit-code --heads origin autopilot-data >/dev/null; then
+            git clone --depth 1 --branch autopilot-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" autopilot-data
+          else
+            mkdir -p autopilot-data && cd autopilot-data && git init -q -b autopilot-data \
+              && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          fi
+          mkdir -p autopilot-data/runs autopilot-data/breaking
+          cd autopilot-data
+          git config user.name "auto-news-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Is a check due (and claim it)
+        id: claim
+        env:
+          AUTOPILOT_DIR: autopilot-data/runs
+        run: |
+          for i in 1 2 3; do
+            ANSWER=$(python3 -m factory.breaking due)
+            if [ "$ANSWER" != "go" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+            cd autopilot-data
+            git add -A && git commit -q -m "Breaking news check"
+            if git push -q origin HEAD:autopilot-data; then cd ..; echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            git fetch -q origin autopilot-data && git reset -q --hard origin/autopilot-data
+            cd ..
+          done
+          echo "go=false" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        if: steps.claim.outputs.go == 'true'
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Look for breaking news
+        if: steps.claim.outputs.go == 'true'
+        env:
+          FACTORY_DATA: ${{ runner.temp }}/data
+          AUTOPILOT_DIR: autopilot-data/runs
+        run: |
+          pip install -q -r requirements.txt
+          python -m factory.autorun setup
+          python -m factory.breaking check
+      - name: Save the alert
+        if: always() && steps.claim.outputs.go == 'true'
+        run: |
+          cd autopilot-data
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Breaking news alert"
           for i in 1 2 3 4 5; do
             git pull -q --rebase origin autopilot-data 2>/dev/null || true
             git push -q origin HEAD:autopilot-data && exit 0

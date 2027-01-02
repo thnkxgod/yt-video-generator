@@ -126,6 +126,7 @@ def settings() -> dict:
             "length": _number(_variable("AUTO_VIDEO_SECONDS"), DEFAULT_LENGTH, 30, 180),
             "formats": parse_formats(_variable("AUTO_SLOT_FORMATS")),
             "posts": parse_post_times(_variable("AUTO_POST_TIMES")),
+            "breaking": _variable("AUTO_BREAKING") == "on",
             "when": (_variable("AUTO_NEWS_WHEN") or "recent") if (_variable("AUTO_NEWS_WHEN") or "recent") in NEWS_WHEN else "recent",
             "make": "video" if _variable("AUTO_VISUAL_MODE") == "video" else "photo",
             "model": _variable("AUTO_VIDEO_MODEL") if _variable("AUTO_VIDEO_MODEL") in VIDEO_MODELS else "ltx",
@@ -572,6 +573,7 @@ def save_settings():
             _set_variable("AUTO_NEWS_WHEN", when)
             _set_variable("AUTO_VIDEO_SECONDS", str(length))
             _set_variable("AUTO_POST_TIMES", ",".join(f"{t}={k}" for t, k in post_times))
+            _set_variable("AUTO_BREAKING", "on" if request.form.get("breaking") == "on" and live == "news" else "off")
             _set_variable("AUTO_MODE_SETS", json.dumps({name: as_text(*sets[name]) for name in sets}))
             _set_variable("AUTO_SLOT_FORMATS", ",".join(f"{t}={a}/{n}" + ("/en" if g == "en" else "") for t, (a, n, g) in sorted(formats.items())))
             if VIDEO_ON:  # video mode is switched off: its variables are left alone
@@ -584,7 +586,7 @@ def save_settings():
             return redirect("/settings?saved=1", 303)
         except (RuntimeError, requests.RequestException) as exc:
             error = str(exc)
-    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "formats": formats, "posts": post_times,
+    return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "formats": formats, "posts": post_times, "breaking": request.form.get("breaking") == "on",
                  "sets": {n: {"name": n, "times": sorted(sets[n][0]), "formats": sets[n][0], "posts": sets[n][1]} for n in sets}, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length, "make": make, "model": model, "per_day": per_day, "gpu": gpu,
                  "lead": lead, "keep": keep, "editable": bool(TOKEN), "read_ok": True},
                  saved="", error=error, max_times=MAX_TIMES, cleaned=""), 400
@@ -1022,6 +1024,61 @@ def posts_skip(rid: str):
     return redirect("/posts", 303)
 
 
+# ---- breaking news alerts (factory/breaking.py): the email's link opens this page ------------------------------
+
+def _alert(rid: str):
+    import base64 as b64
+    res = _api("GET", f"/contents/breaking/{rid}.json", params={"ref": "autopilot-data"})
+    if not res.ok:
+        return None, None
+    meta = res.json()
+    return json.loads(b64.b64decode(meta["content"])), meta["sha"]
+
+
+def _save_alert(rid: str, record: dict, sha: str, message: str) -> None:
+    import base64 as b64
+    _api("PUT", f"/contents/breaking/{rid}.json", json={"message": message, "branch": "autopilot-data", "sha": sha,
+         "content": b64.b64encode(json.dumps(record, ensure_ascii=False, indent=1).encode("utf-8")).decode()})
+
+
+@app.get("/breaking/<rid>")
+def breaking_page(rid: str):
+    if not re.fullmatch(r"b\d{6,12}", rid):
+        return Response("Not found", 404)
+    record, _ = _alert(rid)
+    if not record:
+        return _page("overview", "<h1>Breaking news</h1><p class='bad'>This alert was not found.</p>", "Breaking news")
+    return _page("overview", BREAKING, "Breaking news", a=record, msg=request.args.get("msg", ""))
+
+
+@app.post("/breaking/<rid>")
+def breaking_answer(rid: str):
+    if not _same_site() or not re.fullmatch(r"b\d{6,12}", rid):
+        return Response("Refused.", 403)
+    record, sha = _alert(rid)
+    if not record:
+        return Response("Not found", 404)
+    if record.get("status") != "waiting":
+        return redirect(f"/breaking/{rid}?msg=" + requests.utils.quote("This alert was already answered."), 303)
+    if request.form.get("answer") == "approve":
+        job = {"topic": record["title"][:300], "kind": "news", "upload_at": 0, "duration": 60, "aspect": "9:16", "lang": "hi",
+               "instructions": f"BREAKING NEWS. The video is about this one story: {record['title']} ({record.get('source', '')})."}
+        res = _api("POST", f"/actions/workflows/{WORKFLOW}/dispatches",
+                   json={"ref": "main", "inputs": {"slot": f"custom:custom-{int(time.time())}", "mode": "upload",
+                                                   "job": json.dumps(job, ensure_ascii=False)}})
+        if res.status_code != 204:
+            return redirect(f"/breaking/{rid}?msg=" + requests.utils.quote(f"GitHub did not start it ({res.status_code}). Try again."), 303)
+        record.update(status="approved", answered=time.time())
+        msg = "Approved: the video is being made and goes online in about 25 minutes."
+    else:
+        record.update(status="ignored", answered=time.time())
+        msg = "Ignored: no video is made."
+    _save_alert(rid, record, sha, f"Breaking news {record['status']}")
+    with _lock:
+        _cache["at"] = 0
+    return redirect("/?msg=" + requests.utils.quote(msg), 303)
+
+
 @app.get("/waiting")
 def waiting_page():
     items = pending(fresh=request.args.get("fresh") == "1")
@@ -1309,6 +1366,9 @@ SETTINGS_BODY = """
       <div style="margin-top:8px">{% for c in ['cricket', 'IPL', 'esports', 'BGMI', 'football', 'Free Fire', 'Valorant', 'chess', 'technology', 'Bollywood', 'science', 'world news'] %}
         <button type="button" class="alt chip" onclick="addCat('{{ c }}')">+ {{ c }}</button>{% endfor %}</div>
     </div>
+    <label class="opt" style="margin-top:10px"><input type="checkbox" name="breaking" value="on" {% if s.breaking %}checked{% endif %}>
+      <span><b>Breaking news alerts</b><br><span class="mute">Every 2 hours the news on your subjects is checked. When something
+      big breaks, you get an email; press Approve and the video is made and put online at once. Nothing happens without you.</span></span></label>
     <div style="margin-top:12px"><b>News from</b>
      <div style="display:grid;gap:6px;margin-top:6px">{% for k, v in NEWS_WHEN.items() %}<label class="opt" style="margin:0">
       <input type="radio" name="when" value="{{ k }}" {% if s.when == k %}checked{% endif %}><span><b>{{ v[0] }}</b><br><span class="mute">{{ v[1] }}</span></span></label>{% endfor %}</div></div>
@@ -1547,6 +1607,24 @@ royalty-free songs here (for example from Pixabay), listen to them, or remove th
   <form method="post" action="/music/delete/{{ t.id }}" onsubmit="return confirm('Remove this song?')"><button class="alt" style="color:#e5484d">Remove</button></form>
   <audio controls preload="none" src="/music/play/{{ t.id }}" style="grid-column:1/-1;width:100%;height:34px"></audio>
 </div>{% endfor %}</div>{% endfor %}
+"""
+
+BREAKING = """
+<h1 style="color:#e11d2e">🔴 Breaking news</h1>
+{% if msg %}<div class="note">{{ msg }}</div>{% endif %}
+<div class="card" style="max-width:720px">
+  <p class="mute" style="margin:0">{{ a.subject }} · {{ a.source }} · {{ when(a.at) }} IST</p>
+  <h2 style="margin:8px 0">{{ a.title }}</h2>
+  {% if a.why %}<p>{{ a.why }}</p>{% endif %}
+  {% if a.url %}<p><a href="{{ a.url }}" rel="noreferrer" target="_blank">Read the story</a></p>{% endif %}
+  {% if a.status == 'waiting' %}
+  <form method="post" style="display:flex;gap:10px;flex-wrap:wrap">
+    <button name="answer" value="approve" style="background:#e11d2e">Approve: make the video and put it online</button>
+    <button name="answer" value="ignore" class="alt">Ignore</button>
+  </form>
+  <p class="mute" style="font-size:13px">News mode video: real photos, breaking-news style, on YouTube, Facebook and Instagram.</p>
+  {% else %}<p><b>{{ 'Approved' if a.status == 'approved' else 'Ignored' }}</b>{% if a.answered %} at {{ when(a.answered) }} IST{% endif %}.</p>{% endif %}
+</div>
 """
 
 POSTS = """
