@@ -58,11 +58,44 @@ def _gh(url: str, **kw) -> requests.Response:
 _why = {"text": ""}  # why the last variable read failed, in plain words
 
 
+_vars = {"at": 0.0, "values": {}}  # every repo variable, read in one GitHub call and kept 30 seconds
+_vars_lock = threading.Lock()
+
+
+def _all_variables() -> dict | None:
+    """{name: value} of every repo variable, from one GitHub call every 30 seconds (a page reads about 30 of them;
+    one call each made the first page load take half a minute, and a second person's page then timed out)."""
+    with _vars_lock:
+        if time.time() - _vars["at"] < 30:
+            return _vars["values"]
+        try:
+            res = _gh(f"https://api.github.com/repos/{REPO}/actions/variables", params={"per_page": 30})
+            if not res.ok:
+                return None
+            body = res.json()
+            values = {v["name"]: v.get("value", "") for v in body.get("variables", [])}
+            page = 2
+            while len(values) < int(body.get("total_count") or 0) and page < 6:
+                more = _gh(f"https://api.github.com/repos/{REPO}/actions/variables", params={"per_page": 30, "page": page})
+                if not more.ok:
+                    return None
+                values.update({v["name"]: v.get("value", "") for v in more.json().get("variables", [])})
+                page += 1
+        except (requests.RequestException, ValueError, KeyError):
+            return None
+        _vars.update(at=time.time(), values=values)
+        return values
+
+
 def _variable(name: str) -> str | None:
     """A repo variable (needs GITHUB_TOKEN). None when it cannot be read; _why then says why."""
     if not TOKEN:
         _why["text"] = "GITHUB_TOKEN is not set on Render (or the service has not redeployed since it was added)."
         return None
+    known = _all_variables()
+    if known is not None:
+        _why["text"] = ""
+        return known.get(name, "")
     try:
         res = _gh(f"https://api.github.com/repos/{REPO}/actions/variables/{name}")
     except requests.RequestException as exc:
@@ -91,6 +124,8 @@ def _set_variable(name: str, value: str) -> None:
     few seconds, so both are tried again."""
     headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {TOKEN}", "User-Agent": "yt-news-dashboard"}
     url = f"https://api.github.com/repos/{REPO}/actions/variables"
+    with _vars_lock:
+        _vars["values"] = {**_vars["values"], name: value}  # the pages see the new value at once
     res = None
     for attempt in range(4):
         if not value:
