@@ -1,9 +1,15 @@
 {
  "id": "custom-1798879547",
- "slot_at": 1798879556.3916206,
- "slot": "02 Jan 14:15 IST",
- "started": 1798879556.3916698,
- "status": "claimed",
  "kind": "custom",
- "run": "53274070393"
+ "slot_at": 1798879601.6991096,
+ "started": 1798879601.69911,
+ "status": "making",
+ "run": "53274070393",
+ "story": "बिग बॉस 20 के स्काउट ओपी और काशवी का ब्रेकअप: 5-6 साल पुराना रिश्ता टूटा, गेमर बोले- मेरी गलतियां थीं; दावा...",
+ "category": "Your topic",
+ "slot": "Your video · 02 Jan 14:16 IST",
+ "lang": "hi",
+ "channel": "global",
+ "stage": "Searching the latest news on your topic",
+ "stage_at": 1798879601.6994264
 }
