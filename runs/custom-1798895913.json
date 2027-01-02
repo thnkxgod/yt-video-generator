@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798895975.503044,
  "started": 1798895975.5030444,
- "status": "uploading",
+ "status": "uploaded",
  "run": "53302828900",
  "story": "Scout Announces Breakup With Kaashvi After Love Gill Controversy, Owns His Mistakes: 'Take Full Responsibility For It'",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 18:49 IST",
  "lang": "hi",
  "channel": "global",
- "stage": "Uploading to Facebook",
+ "stage": "Online on YouTube, Facebook",
  "stage_at": 1798896986.8502839,
  "job": "7a58f19758",
  "render_worker": {
@@ -26,5 +26,75 @@
  "description": "BGMI star Scout (Tanmay Singh) ने Bigg Boss 20 के बाद YouTube live पर अपनी fiancée Kaashvi Hiranandani के साथ breakup confirm कर दिया है। Scout ने A to Z पूरी responsibility ली है और fans से hate बंद करने की request की है।\n\n#ScoutOP #Kaashvi #BiggBoss20 #BGMI #BreakingNews",
  "seconds": 51.2,
  "made": 1798896852.991349,
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/XKq1BdDVEeo",
+  "facebook": "https://www.facebook.com/1579554388568799/videos/2661859164281645"
+ },
+ "uploaded_at": 1798896989.3094742,
+ "finished": 1798896991.0519161,
+ "metrics": {
+  "machine": "GitHub Actions 1000001631",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 3.6,
+  "cpu_peak_pct": 97.0,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.09,
+  "app_peak_gb": 0.61,
+  "tools_peak_gb": 0.86,
+  "gpu": "none",
+  "disk_free_gb": 89.9,
+  "seconds": 1016,
+  "steps": [
+   {
+    "name": "Search news",
+    "seconds": 15
+   },
+   {
+    "name": "Write script",
+    "seconds": 279
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 33
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 18
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 516
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 21
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 126
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 4
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798896954.5135345,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798896924.2201087,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  }
+ ]
 }
