@@ -61,8 +61,34 @@ def _ist_day(stamp: float) -> str:
 
 
 def made_today() -> int:
+    """The Global channel's automatic videos today: news ones and the evening's fill-up ones."""
     today = _ist_day(time.time())
-    return sum(1 for a in alerts() if a.get("status") == "made" and _ist_day(a.get("at", 0)) == today)
+    return sum(1 for a in alerts() if a.get("status") in ("made", "filled") and _ist_day(a.get("at", 0)) == today)
+
+
+FILL_FROM, FILL_TO, FILL_GAP = 17.0, 19.0, 40 * 60  # 5 to 7 PM IST, one video every 40 minutes
+
+
+def fill_due(now: float = None) -> str:
+    """'fill' when, between 5 and 7 PM, the day's news videos did not reach the daily number: one Facts & stories
+    video takes one of the missing places (and this run claims it); else 'skip'."""
+    now = now or time.time()
+    if per_day() <= 0 or not FILL_FROM <= _ist_hour(now) < FILL_TO or made_today() >= per_day():
+        return "skip"
+    last = max([a.get("at", 0) for a in alerts() if a.get("status") == "filled"] or [0])
+    if now - last < FILL_GAP:
+        return "skip"
+    _keep({"id": f"f{int(now)}", "at": now, "status": "filled", "title": "(Facts & stories fill-up video)"})
+    return "fill"
+
+
+def fill() -> int:
+    """Starts one Facts & stories video (a fresh topic from the main channel's subjects) on the Global channel."""
+    job = {"topic": "", "auto_topic": True, "kind": "content", "channel": "global", "upload_at": 0, "duration": 60,
+           "aspect": "9:16", "lang": "hi"}
+    ok = _start_video(job)
+    print("Fill-up video", "started" if ok else "NOT started", f"({made_today()} of {per_day()} today)")
+    return 0 if ok else 1
 
 
 def _news_times() -> list:
@@ -297,6 +323,11 @@ def main(args: list) -> int:
         return 0
     if args[:1] == ["check"]:
         return check()
+    if args[:1] == ["fill-due"]:
+        print(fill_due())
+        return 0
+    if args[:1] == ["fill"]:
+        return fill()
     print(__doc__)
     return 2
 

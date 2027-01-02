@@ -613,7 +613,9 @@ def run_custom(rid: str, spec: dict) -> dict:
               "slot": ("Your video · " + datetime.fromtimestamp(at, IST).strftime("%d %b %H:%M IST")) if when != -1
               else "Your video · waiting for you"}
     record["lang"] = "en" if spec.get("lang") == "en" else "hi"
-    record["channel"] = "global" if spec.get("kind") == "news" else "main"  # News mode videos go to the Global channel
+    # News mode videos go to the Global channel; a job may also name its channel (the Global channel's fill-up videos)
+    record["channel"] = spec.get("channel") if spec.get("channel") in ("main", "global") else (
+        "global" if spec.get("kind") == "news" else "main")
     use_record(record)
     if when == -1:
         record["upload_at"] = time.time() + 30 * 86400  # never uploaded by itself; the Waiting tab does it
@@ -622,6 +624,12 @@ def run_custom(rid: str, spec: dict) -> dict:
     job_id = ""
     try:
         topic = " ".join(str(spec.get("topic") or "").split())[:300]
+        if not topic and spec.get("auto_topic"):  # a fresh Facts & stories topic, never used before
+            idea = pick_content(time.time(), rid)
+            _remember_topic(idea)
+            topic = idea["title"]
+            spec = {**spec, "instructions": f"Topic angle: {idea.get('angle', '')}\nUse only real, checkable facts."}
+            record.update(story=topic, category=idea.get("category", ""))
         if not topic:
             raise RuntimeError("No topic was given.")
         news_kind = spec.get("kind") == "news"
