@@ -10,8 +10,8 @@
  "lang": "hi",
  "channel": "main",
  "test": false,
- "stage": "Scheduled: YouTube and Facebook go public at 17:00 IST; Instagram is posted at 17:00 IST",
- "stage_at": 1798883888.5622022,
+ "stage": "Late: its run stopped, uploading the backup copy now",
+ "stage_at": 1798888588.1201277,
  "story": "The Data Storage That Lasts 5 Billion Years",
  "story_url": "",
  "source": "",
@@ -104,5 +104,6 @@
    "detail": ""
   }
  ],
- "rescue_run": "53289588751"
+ "rescue_run": "53289588751",
+ "rescue_started": 1798888588.1201258
 }
