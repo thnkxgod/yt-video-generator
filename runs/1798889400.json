@@ -10,12 +10,22 @@
  "lang": "hi",
  "channel": "main",
  "test": false,
- "stage": "Picking a fresh topic from the channel's niche",
- "stage_at": 1798882283.0612485,
+ "stage": "Writing the script",
+ "stage_at": 1798882298.0642579,
  "story": "The Data Storage That Lasts 5 Billion Years",
  "story_url": "",
  "source": "",
  "why": "The concept of digital immortality appeals to everyone who fears losing their digital memories.",
  "category": "amazing technology facts",
- "kind": "content"
+ "kind": "content",
+ "job": "de8cc127bf",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1941.6,
+  "sdk": "gradio-free"
+ }
 }
