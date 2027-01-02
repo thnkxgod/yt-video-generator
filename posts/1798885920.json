@@ -2,9 +2,24 @@
  "id": "1798885920",
  "at": 1798885920.0,
  "kind": "latest",
- "status": "making",
+ "status": "posted",
  "started": 1798885756.1196434,
  "tries": 1,
  "slot": "02 Jan 16:02 IST",
- "run": "53284767674"
+ "run": "53284767674",
+ "topic": "River-1-Base Open-Weight Model Launch",
+ "angle": "Explaining the massive scale of the newly launched 2.66 trillion parameter River-1-Base model.",
+ "category": "science facts",
+ "text": "सिरफ *4* लोगों ने सिर्फ *60* दिन में बनाया *2.66* ट्रिलियन पैरामीटर का नया AI मॉडल। River AI कंपनी ने यह ओपन-वेट मॉडल *31 दिसंबर* को लॉन्च किया है।",
+ "caption": "River AI द्वारा लॉन्च किए गए इस River-1-Base मॉडल को चलाने के लिए कंप्रेशन के बाद भी लगभग 1.88 टेराबाइट GPU मेमोरी की जरूरत होती है। क्या आप इतने बड़े AI मॉडल को कभी खुद रन करना चाहेंगे? #River1Base #ArtificialIntelligence #TechNews #OpenWeightAI",
+ "photo": "AI picture",
+ "wiki": [],
+ "image": "/home/runner/work/_temp/data/posts/1798885920/post.jpg",
+ "made": 1798885827.608643,
+ "url": "https://www.facebook.com/1568589849675502_122107907289595087",
+ "links": {
+  "facebook": "https://www.facebook.com/1568589849675502_122107907289595087",
+  "instagram": "https://www.instagram.com/p/DhsKrNlBcwJ/"
+ },
+ "posted": 1798885844.2796485
 }
