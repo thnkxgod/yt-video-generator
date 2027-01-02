@@ -1367,8 +1367,9 @@ SETTINGS_BODY = """
         <button type="button" class="alt chip" onclick="addCat('{{ c }}')">+ {{ c }}</button>{% endfor %}</div>
     </div>
     <label class="opt" style="margin-top:10px"><input type="checkbox" name="breaking" value="on" {% if s.breaking %}checked{% endif %}>
-      <span><b>Breaking news alerts</b><br><span class="mute">Every 2 hours the news on your subjects is checked. When something
-      big breaks, you get an email; press Approve and the video is made and put online at once. Nothing happens without you.</span></span></label>
+      <span><b>Breaking news videos</b><br><span class="mute">Every 30 minutes the news on your subjects is checked. When something
+      big breaks, its video is made and put online at once, in place of the day's next scheduled video (so the number of
+      videos a day stays as you set it), and you get an email about it.</span></span></label>
     <div style="margin-top:12px"><b>News from</b>
      <div style="display:grid;gap:6px;margin-top:6px">{% for k, v in NEWS_WHEN.items() %}<label class="opt" style="margin:0">
       <input type="radio" name="when" value="{{ k }}" {% if s.when == k %}checked{% endif %}><span><b>{{ v[0] }}</b><br><span class="mute">{{ v[1] }}</span></span></label>{% endfor %}</div></div>

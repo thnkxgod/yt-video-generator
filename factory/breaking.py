@@ -1,12 +1,13 @@
-"""Breaking news alerts (News mode): every 2 hours the news of the channel's subjects is checked. When a story is truly
-breaking (big, fresh, one the audience will want at once), an email asks the owner to approve a video on it; the
-dashboard's Approve button makes it and puts it online at once.
+"""Breaking news videos (News mode): every 30 minutes the news of the channel's subjects is checked. When a story is
+truly breaking (big, fresh, one the audience will want at once), its video is made and put online at once, in place of
+the day's next scheduled video (so the day's number of videos stays as set), and the owner gets an email about it.
+When every video of the day is already made, no breaking video is made (the email says so).
 
     python -m factory.breaking due     prints "go" when a check is due (and writes that it ran), else "skip"
                                        (standard library only: it runs before anything is installed)
     python -m factory.breaking check   looks for breaking news and mails an alert
 
-Alerts are kept in the run history branch as breaking/<id>.json (status: waiting, approved, ignored).
+Each one is kept in the run history branch as breaking/<id>.json (status: made, limit, failed).
 """
 import json
 import os
@@ -15,7 +16,7 @@ import sys
 import time
 from pathlib import Path
 
-EVERY_SEC = 2 * 3600
+EVERY_SEC = 30 * 60  # how often the news is checked
 WAIT_HOURS = 6  # an alert nobody answered is not shown as new after this
 FRESH_HOURS = 36  # breaking news is from today or yesterday only (or about something coming up)
 
@@ -38,7 +39,7 @@ def due(now: float = None) -> str:
         last = float(json.loads(state.read_text(encoding="utf-8")).get("at", 0))
     except (OSError, ValueError):
         last = 0.0
-    if now - last < EVERY_SEC - 10 * 60:
+    if now - last < EVERY_SEC - 5 * 60:
         return "skip"
     folder().mkdir(parents=True, exist_ok=True)
     state.write_text(json.dumps({"at": now}), encoding="utf-8")
@@ -103,25 +104,85 @@ Return JSON only: {{"breaking": true or false, "index": number of the story, "wh
     story = found[int(answer["index"])]
     rid = f"b{int(time.time())}"
     record = {"id": rid, "at": time.time(), "title": story["title"], "url": story.get("url", ""),
-              "source": story.get("source", ""), "subject": story["subject"], "why": str(answer.get("why") or "")[:300],
-              "status": "waiting"}
+              "source": story.get("source", ""), "subject": story["subject"], "why": str(answer.get("why") or "")[:300]}
     folder().mkdir(parents=True, exist_ok=True)
-    (folder() / f"{rid}.json").write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
-    link = (mailer.DASHBOARD_URL.rstrip("/") + f"/breaking/{rid}") if mailer.DASHBOARD_URL.startswith("https://") else ""
-    text = (f"Breaking news on {record['subject']}:\n\n{record['title']}\n({record['source']})\n\nWhy: {record['why']}\n\n"
-            + (f"Make a video on it now: {link}\n" if link else "Open the dashboard, Today tab, to make the video.\n")
-            + "If you do nothing, no video is made.")
+    slot = _free_slot_today()
+    if not slot:  # the day's videos are all made or running: the daily number stays as set
+        record["status"] = "limit"
+        _keep(record)
+        _mail(record, "No video: today's videos are already made (the daily limit). It was not made.")
+        print(f"Breaking news found but today's limit is reached: {record['title']}")
+        return 0
+    at, hhmm = slot
+    _skip_slot(at, record["title"])
+    job = {"topic": record["title"][:300], "kind": "news", "upload_at": 0, "duration": 60, "aspect": "9:16", "lang": "hi",
+           "instructions": f"BREAKING NEWS. The video is about this one story: {record['title']} ({record['source']})."}
+    started = _start_video(job)
+    record.update(status="made" if started else "failed", replaces=hhmm)
+    _keep(record)
+    _mail(record, f"The video is being made now and goes online in about 25 minutes on YouTube, Facebook and Instagram. "
+                  f"It takes the place of today's {hhmm} video." if started else "The video could not be started on GitHub.")
+    print(f"Breaking news video {'started' if started else 'NOT started'}: {record['title']} (replaces {hhmm})")
+    return 0
+
+
+def _keep(record: dict) -> None:
+    (folder() / f"{record['id']}.json").write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _free_slot_today():
+    """(moment, "HH:MM") of today's next scheduled time that no run has taken yet, or None."""
+    from datetime import datetime, timedelta, timezone
+    from .claim import times
+    ist = timezone(timedelta(hours=5, minutes=30))
+    now = time.time()
+    runs = Path(os.environ.get("AUTOPILOT_DIR") or folder().parent / "runs")
+    today = datetime.fromtimestamp(now, ist)
+    for hhmm in times(os.environ.get("AUTO_NEWS_TIMES", "")):
+        hour, minute = (int(x) for x in hhmm.split(":"))
+        at = today.replace(hour=hour, minute=minute, second=0, microsecond=0).timestamp()
+        if at > now + 15 * 60 and not (runs / f"{int(at)}.json").exists():
+            return at, hhmm
+    return None
+
+
+def _skip_slot(at: float, title: str) -> None:
+    from datetime import datetime, timedelta, timezone
+    runs = Path(os.environ.get("AUTOPILOT_DIR") or folder().parent / "runs")
+    runs.mkdir(parents=True, exist_ok=True)
+    slot = datetime.fromtimestamp(at, timezone(timedelta(hours=5, minutes=30))).strftime("%d %b %H:%M IST")
+    (runs / f"{int(at)}.json").write_text(json.dumps({
+        "id": str(int(at)), "slot_at": at, "slot": slot, "status": "skipped", "started": time.time(),
+        "stage": f"Replaced by a breaking news video: {title[:120]}"}, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _start_video(job: dict) -> bool:
+    """Starts the News mode video at once, as Create on the dashboard does (a workflow run)."""
+    import requests
+    repo, token = os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_TOKEN", "")
+    if not (repo and token):
+        return False
+    res = requests.post(f"https://api.github.com/repos/{repo}/actions/workflows/auto-news.yml/dispatches", timeout=30,
+                        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+                        json={"ref": "main", "inputs": {"slot": f"custom:custom-{int(time.time())}", "mode": "upload",
+                                                        "job": json.dumps(job, ensure_ascii=False)}})
+    return res.status_code == 204
+
+
+def _mail(record: dict, what: str) -> None:
     from html import escape
+    from . import mailer
+    text = f"Breaking news on {record['subject']}:\n\n{record['title']}\n({record['source']})\n\nWhy: {record['why']}\n\n{what}\n"
     html = f"""<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px">
 <p style="color:#e11d2e;font-weight:800;letter-spacing:1px;margin:0">BREAKING NEWS · {escape(record['subject'])}</p>
 <h2 style="margin:8px 0">{escape(record['title'])}</h2>
-<p style="color:#555;margin:0 0 6px">{escape(record['source'])}</p>
+<p style="color:#555;margin:0 0 6px">{escape(record['source'])}{f' · <a href="{escape(record["url"])}">story</a>' if record.get('url') else ''}</p>
 <p>{escape(record['why'])}</p>
-{f'<p><a href="{escape(link)}" style="background:#e11d2e;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700">Approve: make the video</a></p>' if link else ''}
-<p style="color:#777;font-size:13px">The video is made only if you approve. If you do nothing, nothing happens.</p></div>"""
-    mailer.send(f"🔴 Breaking: {record['title'][:80]}", text, html=html)
-    print(f"Breaking news alert sent: {record['title']}")
-    return 0
+<p><b>{escape(what)}</b></p></div>"""
+    try:
+        mailer.send(f"🔴 Breaking video: {record['title'][:80]}", text, html=html)
+    except RuntimeError as exc:
+        print(f"The mail could not be sent: {exc}")
 
 
 def main(args: list) -> int:

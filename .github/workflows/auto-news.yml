@@ -45,7 +45,7 @@ env:
   AUTO_VIDEO_SECONDS: ${{ vars.AUTO_VIDEO_SECONDS }}
   AUTO_SLOT_FORMATS: ${{ vars.AUTO_SLOT_FORMATS }}
   AUTO_POST_TIMES: ${{ vars.AUTO_POST_TIMES }}
-  AUTO_BREAKING: ${{ vars.AUTO_BREAKING }}             # on: News mode checks for breaking news every 2 hours and mails an approval link         # photo posts (Facebook + Instagram), e.g. "07:00=fact,08:30=latest"     # each time's shape and length, e.g. "05:00=9:16/60,17:00=16:9/90"
+  AUTO_BREAKING: ${{ vars.AUTO_BREAKING }}             # on: News mode makes breaking news videos by itself (checked every 30 minutes)         # photo posts (Facebook + Instagram), e.g. "07:00=fact,08:30=latest"     # each time's shape and length, e.g. "05:00=9:16/60,17:00=16:9/90"
   VIDEO_MODE_FEATURE: ${{ vars.VIDEO_MODE_FEATURE }}   # video mode is switched off unless this is "on"
   AUTO_VISUAL_MODE: ${{ vars.AUTO_VISUAL_MODE }}       # photo (default) | video: AI video clips made on Kaggle
   AUTO_VIDEO_MODEL: ${{ vars.AUTO_VIDEO_MODEL }}       # ltx | wan
@@ -316,8 +316,8 @@ jobs:
           exit 1
 
   breaking:
-    # News mode: every 2 hours, breaking news on the subjects is looked for; a real one is mailed for approval
-    # (factory/breaking.py). The dashboard's Approve starts the video.
+    # News mode: every 30 minutes, breaking news on the subjects is looked for; a real one is made into a video and
+    # put online at once in place of the day's next scheduled video, with an email (factory/breaking.py).
     if: (github.event_name == 'schedule' && github.event.schedule != '30 15 * * *') || (github.event_name == 'workflow_dispatch' && inputs.slot == 'next')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -360,6 +360,7 @@ jobs:
         env:
           FACTORY_DATA: ${{ runner.temp }}/data
           AUTOPILOT_DIR: autopilot-data/runs
+          GITHUB_TOKEN: ${{ github.token }}   # starts the breaking news video (a workflow run)
         run: |
           pip install -q -r requirements.txt
           python -m factory.autorun setup
