@@ -75,8 +75,10 @@ def check() -> int:
     old = [a.get("title", "") for a in alerts()[-100:]]
     answer = writer._quick(f"""You watch the news for a Hindi news channel about: {', '.join(s or 'top news in India' for s in _subjects())}.
 Is any of these stories BREAKING NEWS right now: a big, fresh event (the last few hours) that this audience will want
-at once, like a shock result, a major announcement, a record, a big launch or a big accident warning? Routine updates,
-opinion pieces, previews, ads, rumours and old news are NOT breaking. Be strict: most checks have nothing.
+at once, like a shock result, a major announcement, a record, a big launch or a big accident warning? For gaming and
+esports (BGMI and its players, creators and tournaments) a real controversy or drama, a ban, a team or roster change,
+a tournament result or a big creator's news also counts. Routine updates, opinion pieces, previews, ads, unconfirmed
+rumours and old news are NOT breaking. Be strict: most checks have nothing.
 Never pick a story already alerted (list below), politics hate speech, or a crime against children.
 Stories: {json.dumps([{k: s.get(k, '') for k in ('title', 'source', 'time', 'subject')} for s in found[:40]], ensure_ascii=False)}
 Already alerted: {json.dumps(old, ensure_ascii=False)}
