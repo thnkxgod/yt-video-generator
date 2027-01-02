@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798895975.503044,
  "started": 1798895975.5030444,
- "status": "making",
+ "status": "made",
  "run": "53302828900",
  "story": "Scout Announces Breakup With Kaashvi After Love Gill Controversy, Owns His Mistakes: 'Take Full Responsibility For It'",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 18:49 IST",
  "lang": "hi",
  "channel": "global",
- "stage": "Making the thumbnail",
+ "stage": "Video ready (render complete)",
  "stage_at": 1798896839.7815638,
  "job": "7a58f19758",
  "render_worker": {
@@ -21,5 +21,10 @@
   "gpu": "CPU",
   "free_disk_gb": 2003.8,
   "sdk": "gradio-free"
- }
+ },
+ "title": "Scout ने Kaashvi के साथ breakup confirm किया: BB20 drama के बाद अपनी mistakes की responsibility ली",
+ "description": "BGMI star Scout (Tanmay Singh) ने Bigg Boss 20 के बाद YouTube live पर अपनी fiancée Kaashvi Hiranandani के साथ breakup confirm कर दिया है। Scout ने A to Z पूरी responsibility ली है और fans से hate बंद करने की request की है।\n\n#ScoutOP #Kaashvi #BiggBoss20 #BGMI #BreakingNews",
+ "seconds": 51.2,
+ "made": 1798896852.991349,
+ "backup": true
 }
