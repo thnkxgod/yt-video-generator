@@ -24,7 +24,7 @@ TOKEN = os.environ.get("GITHUB_TOKEN", "")
 PASSWORD = os.environ.get("DASHBOARD_PASSWORD", "")
 # Neeraj's own login (set NEERAJ_PASSWORD on Render): he sees only his channel's videos, Waiting, Create and his times
 NEERAJ_PASSWORD = os.environ.get("NEERAJ_PASSWORD", "")
-NEERAJ_PATHS = re.compile(r"/(mine|waiting|create|neeraj|neeraj/request|logout|media/\d+|waiting/[\w-]+/\w+)?")
+NEERAJ_PATHS = re.compile(r"/(mine|mine/videos|waiting|create|neeraj|neeraj/request|logout|media/\d+|waiting/[\w-]+/\w+)?")
 
 
 def _is_neeraj() -> bool:
@@ -219,6 +219,14 @@ SHAPES = {"9:16": "Portrait (9:16)", "16:9": "Landscape (16:9)"}
 POST_KINDS = {"fact": "Unknown fact", "latest": "Latest & upcoming"}
 LANGS = {"hi": "Hindi", "en": "English"}
 CHANNELS = {"main": "Curious With Why: Facts", "global": "Curious Updater: BGMI News", "neeraj": "Neeraj: BGMI News"}
+
+
+CHANNEL_SHORT = {"main": "Curious With Why", "global": "BGMI News (Curious Updater)", "neeraj": "Neeraj BGMI News"}
+
+
+def _record_channel(record: dict) -> str:
+    """The channel a video went to (older English videos went to the Global channel; older ones to the main one)."""
+    return record.get("channel") or ("global" if record.get("lang") == "en" else "main")
 
 
 def format_text(formats: dict) -> str:
@@ -465,6 +473,9 @@ def data() -> dict:
         slots = _slots_today(records, now, conf["times"], conf["lead"])
         for r in records:
             r["info"] = explain(r, now, r.get("slot_at", 0), conf["lead"])
+            r["chan"] = CHANNEL_SHORT.get(_record_channel(r), "")
+        for sl in slots:  # a planned time's channel: its video's, else the one set in Settings
+            sl["chan"] = (sl["rec"] or {}).get("chan") or CHANNEL_SHORT.get((conf["formats"].get(sl["time"]) or ("", 0, "", "main"))[3], "")
             r["pct"] = progress(r)
         # videos being made now (auto and your own), plus Create requests GitHub has not started yet
         making = [r for r in records if r.get("status") in ACTIVE and not r.get("test")
@@ -1228,10 +1239,11 @@ NEERAJ = """
 <p class="mute" style="margin:0">Videos made with this setup, uploaded only to Neeraj's YouTube channel.</p>
 {% if saved %}<p class="ok">Saved. The new times start within 15 minutes.</p>{% endif %}
 {% if error %}<p class="bad">{{ error }}</p>{% endif %}
-<div class="card" style="max-width:760px"><h2>YouTube channel</h2>
+{% set nj = session.get('who') == 'neeraj' %}
+{% if not nj %}<div class="card" style="max-width:760px"><h2>YouTube channel</h2>
   {% if connected %}<p class="ok">Connected.</p>{% elif connected is none %}<p class="mute">Could not check the connection (the token may not read secrets).</p>
   {% else %}<p class="bad">Not connected yet. Neeraj signs in once on the PC (tools/connect_channel.py neeraj); until then his times are skipped with an error mail.</p>{% endif %}
-</div>
+</div>{% endif %}
 <div class="card" style="max-width:760px"><h2>Your limit: {{ limit }} videos a day</h2>
   <p class="mute" style="margin-top:0">You may use up to {{ limit }} times a day (fewer is fine). For more, ask below:
   when it is approved, your limit goes up by one.</p>
@@ -1254,7 +1266,8 @@ NEERAJ = """
   <select name="length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == 60 %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}</select>
   <select name="lang">{% for k, v in LANGS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="this.parentNode.remove()">Remove</button></div></template>
-  <button type="button" class="alt" onclick="var r=document.getElementById('nrow').content.firstElementChild.cloneNode(true);document.getElementById('ntimes').appendChild(r);r.querySelector('input').focus()" style="margin-top:6px">+ Add a time</button>
+  <button type="button" class="alt" id="naddbtn" onclick="if(document.querySelectorAll('#ntimes .slotrow').length>={{ limit }}){alert('Your limit is {{ limit }} videos a day. Ask for one more above.');return}var r=document.getElementById('nrow').content.firstElementChild.cloneNode(true);document.getElementById('ntimes').appendChild(r);r.querySelector('input').focus()" style="margin-top:6px">+ Add a time</button>
+  {% if not nj %}
   <h2 style="margin-top:18px">What his videos are</h2>
   <label class="opt"><input type="radio" name="kind" value="news" {% if kind != 'content' %}checked{% endif %}><span><b>BGMI News</b><br>
     <span class="mute">The same news videos as the Global channel, on the news subjects in Settings (never the same story twice).</span></span></label>
@@ -1263,6 +1276,7 @@ NEERAJ = """
   <h2 style="margin-top:18px">Neeraj's subjects <span class="mute" style="font-size:14px">(Facts &amp; stories only)</span></h2>
   <p class="mute">What his videos are about, with commas in between. A topic is never used twice.</p>
   <input name="categories" value="{{ categories }}" maxlength="1300" placeholder="e.g. cricket facts, history mysteries, motivation" style="width:100%">
+  {% endif %}
   <p><button>Save</button></p>
 </form>
 """
@@ -1310,6 +1324,9 @@ def neeraj_save():
         for hhmm in parse_times(t):
             mine[hhmm] = (shape if shape in SHAPES else "9:16", _number(sec, 60, 30, 180), "en" if lang == "en" else "hi", "neeraj")
     cats = clean_categories(f.get("categories"))
+    kind = "content" if f.get("kind") == "content" else "news"
+    if _is_neeraj():  # only the owner sets what his videos are
+        cats, kind = _variable("NEERAJ_CATEGORIES") or "", "content" if _variable("NEERAJ_KIND") == "content" else "news"
     text = _variable("AUTO_SLOT_FORMATS") or ""
     others = {t: v for t, v in parse_formats(text).items() if v[3] != "neeraj"}
     other_times = [t for t in parse_times(_variable("AUTO_NEWS_TIMES") or "") if t not in _other_channel(text, "neeraj")]
@@ -1322,7 +1339,7 @@ def neeraj_save():
     elif len(mine) > neeraj_max():
         error = (f"At most {neeraj_max()} videos a day. Remove a time, or ask for one more below."
                  if _is_neeraj() else f"Neeraj's limit is {neeraj_max()} a day: change it in Settings (the channel of each time).")
-    elif mine and not cats and f.get("kind") == "content":
+    elif mine and not cats and kind == "content":
         error = "Type at least one subject for Neeraj's Facts & stories videos."
     if error:
         st = {**_neeraj_state(), "times": sorted(mine), "formats": mine, "categories": cats,
@@ -1332,7 +1349,7 @@ def neeraj_save():
         _set_variable("AUTO_NEWS_TIMES", ",".join(sorted(set(other_times) | set(mine))))
         _set_variable("AUTO_SLOT_FORMATS", format_text({**others, **mine}))
         _set_variable("NEERAJ_CATEGORIES", cats)
-        _set_variable("NEERAJ_KIND", "content" if f.get("kind") == "content" else "news")
+        _set_variable("NEERAJ_KIND", kind)
     except (RuntimeError, requests.RequestException) as exc:
         return _page("neeraj", NEERAJ, "Neeraj", **_neeraj_state(), saved="", error=str(exc)), 400
     with _lock:
@@ -1519,13 +1536,14 @@ def create_video():
 # ---- Neeraj's own page: his channel's videos, their times and status ----------------------------------------------
 
 MINE = """
-<h1>Your videos</h1>
-<p class="mute" style="margin:0">Your YouTube channel's videos: planned, being made, online, and any problem (India time).</p>
+<h1>{{ 'Today' if today else 'Your videos' }}</h1>
+<p class="mute" style="margin:0">{{ "Today's news videos on your channel: planned, being made, online, and any problem (India time)." if today
+  else "All your channel's videos of the last 14 days (India time)." }}</p>
 {% if msg %}<div class="note">{{ msg }}</div>{% endif %}
-<div class="card"><h2>Planned today</h2>
+{% if today %}<div class="card"><h2>Planned today</h2>
   {% if planned %}{% for t in planned %}<span class="chip" style="display:inline-block;margin:2px 6px 2px 0;padding:4px 10px;border:1px solid var(--line);border-radius:14px">{{ t }}</span>{% endfor %}
-  {% else %}<p class="mute">No planned times. Add them under Settings.</p>{% endif %}</div>
-<div class="card"><h2>Videos</h2>
+  {% else %}<p class="mute">No planned times. Add them under Settings.</p>{% endif %}</div>{% endif %}
+<div class="card"><h2>{{ "Today's videos" if today else 'Videos' }}</h2>
 {% if rows %}<table style="width:100%;border-collapse:collapse">
 <tr style="text-align:left;color:var(--mute)"><th style="padding:6px">When</th><th style="padding:6px">Video</th><th style="padding:6px">Status</th></tr>
 {% for r in rows %}<tr style="border-top:1px solid var(--line)"><td style="padding:8px;white-space:nowrap">{{ r.when }}</td>
@@ -1538,12 +1556,17 @@ MINE = """
 
 
 @app.get("/mine")
+@app.get("/mine/videos")
 def mine_page():
     d = data()
     now = time.time()
+    today = request.path == "/mine"
+    start = datetime.fromtimestamp(now, IST).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
     rows = []
     for r in d.get("records") or []:
-        if not _mine(r) or r.get("test") or r.get("slot_at", 0) < now - 14 * 86400:
+        if not _mine(r) or r.get("test") or r.get("slot_at", 0) < (start if today else now - 14 * 86400):
+            continue
+        if today and r.get("slot_at", 0) >= start + 86400:
             continue
         link = (r.get("links") or {}).get("youtube", "")
         status = str(r.get("status") or "")
@@ -1555,7 +1578,8 @@ def mine_page():
                      "color": color, "stage": "" if state == "Online" else r.get("stage", ""),
                      "error": str(r.get("error") or "")[:300]})
     planned = sorted(t for t, f in settings()["formats"].items() if f[3] == "neeraj")
-    return _page("mine", MINE, "Your videos", d=d, rows=rows, planned=planned, msg=request.args.get("msg", ""))
+    return _page("mine" if today else "myvideos", MINE, "Today" if today else "Your videos", d=d, rows=rows, planned=planned,
+                 today=today, msg=request.args.get("msg", ""))
 
 
 @app.post("/skip/<rid>")
@@ -1854,7 +1878,8 @@ button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display
  <a href="/" style="display:flex;align-items:center;margin-right:8px"><img src="/static/logo.png" alt="" width="32" height="32" style="border-radius:9px;display:block"></a>
  <span class="brand"><span class="dot {{ d.health }}"></span>News videos</span>
 {% if session.get('who') == 'neeraj' %}
- <a class="tab {{ 'on' if tab == 'mine' }}" href="/mine"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> My videos</a>
+ <a class="tab {{ 'on' if tab == 'mine' }}" href="/mine"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> Today</a>
+ <a class="tab {{ 'on' if tab == 'myvideos' }}" href="/mine/videos"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg> Videos</a>
  <a class="tab {{ 'on' if tab == 'create' }}" href="/create"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg> Create</a>
  <a class="tab {{ 'on' if tab == 'waiting' }}" href="/waiting"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Waiting{% if waiting_count %}<span class="badge">{{ waiting_count }}</span>{% endif %}</a>
  <a class="tab {{ 'on' if tab == 'neeraj' }}" href="/neeraj"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> Settings</a>
@@ -2041,7 +2066,7 @@ OVERVIEW = """
   <div class="pbar"><span style="width:3%"></span></div><div class="mute" style="font-size:12px">Waiting for GitHub to start it (about 1 minute)…</div></div>{% endfor %}
  {% for r in d.making %}<div class="mk"><div class="mk-top"><b>{{ r.title or r.story or 'Choosing the story…' }}</b><span class="tag t-{{ r.info.tone }}">{{ r.info.label }}</span></div>
   <div class="pbar"><span style="width:{{ r.pct }}%"></span></div>
-  <div class="mute" style="font-size:12px">{{ r.pct }}% · {{ r.info.detail }}{% if r.kind == 'custom' %} · your video{% else %} · for {{ r.slot }}{% endif %}</div></div>{% endfor %}
+  <div class="mute" style="font-size:12px">{{ r.pct }}% · {{ r.info.detail }}{% if r.kind == 'custom' %} · your video{% else %} · for {{ r.slot }}{% endif %}{% if r.chan %} · 📺 {{ r.chan }}{% endif %}</div></div>{% endfor %}
 </div>{% endif %}
 <div class="grid">
   <div class="card"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg> Last 7 days</h2><div class="big">{{ d.week.uploaded }} / {{ d.week.total }}</div>
@@ -2050,7 +2075,7 @@ OVERVIEW = """
   <div class="card" style="grid-column:span 2;min-width:0"><h2><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg> Today's videos <a href="/settings" style="font-size:12px;font-weight:400">change times</a></h2>
    <table class="stack">{% for s in d.slots %}<tr><td style="width:60px"><b>{{ s.time }}</b></td>
     <td><span class="tag t-{{ s.info.tone }}">{{ s.info.label }}</span>{% if s.info.detail %}<div class="mute" style="font-size:12px">{{ s.info.detail }}</div>{% endif %}</td>
-    <td>{% if s.rec %}{{ s.rec.title or s.rec.story or '' }}{% endif %}</td>
+    <td>{% if s.rec %}{{ s.rec.title or s.rec.story or '' }}{% endif %}{% if s.chan %} <span class="pill" title="Channel">📺 {{ s.chan }}</span>{% endif %}</td>
     <td style="white-space:nowrap">{% if s.rec %}{% for p, u in (s.rec.links or {}).items() %}{% if safe(u) %}<a href="{{ safe(u) }}" rel="noreferrer">{{ PLATFORMS.get(p, p) }}</a> {% endif %}{% endfor %}{% endif %}
      {% if (not s.rec and s.at > d.now + 1500) or (s.rec and s.rec.status == 'skipped') %}<form method="post" action="/skip/{{ s.at | int }}" style="display:inline">
       <button class="alt" style="padding:3px 10px;font-size:12px">{{ 'Unskip' if s.rec else 'Skip' }}</button></form>{% endif %}</td></tr>{% endfor %}</table></div>
@@ -2062,7 +2087,7 @@ VIDEOS = """
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg> My videos</h1><p class="mute" style="margin:0">Newest first.</p>
 <div class="card"><table class="stack"><tr><th>Time</th><th>Video</th><th>Status</th><th>Watch</th></tr>
 {% for r in d.records %}<tr><td style="white-space:nowrap">{{ r.slot }}{% if r.test %} <span class="pill">test</span>{% endif %}</td>
-<td><b>{{ r.title or r.story or '-' }}</b>{% if r.category %} <span class="pill">{{ r.category }}</span>{% endif %}
+<td><b>{{ r.title or r.story or '-' }}</b>{% if r.chan %} <span class="pill" title="Channel">📺 {{ r.chan }}</span>{% endif %}{% if r.category %} <span class="pill">{{ r.category }}</span>{% endif %}
 {% if r.description %}<div style="margin-top:4px">{{ r.description[:300] }}</div>{% endif %}
 
 {% if safe(r.story_url) %}<div class="mute" style="font-size:12px"><a href="{{ safe(r.story_url) }}" rel="noreferrer">{{ r.source or 'news source' }}</a></div>{% endif %}</td>
