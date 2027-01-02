@@ -10,12 +10,22 @@
  "lang": "hi",
  "channel": "neeraj",
  "test": false,
- "stage": "Picking a fresh topic from the channel's niche",
- "stage_at": 1798900275.738219,
+ "stage": "Writing the script",
+ "stage_at": 1798900284.7412188,
  "story": "The Real Sword Used in Baahubali That Weighed Over 30 Kilos",
  "story_url": "",
  "source": "",
  "why": "Fans love behind-the-scenes physical feats of epic blockbusters.",
  "category": "South Indian movies facts",
- "kind": "content"
+ "kind": "content",
+ "job": "cf4bd3ff3a",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 1998.8,
+  "sdk": "gradio-free"
+ }
 }
