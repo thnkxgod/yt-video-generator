@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798879601.6991096,
  "started": 1798879601.69911,
- "status": "making",
+ "status": "made",
  "run": "53274070393",
  "story": "बिग बॉस 20 के स्काउट ओपी और काशवी का ब्रेकअप: 5-6 साल पुराना रिश्ता टूटा, गेमर बोले- मेरी गलतियां थीं; दावा...",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 14:16 IST",
  "lang": "hi",
  "channel": "global",
- "stage": "Making the thumbnail",
+ "stage": "Video ready (render complete)",
  "stage_at": 1798880108.8474011,
  "job": "24ab159f27",
  "render_worker": {
@@ -21,5 +21,10 @@
   "gpu": "CPU",
   "free_disk_gb": 2045.9,
   "sdk": "gradio-free"
- }
+ },
+ "title": "Scout OP और Kaashvi का breakup: Love Gill की building में entry?",
+ "description": "Scout OP ने Kaashvi के साथ अपने छह साल लंबे रिश्ते के खत्म होने की पुष्टि कर दी है। क्या Love Gill हैं इस breakup के पीछे की वजह? देखिए पूरी खबर।\n\n#ScoutOP #Kaashvi #BreakupNews #LoveGill #GamingNews",
+ "seconds": 36.3,
+ "made": 1798880118.8416889,
+ "backup": true
 }
