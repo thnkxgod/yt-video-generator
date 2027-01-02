@@ -573,7 +573,7 @@ def _one_language(data: dict, lang: str) -> dict:
     lines = data["lines"]
     spots = [(lines[i], k) for i in range(len(lines)) for k in ("say", "keyword")]
     spots += [(data, k) for k in ("title", "thumbnail_text", "description")]
-    wrong = [(box, key) for box, key in spots if not language.is_clean(box.get(key, ""), lang)]
+    wrong = [(box, key) for box, key in spots if not language.is_clean(box.get(key, ""), lang, key in ("say", "keyword"))]
     for start in range(0, len(wrong), 15):
         batch = wrong[start:start + 15]
         texts = {str(n): str(box[key]) for n, (box, key) in enumerate(batch)}
@@ -586,11 +586,11 @@ def _one_language(data: dict, lang: str) -> dict:
         for n, (box, key) in enumerate(batch):
             if isinstance(fixed.get(str(n)), str) and fixed[str(n)].strip():  # it sometimes sends back a whole object
                 box[key] = str(fixed[str(n)]).strip()
-    if lang == "hi":
+    if lang == "hi":  # only the spoken words: titles, thumbnails and descriptions keep digits ("4.8", "2027")
         for box, key in spots:
-            if box.get(key):
+            if box.get(key) and key in ("say", "keyword"):
                 box[key] = language.numbers_to_words(str(box[key]))
-    left = [str(box[key]) for box, key in spots if box.get(key) and not language.is_clean(box[key], lang)]
+    left = [str(box[key]) for box, key in spots if box.get(key) and not language.is_clean(box[key], lang, key in ("say", "keyword"))]
     if left:
         data.setdefault("fact_warnings", []).append("Some words are not in the chosen language: " + " | ".join(left[:3]))
     return data

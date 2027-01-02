@@ -52,8 +52,9 @@ def rule(language: str) -> str:
                 "use that word, not a formal Hindi one. EVERY English word MUST be spelled in English letters, never in "
                 "Devanagari, however common it is (phone, battery, screen, app, video, office, time, tension): write "
                 "\"phone की battery\", NOT \"फ़ोन की बैटरी\"; \"screen की brightness\", NOT \"स्क्रीन की चमक\". "
-                "Never write Hindi words in English letters. No digits anywhere: write every number "
-                "as Hindi words (2 -> दो, 2030 -> दो हज़ार तीस, 50% -> पचास प्रतिशत). "
+                "Never write Hindi words in English letters. In \"say\" and \"keyword\" no digits: write every "
+                "number as Hindi words (2 -> दो, 2030 -> दो हज़ार तीस, 50% -> पचास प्रतिशत); \"title\", "
+                "\"thumbnail_text\" and \"description\" keep numbers as digits (4.8, 2027, 50%). "
                 "Only \"show\", \"stock\", \"mood\" and \"tags\" are fully English.")
     return ("LANGUAGE (strict): \"say\", \"keyword\", \"title\", \"thumbnail_text\" and \"description\" are English only, "
             "for a worldwide English audience, from the first line to the last (the question and the subscribe line too). "
@@ -63,11 +64,11 @@ def rule(language: str) -> str:
 HINGLISH = r"\b(?:hai|hain|ke|ki|ko|kar|karo|kijiye|lijiye|aur|bhi|yeh|ye|kya|nahi|nahin|liye|aisi|kahaniyon|dosto|zaroor|abhi)\b"
 
 
-def is_clean(text: str, language: str) -> bool:
+def is_clean(text: str, language: str, spoken: bool = True) -> bool:
     text = str(text)
     if language != "hi":
         # Devanagari, or Hindi typed in English letters ("channel ko subscribe kar lijiye")
         return not (re.search(r"[ऀ-ॿ]", text) or len(re.findall(HINGLISH, text, re.I)) >= 2)
     # English words are welcome in Hindi, but a whole English or Roman sentence is not
     all_english = len(text.split()) > 3 and not re.search(r"[ऀ-ॿ]", text)
-    return not (all_english or re.search(r"[0-9०-९%₹&$]", text))
+    return not (all_english or (spoken and re.search(r"[0-9०-९%₹&$]", text)))  # titles may keep digits
