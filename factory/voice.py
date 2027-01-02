@@ -539,7 +539,7 @@ def narrate(lines: list, job_dir: Path, mood: str = ""):
 CUTS = ("whoosh", "swish", "shimmer", "thump")
 # Effects support the voice and must never tire the viewer: all are played soft, and never on top of each other.
 SOFTNESS = {"whoosh": 0.55, "swish": 0.45, "shimmer": 0.6, "thump": 0.35, "tick": 0.5, "pop": 0.45, "ding": 0.55, "boom": 0.4,
-            "impact": 0.55, "riser": 0.42, "zap": 0.55, "slam": 0.6}
+            "impact": 0.55, "riser": 0.42, "zap": 0.55, "slam": 0.6, "news": 0.7}
 SFX_FOLDER = config.ROOT / "sfx"  # optional real sound files: sfx/<kind>/*.wav|mp3 are used instead of the made ones
 
 
@@ -677,13 +677,13 @@ def effects_track(path: Path, total: float, events: list) -> None:
     Sounds that fall too close together are dropped; an animation's own sound wins over the cut sound.
     """
     kept = []
-    for when, kind in sorted(events, key=lambda e: (e[1] in CUTS, e[0])):
+    for when, kind in sorted(events, key=lambda e: (e[1] in CUTS + ("news", "zap", "slam"), e[0])):
         if all(abs(when - other) >= MIN_GAP for other, _ in kept):
             kept.append((when, kind))
     track = np.zeros(int(total * SR) + 3 * SR, np.float32)
     for n, (when, kind) in enumerate(kept):
         sound = _effect(kind, n % 4) * SOFTNESS[kind]
-        lead = {"whoosh": 0.3, "swish": 0.2, "riser": 1.55, "zap": 0.12}.get(kind, 0)  # these build up before the moment
+        lead = {"whoosh": 0.3, "swish": 0.2, "riser": 1.55, "zap": 0.12, "news": 0.15}.get(kind, 0)  # these build up before the moment
         a = max(0, int((when - lead) * SR))
         b = min(len(track), a + len(sound))
         if b > a:

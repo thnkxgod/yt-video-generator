@@ -428,7 +428,8 @@ def _build(job_id: str) -> None:
         shot["to"] = shots[i + 1]["from"] if i + 1 < len(shots) else total_frames
 
     news_style = bool(job.get("news"))
-    events = [(shot["from"] / FPS, ("zap", "slam")[i % 2] if news_style else voice.CUTS[i % len(voice.CUTS)])
+    news_cut = ("news",) if voice._real("news") else ("zap", "slam")  # real news transition sounds, when added
+    events = [(shot["from"] / FPS, news_cut[i % len(news_cut)] if news_style else voice.CUTS[i % len(voice.CUTS)])
               for i, shot in enumerate(shots[1:])]
     if len(shots) > 4 and not news_style:  # the story beats: a hit when the story starts after the hook, tension rising before the turn
         events.append((shots[1]["from"] / FPS, "impact"))

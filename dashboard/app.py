@@ -765,7 +765,8 @@ def _known(rid: str) -> dict:
 MUSIC_TAG = "music-library"
 MUSIC_CATS = {"mystery": "Mystery / suspense", "facts": "Facts / curious", "energetic": "Energetic / sports",
               "calm": "Calm / inspiring", "sad": "Sad / emotional", "devotional": "Devotional / mythology",
-              "news": "News (used by every news video)"}
+              "news": "News (used by every news video)",
+              "sfx-news": "News transition sounds (one plays on every cut of a news video)"}
 
 
 def _music_release() -> dict:
@@ -1589,6 +1590,9 @@ MUSIC = """
 <h1><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> Background music</h1>
 <p class="mute">The songs played under the videos. The AI picks the one whose category and feel fit each video. Add your own
 royalty-free songs here (for example from Pixabay), listen to them, or remove the ones that do not fit.</p>
+<p class="mute">For <b>News transition sounds</b> add short sounds (under 2 seconds) made for news and esports cuts, for
+example from Pixabay's free sound effects (search "news transition", "broadcast swoosh" or "news sting"). Without
+them, news videos use the built-in sounds.</p>
 {% if msg %}<div class="note">{{ msg }}</div>{% endif %}
 {% if error %}<p class="bad">{{ error }}</p>{% endif %}
 <form method="post" action="/music/add" enctype="multipart/form-data" class="card" style="max-width:760px">

@@ -341,8 +341,10 @@ def download_library() -> int:
                     (FOLDER / "library.json").write_bytes(res.content)
                     continue
                 cat, file = name.split("__", 1)
-                (FOLDER / slug(cat)).mkdir(parents=True, exist_ok=True)
-                with open(FOLDER / slug(cat) / Path(file).name, "wb") as out:
+                # "sfx-<kind>" holds sound effects (e.g. sfx-news: the news transition sounds), the rest is music
+                where = config.ROOT / "sfx" / cat[4:] if cat.startswith("sfx-") else FOLDER / slug(cat)
+                where.mkdir(parents=True, exist_ok=True)
+                with open(where / Path(file).name, "wb") as out:
                     for chunk in res.iter_content(1 << 20):
                         out.write(chunk)
                 got += 1
