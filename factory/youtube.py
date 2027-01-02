@@ -11,6 +11,7 @@ from . import config, keys, logs, store
 
 REDIRECT = "http://127.0.0.1:5050/oauth/callback"
 TOKEN_FILE = config.DATA / "youtube_token.json"
+CLIENT = "youtube"  # the key whose OAuth client signs in (another channel may bring its own, e.g. youtube_neeraj)
 # youtube: also lets the dashboard delete a scheduled video you did not like (needs Connect YouTube once more)
 SCOPES = ("https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly "
           "https://www.googleapis.com/auth/youtube")
@@ -23,7 +24,7 @@ def connected() -> bool:
 
 
 def auth_url() -> str:
-    client_id = keys.first("youtube").get("YOUTUBE_CLIENT_ID")
+    client_id = keys.first(CLIENT).get("YOUTUBE_CLIENT_ID")
     if not client_id:
         raise RuntimeError("Add your YouTube Client ID and Secret in Settings first.")
     state = secrets.token_urlsafe(24)
@@ -34,7 +35,7 @@ def auth_url() -> str:
 
 
 def _token_call(data: dict) -> dict:
-    client = keys.first("youtube")
+    client = keys.first(CLIENT)
     res = requests.post("https://oauth2.googleapis.com/token", data={
         "client_id": client.get("YOUTUBE_CLIENT_ID"),
         "client_secret": client.get("YOUTUBE_CLIENT_SECRET"), **data}, timeout=30)

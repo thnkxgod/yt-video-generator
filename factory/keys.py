@@ -26,10 +26,11 @@ SERVICES = {
     "facebook": ("Facebook Page (upload)", ["FACEBOOK_PAGE_ID", "FACEBOOK_PAGE_TOKEN"]),
     "instagram": ("Instagram (upload)", ["INSTAGRAM_ACCOUNT_ID", "INSTAGRAM_ACCESS_TOKEN"]),
     "facebook_en": ("English Facebook Page (upload)", ["FACEBOOK_PAGE_ID", "FACEBOOK_PAGE_TOKEN"]),
+    "youtube_neeraj": ("Neeraj's YouTube OAuth client (optional)", ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"]),
     "instagram_en": ("English Instagram (upload)", ["INSTAGRAM_ACCOUNT_ID", "INSTAGRAM_ACCESS_TOKEN"]),
     "email": ("Gmail (sends error and status mails)", ["SMTP_EMAIL", "SMTP_APP_PASSWORD"]),
 }
-SINGLE = {"youtube", "facebook", "instagram", "facebook_en", "instagram_en", "huggingface", "email"}  # videos go to one channel, one Page and one Instagram account
+SINGLE = {"youtube", "facebook", "instagram", "facebook_en", "instagram_en", "youtube_neeraj", "huggingface", "email"}  # videos go to one channel, one Page and one Instagram account
 OPTIONAL = {"CLOUD_HF_TOKEN"}
 REST_SEC = 15 * 60
 KEY_ERRORS = (401, 402, 403, 429)  # wrong, unpaid, blocked or out of quota

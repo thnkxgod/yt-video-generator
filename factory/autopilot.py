@@ -42,7 +42,7 @@ def times() -> list:
     return out
 
 
-SLOT = re.compile(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})((?:/(?:hi|en|news))*)\s*")
+SLOT = re.compile(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})((?:/(?:hi|en|news|neeraj))*)\s*")
 
 
 def slot_format(at: float) -> tuple:
@@ -58,7 +58,7 @@ def slot_format(at: float) -> tuple:
             flags = found[5].split("/")
             aspect, seconds = found[3], min(180, max(30, int(found[4])))
             lang = "en" if "en" in flags else "hi"
-            channel = "global" if "news" in flags else "main"
+            channel = "neeraj" if "neeraj" in flags else ("global" if "news" in flags else "main")
     return aspect, seconds, lang, channel
 
 
@@ -77,6 +77,14 @@ def use_channel(channel: str) -> None:
     if channel == "global":
         youtube.TOKEN_FILE = config.DATA / EN_TOKEN
         social.SUFFIX = "_en"
+    elif channel == "neeraj":  # Neeraj's channel: YouTube only, its own sign-in, its own subjects
+        from . import keys
+        youtube.TOKEN_FILE = config.DATA / "youtube_token_neeraj.json"
+        youtube.CLIENT = "youtube_neeraj" if keys.first("youtube_neeraj").get("YOUTUBE_CLIENT_ID") else "youtube"
+        social.SUFFIX = "_neeraj"
+        cats = str(config.settings().get("neeraj_categories") or "").strip()
+        if cats:
+            config.save_settings({"auto_content_categories": cats})
 
 
 def channel_of(record: dict) -> str:
@@ -94,6 +102,10 @@ def platforms(record: dict) -> list:
     found = [p for p, ok in pipeline.connected().items() if ok]
     if channel_of(record) == "global" and "youtube" not in found:
         raise RuntimeError("The Global YouTube channel is not connected (secret YOUTUBE_TOKEN_EN_B64).")
+    if channel_of(record) == "neeraj":
+        if "youtube" not in found:
+            raise RuntimeError("Neeraj's YouTube channel is not connected yet (secret YOUTUBE_TOKEN_NEERAJ_B64).")
+        return ["youtube"]
     return found
 
 
@@ -614,7 +626,7 @@ def run_custom(rid: str, spec: dict) -> dict:
               else "Your video · waiting for you"}
     record["lang"] = "en" if spec.get("lang") == "en" else "hi"
     # News mode videos go to the Global channel; a job may also name its channel (the Global channel's fill-up videos)
-    record["channel"] = spec.get("channel") if spec.get("channel") in ("main", "global") else (
+    record["channel"] = spec.get("channel") if spec.get("channel") in ("main", "global", "neeraj") else (
         "global" if spec.get("kind") == "news" else "main")
     use_record(record)
     if when == -1:

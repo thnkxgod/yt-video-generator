@@ -29,6 +29,9 @@ def setup() -> None:
     token = os.environ.get("YOUTUBE_TOKEN_B64", "").strip()
     if token:
         (config.DATA / "youtube_token.json").write_bytes(base64.b64decode(token))
+    neeraj = os.environ.get("YOUTUBE_TOKEN_NEERAJ_B64", "").strip()  # Neeraj's channel (the Neeraj tab)
+    if neeraj:
+        (config.DATA / "youtube_token_neeraj.json").write_bytes(base64.b64decode(neeraj))
     english = os.environ.get("YOUTUBE_TOKEN_EN_B64", "").strip()  # the English channel (Curious With Why Global)
     if english:
         (config.DATA / "youtube_token_en.json").write_bytes(base64.b64decode(english))
@@ -55,6 +58,7 @@ def setup() -> None:
     except ValueError:
         changes["video_per_day"] = 1
     changes["slot_formats"] = os.environ.get("AUTO_SLOT_FORMATS", "").strip()  # shape and length of each time
+    changes["neeraj_categories"] = os.environ.get("NEERAJ_CATEGORIES", "").strip()
     when = os.environ.get("AUTO_NEWS_WHEN", "").strip()
     changes["news_window"] = when if when in ("today", "upcoming") else "upcoming"  # only current news
     config.save_settings(changes)

@@ -134,7 +134,8 @@ def settings() -> dict:
             "per_day": _number(_variable("AUTO_VIDEO_PER_DAY"), 1, 1, 4),
             "gpu": "kaggle" if _variable("AUTO_VIDEO_GPU") == "kaggle" else "modal",
             "editable": bool(TOKEN), "read_ok": times is not None, "why": why,
-            "sets": {"all": {"name": "all", "times": parse_times(times) if times else parse_times(DEFAULT_TIMES),
+            "sets": {"all": {"name": "all", "times": [t for t in (parse_times(times) if times else parse_times(DEFAULT_TIMES))
+                                                      if t not in _other_channel(_variable("AUTO_SLOT_FORMATS"), "neeraj")],
                              "formats": parse_formats(_variable("AUTO_SLOT_FORMATS")),
                              "posts": parse_post_times(_variable("AUTO_POST_TIMES"))}}}
 
@@ -174,6 +175,17 @@ LANGS = {"hi": "Hindi", "en": "English"}
 CHANNELS = {"main": "Main channel: Facts & stories", "global": "Global channel: BGMI News"}
 
 
+def format_text(formats: dict) -> str:
+    """AUTO_SLOT_FORMATS from {"17:00": (shape, seconds, lang, channel)}."""
+    flag = {"global": "/news", "neeraj": "/neeraj"}
+    return ",".join(f"{t}={a}/{n}" + ("/en" if g == "en" else "") + flag.get(c, "") for t, (a, n, g, c) in sorted(formats.items()))
+
+
+def _other_channel(formats_text: str, keep: str) -> dict:
+    """The times of one channel only, from the live AUTO_SLOT_FORMATS (so one page never drops another's times)."""
+    return {t: f for t, f in parse_formats(formats_text).items() if (f[3] == keep) == True}
+
+
 def parse_post_times(text: str) -> list:
     """[("07:00", "fact")] from the AUTO_POST_TIMES variable ("07:00=fact,08:30=latest")."""
     out = {}
@@ -189,11 +201,12 @@ def parse_formats(text: str) -> dict:
     shape, length, language and channel ("main": Facts & stories, "global": BGMI News on the Global channel)."""
     out = {}
     for part in str(text or "").split(","):
-        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})((?:/(?:hi|en|news))*)\s*", part)
+        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})((?:/(?:hi|en|news|neeraj))*)\s*", part)
         if found:
             flags = found[5].split("/")
+            chan = "neeraj" if "neeraj" in flags else ("global" if "news" in flags else "main")
             out[f"{int(found[1]):02d}:{found[2]}"] = (found[3], _number(found[4], DEFAULT_LENGTH, 30, 180),
-                                                       "en" if "en" in flags else "hi", "global" if "news" in flags else "main")
+                                                       "en" if "en" in flags else "hi", chan)
     return out
 # Video mode is built but switched off for now: its options show only with VIDEO_MODE_FEATURE=on (on Render)
 VIDEO_ON = os.environ.get("VIDEO_MODE_FEATURE", "").strip().lower() == "on"
@@ -568,7 +581,9 @@ def save_settings():
         error = f"At most {MAX_TIMES} videos a day."
     else:
         try:
-            _set_variable("AUTO_NEWS_TIMES", ",".join(times))
+            neeraj = _other_channel(_variable("AUTO_SLOT_FORMATS"), "neeraj")  # the Neeraj tab's times stay
+            neeraj = {t: f for t, f in neeraj.items() if t not in formats}
+            _set_variable("AUTO_NEWS_TIMES", ",".join(sorted(set(times) | set(neeraj))))
             _set_variable("AUTO_NEWS_MODE", mode)
             _set_variable("AUTO_NEWS_CATEGORIES", cats)  # kept while Random is chosen
             _set_variable("AUTO_CONTENT_CATEGORIES", content)
@@ -581,7 +596,7 @@ def save_settings():
             news_per_day = _number(request.form.get("news_per_day"), 0, 0, 8)
             _set_variable("AUTO_NEWS_PER_DAY", str(news_per_day))
             _set_variable("AUTO_BREAKING", "on" if news_per_day else "off")
-            _set_variable("AUTO_SLOT_FORMATS", as_text(formats, post_times)["formats"])
+            _set_variable("AUTO_SLOT_FORMATS", format_text({**formats, **neeraj}))
             if VIDEO_ON:  # video mode is switched off: its variables are left alone
                 _set_variable("AUTO_VISUAL_MODE", make)
                 _set_variable("AUTO_VIDEO_MODEL", model)
@@ -1147,6 +1162,90 @@ def breaking_answer(rid: str):
     return redirect("/?msg=" + requests.utils.quote(msg), 303)
 
 
+# ---- Neeraj's channel: its own YouTube channel, times and subjects (the videos are made with this setup) -------
+
+NEERAJ = """
+<h1>Neeraj's channel</h1>
+<p class="mute" style="margin:0">Facts &amp; stories videos made with this setup, uploaded only to Neeraj's YouTube channel.</p>
+{% if saved %}<p class="ok">Saved. The new times start within 15 minutes.</p>{% endif %}
+{% if error %}<p class="bad">{{ error }}</p>{% endif %}
+<div class="card" style="max-width:760px"><h2>YouTube channel</h2>
+  {% if connected %}<p class="ok">Connected.</p>{% elif connected is none %}<p class="mute">Could not check the connection (the token may not read secrets).</p>
+  {% else %}<p class="bad">Not connected yet. Neeraj signs in once on the PC (tools/connect_channel.py neeraj); until then his times are skipped with an error mail.</p>{% endif %}
+</div>
+<form method="post" class="card" style="max-width:760px">
+  <h2>Videos a day: {{ times|length }}</h2>
+  <p class="mute">At each time one video goes online on Neeraj's channel (India time). These times are part of the day's
+  videos made by this setup: keep 20 minutes or more from the other times.</p>
+  <div id="ntimes">{% for t in times %}{% set f = formats.get(t) %}<div class="row slotrow"><input type="time" name="time" value="{{ t }}" required>
+  <select name="shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <select name="length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}</select>
+  <select name="lang">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <button type="button" class="alt" onclick="this.parentNode.remove()">Remove</button></div>{% endfor %}</div>
+  <template id="nrow"><div class="row slotrow"><input type="time" name="time" required>
+  <select name="shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+  <select name="length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == 60 %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}</select>
+  <select name="lang">{% for k, v in LANGS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+  <button type="button" class="alt" onclick="this.parentNode.remove()">Remove</button></div></template>
+  <button type="button" class="alt" onclick="var r=document.getElementById('nrow').content.firstElementChild.cloneNode(true);document.getElementById('ntimes').appendChild(r);r.querySelector('input').focus()" style="margin-top:6px">+ Add a time</button>
+  <h2 style="margin-top:18px">Neeraj's subjects</h2>
+  <p class="mute">What his videos are about, with commas in between. A topic is never used twice.</p>
+  <input name="categories" value="{{ categories }}" maxlength="1300" placeholder="e.g. cricket facts, history mysteries, motivation" style="width:100%">
+  <p><button>Save</button></p>
+</form>
+"""
+
+
+def _neeraj_state() -> dict:
+    text = _variable("AUTO_SLOT_FORMATS") or ""
+    formats = _other_channel(text, "neeraj")
+    connected = None
+    if TOKEN:
+        res = _api("GET", "/actions/secrets/YOUTUBE_TOKEN_NEERAJ_B64")
+        connected = True if res.ok else (False if res.status_code == 404 else None)
+    return {"times": sorted(formats), "formats": formats, "categories": _variable("NEERAJ_CATEGORIES") or "", "connected": connected}
+
+
+@app.get("/neeraj")
+def neeraj_page():
+    return _page("neeraj", NEERAJ, "Neeraj", **_neeraj_state(), saved=request.args.get("saved"), error="")
+
+
+@app.post("/neeraj")
+def neeraj_save():
+    if not _same_site():
+        return Response("Refused: the request did not come from this dashboard.", 403)
+    f = request.form
+    mine = {}
+    for t, shape, sec, lang in zip(f.getlist("time"), f.getlist("shape"), f.getlist("length"), f.getlist("lang")):
+        for hhmm in parse_times(t):
+            mine[hhmm] = (shape if shape in SHAPES else "9:16", _number(sec, 60, 30, 180), "en" if lang == "en" else "hi", "neeraj")
+    cats = clean_categories(f.get("categories"))
+    text = _variable("AUTO_SLOT_FORMATS") or ""
+    others = {t: v for t, v in parse_formats(text).items() if v[3] != "neeraj"}
+    other_times = [t for t in parse_times(_variable("AUTO_NEWS_TIMES") or "") if t not in _other_channel(text, "neeraj")]
+    clash = sorted(set(mine) & set(other_times))
+    error = ""
+    if not TOKEN:
+        error = "Add a GITHUB_TOKEN on Render so the dashboard can save."
+    elif clash:
+        error = f"{', '.join(clash)} is already a time of your own channels. Choose another time."
+    elif mine and not cats:
+        error = "Type at least one subject for Neeraj's videos."
+    if error:
+        st = {**_neeraj_state(), "times": sorted(mine), "formats": mine, "categories": cats}
+        return _page("neeraj", NEERAJ, "Neeraj", **st, saved="", error=error), 400
+    try:
+        _set_variable("AUTO_NEWS_TIMES", ",".join(sorted(set(other_times) | set(mine))))
+        _set_variable("AUTO_SLOT_FORMATS", format_text({**others, **mine}))
+        _set_variable("NEERAJ_CATEGORIES", cats)
+    except (RuntimeError, requests.RequestException) as exc:
+        return _page("neeraj", NEERAJ, "Neeraj", **_neeraj_state(), saved="", error=str(exc)), 400
+    with _lock:
+        _cache["at"] = 0
+    return redirect("/neeraj?saved=1", 303)
+
+
 @app.get("/waiting")
 def waiting_page():
     items = pending(fresh=request.args.get("fresh") == "1")
@@ -1559,6 +1658,7 @@ button.busy{opacity:.8;pointer-events:none}button.busy::after{content:"";display
  <a class="tab {{ 'on' if tab == 'videos' }}" href="/videos"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg> Videos</a>
  <a class="tab {{ 'on' if tab == 'waiting' }}" href="/waiting"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Waiting{% if waiting_count %}<span class="badge">{{ waiting_count }}</span>{% endif %}</a>
  <a class="tab {{ 'on' if tab == 'posts' }}" href="/posts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg> Posts</a>
+ <a class="tab {{ 'on' if tab == 'neeraj' }}" href="/neeraj"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Neeraj</a>
  <a class="tab {{ 'on' if tab == 'music' }}" href="/music"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg> Music</a>
  <a class="tab {{ 'on' if tab == 'settings' }}" href="/settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> Settings</a>
  <a class="tab {{ 'on' if tab == 'errors' }}" href="/errors" style="margin-left:10px;font-size:13px">Problems{% if d.errors %}<span class="badge red">{{ d.errors | length }}</span>{% endif %}</a>

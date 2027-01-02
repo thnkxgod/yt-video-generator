@@ -34,6 +34,8 @@ SUFFIX = ""  # "_en": this run's video is English, so it goes to the English Pag
 
 
 def connected(platform: str) -> bool:
+    if platform + SUFFIX not in keys.SERVICES:  # a channel with no Facebook Page or Instagram (e.g. Neeraj's)
+        return False
     return bool(keys.first(platform + SUFFIX).get(FIELDS[platform][0]))
 
 
