@@ -92,7 +92,7 @@ const Scene: React.FC<{ shot: Shot; index: number; news?: boolean }> = ({ shot, 
 };
 
 /** At most 3-4 words on screen, lit up exactly as they are spoken. */
-const Captions: React.FC<{ words: Word[] }> = ({ words }) => {
+const Captions: React.FC<{ words: Word[]; news?: boolean }> = ({ words, news }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const phrases: Word[][] = [];
@@ -111,6 +111,30 @@ const Captions: React.FC<{ words: Word[] }> = ({ words }) => {
   const group = [...groups].reverse().find((g) => frame >= g[0].from - 2);
   if (!group || frame > group[group.length - 1].to + 12) return null;
   const enter = spring({ frame: frame - group[0].from + 2, fps, config: { damping: 14, stiffness: 200 } });
+  if (news) {
+    // News: a broadcast caption. A dark glass bar with a red edge, clean bold white words, the spoken word in
+    // yellow and a little larger; each new line slides up softly. No outlines, no tilt.
+    const rise = interpolate(frame - group[0].from + 2, [0, 6], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+    const unit = Math.min(width, height) / 1080;
+    return (
+      <div style={{ position: "absolute", left: width * 0.05, right: width * 0.05,
+        bottom: height * (height > width * 1.4 ? 0.2 : 0.08), display: "flex", justifyContent: "center",
+        opacity: rise, transform: `translateY(${(1 - rise) * 26 * unit}px)` }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: `${4 * unit}px ${18 * unit}px`,
+          background: "rgba(8,12,24,0.78)", borderLeft: `${10 * unit}px solid #e11d2e`, borderRadius: 14 * unit,
+          padding: `${16 * unit}px ${30 * unit}px`, boxShadow: `0 ${10 * unit}px ${40 * unit}px rgba(0,0,0,0.45)`,
+          fontFamily: FONT, fontSize: 72 * unit, fontWeight: 800, lineHeight: 1.25 }}>
+          {group.map((w, i) => {
+            const active = frame >= w.from && frame < (group[i + 1]?.from ?? w.to + 12);
+            return (
+              <span key={w.from + w.text} style={{ color: active ? "#ffd60a" : "#ffffff", display: "inline-block",
+                transform: `scale(${active ? 1.06 : 1})`, textShadow: "0 2px 10px rgba(0,0,0,0.5)" }}>{w.text}</span>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       style={{
@@ -233,7 +257,7 @@ export const Reel: React.FC<Props> = ({ frames, shots, music = "music.wav", musi
       <AbsoluteFill style={{ background: "linear-gradient(rgba(0,0,0,0.4), transparent 22%, transparent 55%, rgba(0,0,0,0.7))" }} />
       <Grain />
       {news ? <NewsTag /> : null}
-      <Captions words={shots.flatMap((s) => s.words)} />
+      <Captions words={shots.flatMap((s) => s.words)} news={news} />
       <div style={{ position: "absolute", top: 0, left: 0, height: 12, background: news ? "#e11d2e" : YELLOW, width: (width * frame) / frames }} />
     </AbsoluteFill>
   );
