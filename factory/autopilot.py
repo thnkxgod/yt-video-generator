@@ -42,38 +42,58 @@ def times() -> list:
     return out
 
 
+SLOT = re.compile(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})((?:/(?:hi|en|news))*)\s*")
+
+
 def slot_format(at: float) -> tuple:
-    """(aspect, seconds, language) for the scheduled time at `at`: each time can be portrait or landscape, with its own
-    length, in Hindi (the main channel) or English (the English YouTube channel)."""
+    """(aspect, seconds, language, channel) for the scheduled time at `at`. Each time has its shape and length, its
+    language, and its channel: "main" (Facts & stories, the main channel) or "global" (BGMI News on the Global
+    channel), e.g. "17:00=9:16/60/news"."""
     s = config.settings()
-    aspect, seconds, lang = s["aspect"], int(s["duration_sec"]), "hi"
+    aspect, seconds, lang, channel = s["aspect"], int(s["duration_sec"]), "hi", "main"
     hhmm = datetime.fromtimestamp(at, IST).strftime("%H:%M")
     for part in str(s.get("slot_formats") or "").split(","):
-        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})(?:/(hi|en))?\s*", part)
+        found = SLOT.fullmatch(part)
         if found and f"{int(found[1]):02d}:{found[2]}" == hhmm:
-            aspect, seconds, lang = found[3], min(180, max(30, int(found[4]))), found[5] or "hi"
-    return aspect, seconds, lang
+            flags = found[5].split("/")
+            aspect, seconds = found[3], min(180, max(30, int(found[4])))
+            lang = "en" if "en" in flags else "hi"
+            channel = "global" if "news" in flags else "main"
+    return aspect, seconds, lang, channel
 
 
 EN_TOKEN = "youtube_token_en.json"  # the English channel's sign-in (secret YOUTUBE_TOKEN_EN_B64)
 
 
 def use_language(lang: str) -> None:
-    """An English video: English script, voice and text, and YouTube calls go to the English channel. Each GitHub run
-    makes one video, so changing this run's settings touches no other video."""
-    if lang != "en":
-        return
-    config.save_settings({"language": "en"})
-    youtube.TOKEN_FILE = config.DATA / EN_TOKEN
-    social.SUFFIX = "_en"  # the English Facebook Page and Instagram account, once they are connected
+    """An English video: English script, voice and text. Each GitHub run makes one video, so changing this run's
+    settings touches no other video."""
+    if lang == "en":
+        config.save_settings({"language": "en"})
+
+
+def use_channel(channel: str) -> None:
+    """"global": this run's video goes to the Global channel (BGMI News), its Facebook Page and Instagram account."""
+    if channel == "global":
+        youtube.TOKEN_FILE = config.DATA / EN_TOKEN
+        social.SUFFIX = "_en"
+
+
+def channel_of(record: dict) -> str:
+    """The channel a record's video belongs to (older English videos went to the Global channel)."""
+    return record.get("channel") or ("global" if record.get("lang") == "en" else "main")
+
+
+def use_record(record: dict) -> None:
+    use_language(record.get("lang", "hi"))
+    use_channel(channel_of(record))
 
 
 def platforms(record: dict) -> list:
-    """Where this video goes. English videos go to the English channel, Page and Instagram account (use_language
-    switched to them), and only to those that are connected."""
+    """Where this video goes: the connected platforms of its channel (use_channel switched to the Global ones)."""
     found = [p for p, ok in pipeline.connected().items() if ok]
-    if record.get("lang") == "en" and "youtube" not in found:
-        raise RuntimeError("The English YouTube channel is not connected (secret YOUTUBE_TOKEN_EN_B64).")
+    if channel_of(record) == "global" and "youtube" not in found:
+        raise RuntimeError("The Global YouTube channel is not connected (secret YOUTUBE_TOKEN_EN_B64).")
     return found
 
 
@@ -445,9 +465,9 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
     s = config.settings()
     record = {"id": f"{int(at)}", "slot_at": at, "slot": datetime.fromtimestamp(at, IST).strftime("%d %b %H:%M IST"),
               "started": time.time(), "status": "making", "run": os.environ.get("GITHUB_RUN_ID", "")}
-    shape, seconds, lang = slot_format(at)
-    record.update(aspect=shape, length=seconds, lang=lang)
-    use_language(lang)  # before the topic is chosen, so an English video gets an English topic
+    shape, seconds, lang, channel = slot_format(at)
+    record.update(aspect=shape, length=seconds, lang=lang, channel=channel)
+    use_record(record)  # before the topic is chosen, so an English video gets an English topic
     before = next((r for r in history() if r.get("id") == record["id"]), None)
     if before and (before.get("remade") or before.get("status") not in ("claimed", None)) and upload:
         record["remade"] = True  # an earlier run for this time died before the video was online
@@ -467,7 +487,7 @@ def run(at: float, hold: bool = True, upload: bool = True) -> dict:
 
     sampler.on_step = on_step
     try:
-        content = config.settings().get("auto_mode") == "content"
+        content = channel != "global"  # the main channel makes Facts & stories, the Global channel BGMI News
         _stage(record, "Picking a fresh topic from the channel's niche" if content else "Picking the news story",
                share=upload)
         story = pick_content(at, record["id"]) if content else pick_story(at, record["id"])
@@ -593,7 +613,8 @@ def run_custom(rid: str, spec: dict) -> dict:
               "slot": ("Your video · " + datetime.fromtimestamp(at, IST).strftime("%d %b %H:%M IST")) if when != -1
               else "Your video · waiting for you"}
     record["lang"] = "en" if spec.get("lang") == "en" else "hi"
-    use_language(record["lang"])
+    record["channel"] = "global" if spec.get("kind") == "news" else "main"  # News mode videos go to the Global channel
+    use_record(record)
     if when == -1:
         record["upload_at"] = time.time() + 30 * 86400  # never uploaded by itself; the Waiting tab does it
     sampler = metrics.Sampler().start()
@@ -698,7 +719,7 @@ def remove(record_id: str) -> dict:
     never posted on Instagram. Instagram cannot delete through its API, so a Reel already posted stays."""
     path = _history_dir() / f"{record_id}.json"
     record = json.loads(path.read_text(encoding="utf-8"))
-    use_language(record.get("lang", "hi"))
+    use_record(record)
     links, gone, problems = dict(record.get("links") or {}), [], []
     for platform, url in list(links.items()):
         vid = re.split(r"[/=?]", url.rstrip("/"))[-1]
@@ -726,7 +747,7 @@ def rescue(record_id: str) -> dict:
     """Uploads, right now, a video that was made but whose run died before its time (from its backup copy)."""
     path = _history_dir() / f"{record_id}.json"
     record = json.loads(path.read_text(encoding="utf-8"))
-    use_language(record.get("lang", "hi"))
+    use_record(record)
     sampler = metrics.Sampler().start()
     planned = record.get("status") == "scheduled"  # Instagram's turn, not a rescue
     due = float(record.get("upload_at") or record.get("slot_at") or 0)

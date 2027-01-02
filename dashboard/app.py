@@ -133,8 +133,9 @@ def settings() -> dict:
             "per_day": _number(_variable("AUTO_VIDEO_PER_DAY"), 1, 1, 4),
             "gpu": "kaggle" if _variable("AUTO_VIDEO_GPU") == "kaggle" else "modal",
             "editable": bool(TOKEN), "read_ok": times is not None, "why": why,
-            "sets": _mode_sets(mode, parse_times(times) if times else parse_times(DEFAULT_TIMES),
-                               parse_formats(_variable("AUTO_SLOT_FORMATS")), parse_post_times(_variable("AUTO_POST_TIMES")))}
+            "sets": {"all": {"name": "all", "times": parse_times(times) if times else parse_times(DEFAULT_TIMES),
+                             "formats": parse_formats(_variable("AUTO_SLOT_FORMATS")),
+                             "posts": parse_post_times(_variable("AUTO_POST_TIMES"))}}}
 
 
 def _mode_sets(mode: str, times: list, formats: dict, posts: list) -> dict:
@@ -168,7 +169,8 @@ MAX_CATEGORIES = 20
 LENGTHS = [30, 40, 50, 60, 75, 90, 105, 120, 150, 180]  # seconds, up to 3 minutes
 SHAPES = {"9:16": "Portrait (9:16)", "16:9": "Landscape (16:9)"}
 POST_KINDS = {"fact": "Unknown fact", "latest": "Latest & upcoming"}
-LANGS = {"hi": "Hindi (main channel)", "en": "English (Global channel)"}
+LANGS = {"hi": "Hindi", "en": "English"}
+CHANNELS = {"main": "Main channel: Facts & stories", "global": "Global channel: BGMI News"}
 
 
 def parse_post_times(text: str) -> list:
@@ -182,12 +184,15 @@ def parse_post_times(text: str) -> list:
 
 
 def parse_formats(text: str) -> dict:
-    """{"05:00": ("9:16", 60, "hi")} from "05:00=9:16/60,17:00=16:9/90/en" (the AUTO_SLOT_FORMATS variable)."""
+    """{"05:00": ("9:16", 60, "hi", "main")} from "05:00=9:16/60,17:00=16:9/90/news" (AUTO_SLOT_FORMATS): each time's
+    shape, length, language and channel ("main": Facts & stories, "global": BGMI News on the Global channel)."""
     out = {}
     for part in str(text or "").split(","):
-        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})(?:/(hi|en))?\s*", part)
+        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=(9:16|16:9)/(\d{2,3})((?:/(?:hi|en|news))*)\s*", part)
         if found:
-            out[f"{int(found[1]):02d}:{found[2]}"] = (found[3], _number(found[4], DEFAULT_LENGTH, 30, 180), found[5] or "hi")
+            flags = found[5].split("/")
+            out[f"{int(found[1]):02d}:{found[2]}"] = (found[3], _number(found[4], DEFAULT_LENGTH, 30, 180),
+                                                       "en" if "en" in flags else "hi", "global" if "news" in flags else "main")
     return out
 # Video mode is built but switched off for now: its options show only with VIDEO_MODE_FEATURE=on (on Render)
 VIDEO_ON = os.environ.get("VIDEO_MODE_FEATURE", "").strip().lower() == "on"
@@ -515,11 +520,12 @@ def save_settings():
         langs = f.getlist(prefix + "lang")
         rows = zip(f.getlist(prefix + "time"), f.getlist(prefix + "shape"), f.getlist(prefix + "length"),
                    langs + ["hi"] * (len(f.getlist(prefix + "time")) - len(langs)))
+        chans = f.getlist(prefix + "chan")
         formats = {}
-        for t, shape, sec, lang in rows:
+        for (t, shape, sec, lang), chan in zip(rows, chans + ["main"] * 50):
             for hhmm in parse_times(t):
                 formats[hhmm] = (shape if shape in SHAPES else "9:16", _number(sec, DEFAULT_LENGTH, 30, 180),
-                                 "en" if lang == "en" else "hi")
+                                 "en" if lang == "en" else "hi", "global" if chan == "global" else "main")
         posts = {}
         for t, kind in zip(f.getlist(prefix + "post_time"), f.getlist(prefix + "post_kind")):
             for hhmm in parse_times(t):
@@ -528,15 +534,15 @@ def save_settings():
 
     def as_text(formats, posts):
         return {"times": ",".join(sorted(formats)),
-                "formats": ",".join(f"{t}={a}/{n}" + ("/en" if g == "en" else "") for t, (a, n, g) in sorted(formats.items())),
+                "formats": ",".join(f"{t}={a}/{n}" + ("/en" if g == "en" else "") + ("/news" if c == "global" else "")
+                                    for t, (a, n, g, c) in sorted(formats.items())),
                 "posts": ",".join(f"{t}={k}" for t, k in posts)}
 
-    sets = {"content": read_set(""), "news": read_set("n_")}
-    live = "content" if request.form.get("family") == "content" else "news"
-    formats, post_times = sets[live]
+    formats, post_times = read_set("")
     times = sorted(formats)
+    live = "news"  # both channels run together: the news settings apply to the Global channel's times
     mode = request.form.get("mode") if request.form.get("mode") in ("categories", "content") else "random"
-    mode = "content" if live == "content" else ("categories" if mode == "categories" else "random")
+    mode = "categories" if mode == "categories" else "random"
     cats = clean_categories(request.form.get("categories"))
     content = clean_categories(request.form.get("content"))
     topic = cats if mode == "categories" else ""  # what the GitHub runs read
@@ -574,8 +580,7 @@ def save_settings():
             _set_variable("AUTO_VIDEO_SECONDS", str(length))
             _set_variable("AUTO_POST_TIMES", ",".join(f"{t}={k}" for t, k in post_times))
             _set_variable("AUTO_BREAKING", "on" if request.form.get("breaking") == "on" and live == "news" else "off")
-            _set_variable("AUTO_MODE_SETS", json.dumps({name: as_text(*sets[name]) for name in sets}))
-            _set_variable("AUTO_SLOT_FORMATS", ",".join(f"{t}={a}/{n}" + ("/en" if g == "en" else "") for t, (a, n, g) in sorted(formats.items())))
+            _set_variable("AUTO_SLOT_FORMATS", as_text(formats, post_times)["formats"])
             if VIDEO_ON:  # video mode is switched off: its variables are left alone
                 _set_variable("AUTO_VISUAL_MODE", make)
                 _set_variable("AUTO_VIDEO_MODEL", model)
@@ -587,7 +592,7 @@ def save_settings():
         except (RuntimeError, requests.RequestException) as exc:
             error = str(exc)
     return _page("settings", SETTINGS_BODY, "Settings", s={"times": times, "formats": formats, "posts": post_times, "breaking": request.form.get("breaking") == "on",
-                 "sets": {n: {"name": n, "times": sorted(sets[n][0]), "formats": sets[n][0], "posts": sets[n][1]} for n in sets}, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length, "make": make, "model": model, "per_day": per_day, "gpu": gpu,
+                 "sets": {"all": {"name": "all", "times": times, "formats": formats, "posts": post_times}}, "topic": topic, "mode": mode, "categories": cats, "content": content, "when": when, "length": length, "make": make, "model": model, "per_day": per_day, "gpu": gpu,
                  "lead": lead, "keep": keep, "editable": bool(TOKEN), "read_ok": True},
                  saved="", error=error, max_times=MAX_TIMES, cleaned=""), 400
 
@@ -659,7 +664,7 @@ def _page(tab: str, body: str, title: str, **ctx):
     if waiting is None:
         waiting = len(pending()) if TOKEN else 0
     return render_template_string(LAYOUT.replace("%%BODY%%", body), tab=tab, title=title, d=d, when=_when, safe=_safe,
-                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, SHAPES=SHAPES, POST_KINDS=POST_KINDS, LANGS=LANGS, VIDEO_MODELS=VIDEO_MODELS, VIDEO_GPUS=VIDEO_GPUS, VIDEO_ON=VIDEO_ON, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
+                                  PLATFORMS=PLATFORMS, NEWS_WHEN=NEWS_WHEN, LENGTHS=LENGTHS, SHAPES=SHAPES, POST_KINDS=POST_KINDS, LANGS=LANGS, CHANNELS=CHANNELS, VIDEO_MODELS=VIDEO_MODELS, VIDEO_GPUS=VIDEO_GPUS, VIDEO_ON=VIDEO_ON, length_label=length_label, repo=REPO, waiting_count=waiting, **ctx)
 
 
 @app.get("/")
@@ -1301,26 +1306,22 @@ SETTINGS_BODY = """
   iPhone (Safari): tap Share <b><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg></b> → <b>Add to Home Screen</b>.</p></div>
 <script>if(matchMedia('(display-mode: standalone)').matches)document.getElementById('appcard').hidden=true</script>
 <form method="post" class="card">
-  <h2>Mode</h2>
-  <div class="modes">
-  <label class="opt"><input type="radio" name="family" value="news" {% if s.mode != 'content' %}checked{% endif %} onchange="mode()">
-    <span><b>News mode</b><br><span class="mute">Real news: facts from news sites, real photos, breaking-news style, the news sound.</span></span></label>
-  <label class="opt"><input type="radio" name="family" value="content" {% if s.mode == 'content' %}checked{% endif %} onchange="mode()">
-    <span><b>Facts &amp; stories mode</b><br><span class="mute">Fresh facts, stories and mysteries, told like a story with AI pictures.</span></span></label>
-  </div>
-  <p class="mute" style="margin:4px 0 0">Each mode keeps its own times below. Only the chosen mode's times run.</p>
 {% macro timeset(p, m) %}
-  <div class="modeset" data-mode="{{ m.name }}">
+  <div class="modeset">
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Videos a day: <span class="count">{{ m.times | length }}</span></h2>
-  <p class="mute">At each time one video goes online (India time). Keep 20 minutes or more between two times. Up to 6 a day
-  is safe for YouTube. For each time choose the shape, the length and the language: English videos are made fully in
-  English for the English channel. Portrait (9:16) is a Short / Reel; landscape (16:9) is a normal wide video.</p>
-  <div class="times">{% for t in m.times %}{% set f = (m.formats or {}).get(t) or ('9:16', s.length, 'hi') %}<div class="row slotrow"><input type="time" name="{{ p }}time" value="{{ t }}" required>
+  <p class="mute">At each time one video goes online (India time). Choose its channel: <b>Main channel</b> makes a Facts &amp;
+  stories video (main YouTube channel, Facebook and Instagram); <b>Global channel</b> makes a BGMI News video
+  (Curious With Why Global and its Facebook Page). The number of times per channel is that channel's videos a day.
+  Then the shape, the length and the language. Keep 20 minutes or more between two times; up to 6 a day in all is safe
+  for YouTube.</p>
+  <div class="times">{% for t in m.times %}{% set f = (m.formats or {}).get(t) or ('9:16', s.length, 'hi', 'main') %}<div class="row slotrow"><input type="time" name="{{ p }}time" value="{{ t }}" required>
+  <select name="{{ p }}chan" aria-label="Channel">{% for k, v in CHANNELS.items() %}<option value="{{ k }}" {% if f[3] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="{{ p }}shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="{{ p }}length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
   <select name="{{ p }}lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="drop(this)" aria-label="Remove {{ t }}">Remove</button></div>{% endfor %}</div>
-  <template class="slotrow">{% set t = '' %}{% set f = ('9:16', s.length, 'hi') %}<div class="row slotrow"><input type="time" name="{{ p }}time" value="{{ t }}" required>
+  <template class="slotrow">{% set t = '' %}{% set f = ('9:16', s.length, 'hi', 'main') %}<div class="row slotrow"><input type="time" name="{{ p }}time" value="{{ t }}" required>
+  <select name="{{ p }}chan" aria-label="Channel">{% for k, v in CHANNELS.items() %}<option value="{{ k }}" {% if f[3] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="{{ p }}shape" aria-label="Shape">{% for k, v in SHAPES.items() %}<option value="{{ k }}" {% if f[0] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <select name="{{ p }}length" aria-label="Length">{% for sec in LENGTHS %}<option value="{{ sec }}" {% if sec == f[1] %}selected{% endif %}>{{ length_label(sec) }}</option>{% endfor %}{% if f[1] not in LENGTHS %}<option value="{{ f[1] }}" selected>{{ length_label(f[1]) }}</option>{% endif %}</select>
   <select name="{{ p }}lang" aria-label="Language">{% for k, v in LANGS.items() %}<option value="{{ k }}" {% if f[2] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
@@ -1329,7 +1330,7 @@ SETTINGS_BODY = """
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg> Photo posts a day: {{ (m.posts or []) | length }}</h2>
   <p class="mute" style="margin-top:0">At each time one photo post (a real photo with a few Hindi lines and your logo) goes on
   Facebook and Instagram. <b>Unknown fact</b>: a surprising fact few people know. <b>Latest &amp; upcoming</b>: what is new
-  or coming soon. Remove every time to stop the posts.</p>
+  or coming soon. Posts go on the main channel's Facebook and Instagram. Remove every time to stop the posts.</p>
   <div class="posttimes">{% for t, kind in (m.posts or []) %}<div class="row slotrow"><input type="time" name="{{ p }}post_time" value="{{ t }}" required>
   <select name="{{ p }}post_kind" aria-label="Kind of post">{% for k, v in POST_KINDS.items() %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
   <button type="button" class="alt" onclick="this.parentNode.remove()" aria-label="Remove post at {{ t }}">Remove</button></div>{% endfor %}</div>
@@ -1339,8 +1340,7 @@ SETTINGS_BODY = """
   <button type="button" class="alt" onclick="addPost(this)" style="margin-top:6px">+ Add a post time</button>
   </div>
 {% endmacro %}
-  {{ timeset('', s.sets.content) }}
-  {{ timeset('n_', s.sets.news) }}
+  {{ timeset('', s.sets.all) }}
   {% if VIDEO_ON %}
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg> How the videos are made</h2>
   <label class="opt"><input type="radio" name="make" value="photo" {% if s.make != 'video' %}checked{% endif %}>
@@ -1356,8 +1356,9 @@ SETTINGS_BODY = """
   {% endif %}
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> What the videos are about</h2>
   <div id="newsopts" class="sub">
-    <b>Which news</b>
-    <label class="opt"><input type="radio" name="mode" value="random" {% if s.mode not in ('categories', 'content') %}checked{% endif %} onchange="mode()">
+    <b>Global channel: BGMI News</b> <span class="mute">(for the times set to the Global channel)</span>
+    <b style="margin-top:6px">Which news</b>
+    <label class="opt"><input type="radio" name="mode" value="random" {% if s.mode != 'categories' %}checked{% endif %} onchange="mode()">
       <span><b>Any top news</b><br><span class="mute">The biggest news in India right now, on any subject.</span></span></label>
     <label class="opt"><input type="radio" name="mode" value="categories" {% if s.mode == 'categories' %}checked{% endif %} onchange="mode()">
       <span><b>News on my subjects</b><br><span class="mute">Each video picks the hottest news from your subjects below.
@@ -1376,8 +1377,8 @@ SETTINGS_BODY = """
       <input type="radio" name="when" value="{{ k }}" {% if s.when == k %}checked{% endif %}><span><b>{{ v[0] }}</b><br><span class="mute">{{ v[1] }}</span></span></label>{% endfor %}</div></div>
   </div>
   <div id="contentopts" class="sub">
-    <input type="radio" name="mode" value="content" {% if s.mode == 'content' %}checked{% endif %} hidden>
-    <b>Your subjects</b> <span class="mute">A topic is never used twice.</span>
+    <b>Main channel: Facts &amp; stories</b> <span class="mute">(for the times set to the main channel)</span>
+    <b style="margin-top:6px">Your subjects</b> <span class="mute">A topic is never used twice.</span>
     <input name="content" id="contentbox" value="{{ s.content }}" maxlength="1300" placeholder="mythology, amazing facts, science, technology, AI" style="width:100%;margin-top:6px">
   </div>
   <details style="margin-top:18px"><summary><b>More settings</b> <span class="mute">(you can leave these as they are)</span></summary>
@@ -1397,13 +1398,8 @@ SETTINGS_BODY = """
   <button class="alt" {% if not s.editable %}disabled{% endif %}>Clean up now</button>
 </form></details>
 <script>
-function useCats(){document.querySelector('input[name=family][value=news]').checked=true;document.querySelector('input[name=mode][value=categories]').checked=true;mode()}
-function mode(){const news=document.querySelector('input[name=family][value=news]').checked;
- document.getElementById('newsopts').hidden=!news;document.getElementById('contentopts').hidden=news;
- document.querySelectorAll('.modeset').forEach(x=>{x.hidden=x.dataset.mode!==(news?'news':'content')});
- const content=document.querySelector('input[name=mode][value=content]');
- if(!news)content.checked=true;else if(content.checked)document.querySelector('input[name=mode][value=random]').checked=true;
- document.getElementById('cats').style.opacity=document.querySelector('input[name=mode][value=categories]').checked?1:.6}
+function useCats(){document.querySelector('input[name=mode][value=categories]').checked=true;mode()}
+function mode(){document.getElementById('cats').style.opacity=document.querySelector('input[name=mode][value=categories]').checked?1:.6}
 function addCat(c){const b=document.getElementById('catbox');useCats();
  const have=b.value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
  if(!have.includes(c.toLowerCase()))b.value=(b.value.trim()?b.value.trim().replace(/,$/,'')+', ':'')+c;b.focus()}
@@ -1553,11 +1549,11 @@ CREATE = """
   <h2>What is it about?</h2>
   <input name="topic" required maxlength="300" placeholder="e.g. Virat Kohli's best match ever" style="width:100%">
   <h2 style="margin-top:16px">Mode</h2>
-  <label class="opt"><input type="radio" name="kind" value="content" checked><span><b>Facts &amp; stories mode</b><br><span class="mute">Interesting facts or a story about it, told like a story with AI pictures.</span></span></label>
-  <label class="opt"><input type="radio" name="kind" value="news"><span><b>News mode</b><br><span class="mute">The latest news on it: facts from news sites, real photos only, breaking-news style and sound.</span></span></label>
+  <label class="opt"><input type="radio" name="kind" value="content" checked><span><b>Facts &amp; stories mode</b><br><span class="mute">Interesting facts or a story about it, told like a story with AI pictures. Goes to the main channel.</span></span></label>
+  <label class="opt"><input type="radio" name="kind" value="news"><span><b>News mode</b><br><span class="mute">The latest news on it: facts from news sites, real photos only, breaking-news style and sound. Goes to the Global channel.</span></span></label>
   <h2 style="margin-top:16px">Language</h2>
-  <label class="opt"><input type="radio" name="lang" value="hi" checked><span><b>Hindi</b><br><span class="mute">Main channel, Facebook and Instagram.</span></span></label>
-  <label class="opt"><input type="radio" name="lang" value="en"><span><b>English</b><br><span class="mute">Everything in English, on the English channel (Curious With Why Global), and the English Facebook Page and Instagram once they are connected.</span></span></label>
+  <label class="opt"><input type="radio" name="lang" value="hi" checked><span><b>Hindi</b><br><span class="mute">The video is spoken and written in Hindi.</span></span></label>
+  <label class="opt"><input type="radio" name="lang" value="en"><span><b>English</b><br><span class="mute">Everything in English: script, voice, captions, title and thumbnail.</span></span></label>
   <h2 style="margin-top:16px">Shape</h2>
   <label class="opt"><input type="radio" name="shape" value="9:16" checked><span><b>Portrait (9:16)</b><br><span class="mute">Standing video: YouTube Short, Instagram and Facebook Reel.</span></span></label>
   <label class="opt"><input type="radio" name="shape" value="16:9"><span><b>Landscape (16:9)</b><br><span class="mute">Wide video: a normal YouTube video (Instagram shows it with bars).</span></span></label>

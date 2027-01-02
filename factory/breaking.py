@@ -32,7 +32,7 @@ def folder() -> Path:
 def due(now: float = None) -> str:
     """'go' once every 2 hours while News mode and the alerts are on."""
     now = now or time.time()
-    if os.environ.get("AUTO_BREAKING", "").strip() != "on" or os.environ.get("AUTO_NEWS_MODE", "").strip() == "content":
+    if os.environ.get("AUTO_BREAKING", "").strip() != "on" or not _news_times():
         return "skip"
     state = folder() / "last_check.json"
     try:
@@ -44,6 +44,16 @@ def due(now: float = None) -> str:
     folder().mkdir(parents=True, exist_ok=True)
     state.write_text(json.dumps({"at": now}), encoding="utf-8")
     return "go"
+
+
+def _news_times() -> list:
+    """The day's times that belong to the Global channel (BGMI News): "HH:MM=.../news" in AUTO_SLOT_FORMATS."""
+    out = []
+    for part in os.environ.get("AUTO_SLOT_FORMATS", "").split(","):
+        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=[^,]*/news[^,]*", part)
+        if found:
+            out.append(f"{int(found[1]):02d}:{found[2]}")
+    return sorted(out)
 
 
 def alerts() -> list:
@@ -120,7 +130,7 @@ Return JSON only: {{"breaking": true or false, "index": number of the story, "wh
     started = _start_video(job)
     record.update(status="made" if started else "failed", replaces=hhmm)
     _keep(record)
-    _mail(record, f"The video is being made now and goes online in about 25 minutes on YouTube, Facebook and Instagram. "
+    _mail(record, f"The video is being made now and goes online in about 25 minutes on the Global channel. "
                   f"It takes the place of today's {hhmm} video." if started else "The video could not be started on GitHub.")
     print(f"Breaking news video {'started' if started else 'NOT started'}: {record['title']} (replaces {hhmm})")
     return 0
@@ -131,14 +141,13 @@ def _keep(record: dict) -> None:
 
 
 def _free_slot_today():
-    """(moment, "HH:MM") of today's next scheduled time that no run has taken yet, or None."""
+    """(moment, "HH:MM") of today's next Global channel (BGMI News) time that no run has taken yet, or None."""
     from datetime import datetime, timedelta, timezone
-    from .claim import times
     ist = timezone(timedelta(hours=5, minutes=30))
     now = time.time()
     runs = Path(os.environ.get("AUTOPILOT_DIR") or folder().parent / "runs")
     today = datetime.fromtimestamp(now, ist)
-    for hhmm in times(os.environ.get("AUTO_NEWS_TIMES", "")):
+    for hhmm in _news_times():
         hour, minute = (int(x) for x in hhmm.split(":"))
         at = today.replace(hour=hour, minute=minute, second=0, microsecond=0).timestamp()
         if at > now + 15 * 60 and not (runs / f"{int(at)}.json").exists():
