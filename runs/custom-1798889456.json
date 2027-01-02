@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798889508.41827,
  "started": 1798889508.4182703,
- "status": "making",
+ "status": "made",
  "run": "53291241552",
  "story": "The Mystery of the 'Mirror Neurons' in Celeb Obsession",
  "category": "mysteries facts",
  "slot": "Your video · 02 Jan 17:01 IST",
  "lang": "hi",
  "channel": "global",
- "stage": "Making the thumbnail",
+ "stage": "Video ready (render complete)",
  "stage_at": 1798890882.7916539,
  "job": "4bbb45b423",
  "render_worker": {
@@ -21,5 +21,10 @@
   "gpu": "CPU",
   "free_disk_gb": 1977.7,
   "sdk": "gradio-free"
- }
+ },
+ "title": "Celebrity Parasocial Bond: 'Mirror Neurons' का सच",
+ "description": "जानिए कैसे आपका brain किसी celebrity को आपका असली दोस्त मानने लगता है। जानिए Mirror Neurons के पीछे का रहस्य और क्यों किसी अजनबी का रिश्ता टूटने पर दर्द आपको महसूस होता है।\n\n#MirrorNeurons #BrainFacts #PsychologyHindi #CelebObsession #HiddenFacts",
+ "seconds": 56.1,
+ "made": 1798890893.07528,
+ "backup": true
 }
