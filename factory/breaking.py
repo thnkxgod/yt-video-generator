@@ -103,6 +103,12 @@ def check() -> int:
     if not found:
         print("No news could be loaded.")
         return 0
+    # only stories that name one of the subjects' own words (BGMI, a player, a tournament), never unrelated news that a
+    # generic word like "esports" brought in
+    from .news import GENERIC, mentions
+    words = {w for sub in _subjects() for w in re.findall(r"[\w']{3,}", sub.lower()) if w not in GENERIC}
+    if words:
+        found = [st for st in found if any(mentions(f"{st['title']} {st.get('summary', '')}", w) for w in words)]
     # only current news: published in the last 36 hours (today and yesterday); undated ones are left out
     found = [st for st in found if float(st.get("time") or 0) >= time.time() - FRESH_HOURS * 3600]
     # never the same story twice: not one already alerted, nor one a recent video was about (the same event is often

@@ -392,6 +392,33 @@ def _query(headline: str) -> str:
     return " ".join(words[:9]) or headline
 
 
+GENERIC = {"news", "latest", "today", "todays", "update", "updates", "live", "breaking", "esports", "esport", "gaming",
+           "game", "games", "tournament", "new", "big", "top", "the", "and", "for", "with", "from", "about", "india",
+           "indian", "hindi", "report", "reports", "what", "why", "how", "this", "that", "season", "day", "week"}
+
+
+HINDI_NAMES = {"bgmi": "बीजीएमआई", "pubg": "पबजी", "scout": "स्काउट", "jonathan": "जोनाथन", "bgis": "बीजीआईएस",
+               "bmps": "बीएमपीएस", "krafton": "क्राफ्टन", "controversy": "विवाद", "youtubers": "यूट्यूबर",
+               "mortal": "मोर्टल", "dynamo": "डायनामो", "soul": "सोल", "godlike": "गॉडलाइक", "orangutan": "ओरंगुटान"}
+
+
+def mentions(text: str, word: str) -> bool:
+    """The word, or its usual Hindi spelling, is in the text (Hindi news writes "स्काउट" for Scout)."""
+    text = text.lower()
+    return bool(re.search(rf"\b{re.escape(word)}", text)) or (word in HINDI_NAMES and HINDI_NAMES[word] in text)
+
+
+def about(story: dict, topic: str) -> bool:
+    """True when the story is really about the topic: it names the topic's own words (BGMI, a player, a team), not only
+    generic ones like "esports" or "latest news". A topic made only of generic words lets every story through."""
+    key = {w for w in re.findall(r"[\w']{3,}", topic.lower()) if w not in GENERIC}
+    if not key:
+        return True
+    text = f"{story.get('title', '')} {story.get('summary', '')} {story.get('text', '')[:600]}".lower()
+    found = sum(1 for w in key if mentions(text, w))
+    return found >= (1 if len(key) <= 2 else 2)  # a long headline must share at least two of its own words
+
+
 def more_photos(topic: str, have: list, job_dir: Path, aspect: str, want: int) -> list:
     """More real photos of the same news from other sites: the topic searched a few ways on Google and Bing News,
     the pages not read yet opened for their own photo (each one checked for watermarks and logos)."""
@@ -405,7 +432,7 @@ def more_photos(topic: str, have: list, job_dir: Path, aspect: str, want: int) -
             except (requests.RequestException, ValueError):
                 pass
             seen |= {st.get("url") for st in extra}
-    extra = _fresh_unique(extra)[:10]
+    extra = [st for st in _fresh_unique(extra) if about(st, topic)][:10]
     if not extra or want <= 0:
         return []
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -429,6 +456,7 @@ def collect(topic: str, job_dir: Path, aspect: str, pick: dict = None) -> dict:
         same = re.sub(r"\W+", "", chosen["title"].lower())[:60]
         stories = [chosen] + [st for st in stories if st.get("url") != chosen.get("url")
                               and re.sub(r"\W+", "", st["title"].lower())[:60] != same]
+    stories = [st for st in stories if about(st, pick["title"] if pick and pick.get("title") else topic)]
     if not stories:
         raise RuntimeError("No recent news found for this topic. Try a more specific or more current topic, "
                            "or turn off news mode.")
