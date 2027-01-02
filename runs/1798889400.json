@@ -2,8 +2,8 @@
  "id": "1798889400",
  "slot_at": 1798889400.0,
  "slot": "02 Jan 17:00 IST",
- "started": 1798882283.0598686,
- "status": "scheduled",
+ "started": 1798888537.2905023,
+ "status": "rescuing",
  "run": "53278678862",
  "aspect": "16:9",
  "length": 90,
@@ -103,5 +103,6 @@
    "message": "gemini-3.5-flash-lite did not answer (503); using another model",
    "detail": ""
   }
- ]
+ ],
+ "rescue_run": "53289588751"
 }
