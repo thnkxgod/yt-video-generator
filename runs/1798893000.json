@@ -3,14 +3,14 @@
  "slot_at": 1798893000.0,
  "slot": "02 Jan 18:00 IST",
  "started": 1798892124.6982248,
- "status": "rescuing",
+ "status": "uploaded",
  "run": "53284914986",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "channel": "main",
  "test": false,
- "stage": "Late: its run stopped, uploading the backup copy now",
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
  "stage_at": 1798892164.7251828,
  "story": "The Von Restorff Effect: Why Your Brain Only Remembers the Odd One Out",
  "story_url": "",
@@ -36,95 +36,38 @@
  "backup": true,
  "links": {
   "youtube": "https://youtu.be/kHufPKNHYac",
-  "facebook": "https://www.facebook.com/1568589849675502/videos/1647883147112379"
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1647883147112379",
+  "instagram": "https://www.instagram.com/reel/DhsWzdIsf8O/"
  },
- "later": [
-  "instagram"
- ],
+ "later": [],
  "scheduled_for": 1798893000.0,
- "uploaded_at": 1798893000.0,
- "finished": 1798887123.5144308,
+ "uploaded_at": 1798892238.6618204,
+ "finished": 1798892240.321184,
  "metrics": {
-  "machine": "GitHub Actions 1000001595",
+  "machine": "GitHub Actions 1000001616",
   "os": "ubuntu26",
   "cpu_count": 4,
-  "cpu_avg_pct": 2.5,
-  "cpu_peak_pct": 96.5,
+  "cpu_avg_pct": 27.8,
+  "cpu_peak_pct": 97.6,
   "ram_total_gb": 15.61,
-  "ram_peak_used_gb": 2.13,
-  "app_peak_gb": 0.53,
-  "tools_peak_gb": 0.86,
+  "ram_peak_used_gb": 1.53,
+  "app_peak_gb": 0.12,
+  "tools_peak_gb": 0.44,
   "gpu": "none",
-  "disk_free_gb": 89.9,
-  "seconds": 1245,
-  "steps": [
-   {
-    "name": "Write script",
-    "seconds": 438
-   },
-   {
-    "name": "Plan music & graphics",
-    "seconds": 9
-   },
-   {
-    "name": "Voice & pictures",
-    "seconds": 18
-   },
-   {
-    "name": "Thumbnail",
-    "seconds": 33
-   },
-   {
-    "name": "Render (Hugging Face)",
-    "seconds": 666
-   },
-   {
-    "name": "Upload YouTube",
-    "seconds": 69
-   },
-   {
-    "name": "Upload Facebook",
-    "seconds": 3
-   }
-  ]
+  "disk_free_gb": 90.2,
+  "seconds": 76,
+  "steps": []
  },
  "logs": [
   {
-   "time": 1798886332.3059232,
+   "time": 1798892240.3203733,
    "level": "warning",
-   "area": "cloudflare",
-   "message": "One key failed with 429; trying the next one",
-   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (a86feaad-4ea2-4ca4-ac72-38903daee48a)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
-  },
-  {
-   "time": 1798886331.8938107,
-   "level": "warning",
-   "area": "cloudflare",
-   "message": "One key failed with 429; trying the next one",
-   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (b77cb06d-ea88-4893-a973-a92291be2974)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
-  },
-  {
-   "time": 1798886331.8456562,
-   "level": "warning",
-   "area": "cloudflare",
-   "message": "One key failed with 429; trying the next one",
-   "detail": "{\"errors\":[{\"message\":\"AiError: AiError: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan if you would like to continue usage. (7090e6e0-ac8e-46ba-abf5-27f22ff56b1c)\",\"code\":4006}],\"success\":false,\"result\":{},\"messages\":[]}"
-  },
-  {
-   "time": 1798886160.562534,
-   "level": "warning",
-   "area": "gemini",
-   "message": "gemini-3.8-flash did not answer in time; trying the next Gemini model",
-   "detail": ""
-  },
-  {
-   "time": 1798885881.5333223,
-   "level": "warning",
-   "area": "gemini",
-   "message": "gemini-3.5-flash-lite did not answer (503); using another model",
+   "area": "autopilot",
+   "message": "The 02 Jan 18:00 IST video went online -13 minutes late",
    "detail": ""
   }
  ],
  "rescue_run": "53295958959",
- "rescue_started": 1798892164.7251809
+ "rescue_started": 1798892164.7251809,
+ "rescued": true
 }
