@@ -35,11 +35,11 @@ def ready() -> bool:
     return bool(account.get("SMTP_EMAIL") and account.get("SMTP_APP_PASSWORD") and recipient())
 
 
-def send(subject: str, body: str, account: dict = None, html: str = "") -> None:
-    """Raises RuntimeError with a plain reason when the mail could not be sent."""
+def send(subject: str, body: str, account: dict = None, html: str = "", to: str = "") -> None:
+    """Raises RuntimeError with a plain reason when the mail could not be sent. `to` defaults to the owner."""
     account = account or keys.first("email")
     sender, password = account.get("SMTP_EMAIL", "").strip(), account.get("SMTP_APP_PASSWORD", "").replace(" ", "")
-    to = recipient()
+    to = to or recipient()
     if not (sender and password):
         raise RuntimeError("Add a Gmail address and its app password under Settings -> API keys -> Gmail.")
     if not to:
@@ -363,6 +363,58 @@ def late_mail(day: datetime) -> tuple:
     return text, html
 
 
+def send_channel_report(channel: str, day: datetime) -> bool:
+    """A channel owner's own 9 PM mail (e.g. Neeraj's): each of the day's videos for that channel, planned time, status,
+    link and any error. Sent to the address in the setting <channel>_email; nothing when it is empty."""
+    from html import escape
+    from . import autopilot
+    to = str(config.settings().get(f"{channel}_email") or "").strip()
+    if not to:
+        return False
+    runs = [r for r in _day_runs(day) if autopilot.channel_of(r) == channel]
+    planned = sorted(t for t, f in _slot_channels().items() if f == channel)
+    done = {datetime.fromtimestamp(r["slot_at"], IST).strftime("%H:%M") for r in runs}
+    now = datetime.now(IST)
+    missed = [t for t in planned if t not in done and (day.date() < now.date() or t < now.strftime("%H:%M"))]
+    up = [r for r in runs if (r.get("links") or {}).get("youtube")]
+    rows, lines = [], []
+    for r in runs:
+        when = datetime.fromtimestamp(r["slot_at"], IST).strftime("%I:%M %p")
+        link = (r.get("links") or {}).get("youtube", "")
+        state = "Online" if link else ("Failed" if r.get("status") == "failed" else str(r.get("status") or "?").capitalize())
+        title = r.get("title") or r.get("story") or "(topic not picked yet)"
+        color = "#0a7d2c" if link else ("#c00" if state == "Failed" else "#b45309")
+        rows.append(f'<tr><td style="padding:8px;border-bottom:1px solid #eee;white-space:nowrap">{when}</td>'
+                    f'<td style="padding:8px;border-bottom:1px solid #eee"><b>{escape(title)}</b>'
+                    + (f'<br><a href="{escape(link)}">{escape(link)}</a>' if link else "")
+                    + (f'<br><span style="color:#c00">{escape(str(r.get("error"))[:300])}</span>' if r.get("error") else "")
+                    + f'</td><td style="padding:8px;border-bottom:1px solid #eee;color:{color};font-weight:700">{state}</td></tr>')
+        lines.append(f"{when} | {state} | {title}" + (f"\n   {link}" if link else "") + (f"\n   Error: {r['error']}" if r.get("error") else ""))
+    for t in missed:
+        rows.append(f'<tr><td style="padding:8px;border-bottom:1px solid #eee">{t}</td><td style="padding:8px;border-bottom:1px solid #eee">'
+                    f'Planned, but no video was made</td><td style="padding:8px;border-bottom:1px solid #eee;color:#c00;font-weight:700">Missed</td></tr>')
+        lines.append(f"{t} | Missed | planned, but no video was made")
+    head = f"{len(up)} of {max(len(planned), len(runs))} videos online today"
+    html = f"""<div style="font-family:Segoe UI,Arial,sans-serif;max-width:640px">
+<h2 style="margin:0 0 4px">Your channel today ({escape(day.strftime('%d %b %Y'))})</h2>
+<p style="color:#555;margin:0 0 10px">{head}. Planned times: {escape(', '.join(planned) or 'none')} (India time).</p>
+<table style="width:100%;border-collapse:collapse"><tr style="text-align:left;color:#666"><th style="padding:8px">Time</th>
+<th style="padding:8px">Video</th><th style="padding:8px">Status</th></tr>{''.join(rows) or '<tr><td colspan=3 style="padding:8px">No video today.</td></tr>'}</table></div>"""
+    send(f"Your YouTube videos today ({day.strftime('%d %b')}): {head}", head + "\n\n" + "\n".join(lines), html=html, to=to)
+    return True
+
+
+def _slot_channels() -> dict:
+    """{"13:00": "neeraj", "17:00": "main", ...} from the slot_formats setting."""
+    import re
+    out = {}
+    for part in str(config.settings().get("slot_formats") or "").split(","):
+        found = re.fullmatch(r"\s*(\d{1,2}):(\d{2})=[^,]*", part)
+        if found:
+            out[f"{int(found[1]):02d}:{found[2]}"] = "neeraj" if "/neeraj" in part else ("global" if "/news" in part else "main")
+    return out
+
+
 def send_daily(force: bool = False) -> bool:
     """Sends the day's report once (a second start of the same report does nothing)."""
     from . import autopilot
@@ -374,6 +426,10 @@ def send_daily(force: bool = False) -> bool:
     send(f"[Video server] Daily report {day.strftime('%d %b')}: "
          f"{text.split('Uploaded: ')[1].split()[0]} uploaded", text, html=daily_html(day))
     autopilot._save({"id": key, "slot_at": time.time(), "status_at": time.time()})
+    try:
+        send_channel_report("neeraj", day)
+    except RuntimeError as exc:
+        logs.add("mail", f"Neeraj's daily report could not be sent: {exc}", level="warning")
     if late_runs(day):  # a second mail, only on days with late uploads
         text, html = late_mail(day)
         send(f"[Video server] Late uploads {day.strftime('%d %b')}: {len(late_runs(day))} video(s)", text, html=html)

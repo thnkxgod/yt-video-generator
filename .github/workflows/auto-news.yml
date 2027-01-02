@@ -66,6 +66,7 @@ env:
   YOUTUBE_TOKEN_EN_B64: ${{ secrets.YOUTUBE_TOKEN_EN_B64 }}   # the Global YouTube channel (Curious Updater)
   YOUTUBE_TOKEN_NEERAJ_B64: ${{ secrets.YOUTUBE_TOKEN_NEERAJ_B64 }}   # Neeraj's YouTube channel (the Neeraj tab)
   NEERAJ_CATEGORIES: ${{ vars.NEERAJ_CATEGORIES }}
+  NEERAJ_EMAIL: ${{ vars.NEERAJ_EMAIL }}               # Neeraj's own 9 PM report
   PYTHONUNBUFFERED: "1"
 
 jobs:
