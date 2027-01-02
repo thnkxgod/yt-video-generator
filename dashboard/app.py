@@ -1040,7 +1040,8 @@ NEWS_MAKE = """
   <p class="mute">{{ item.source }}{% if item.url %} · <a href="{{ item.url }}" rel="noreferrer" target="_blank">story</a>{% endif %}</p>
   {% if msg %}<div class="note">{{ msg }}</div>{% elif item.made %}<p class="ok">This video was already started.</p>
   {% else %}<form method="post"><input type="hidden" name="key" value="{{ key }}">
-  <button style="background:#e11d2e;width:100%;padding:14px;font-size:17px">Make this video and put it online</button></form>
+  {% if item.sensitive %}<p style="color:#b45309;font-weight:700">This story is about someone's personal life or a controversy, so it was not made by itself.</p>{% endif %}
+  <button style="background:{{ '#b45309' if item.sensitive else '#e11d2e' }};width:100%;padding:14px;font-size:17px">{{ 'Approve: make this video and put it online' if item.sensitive else 'Make this video and put it online' }}</button></form>
   <p class="mute" style="font-size:13px">A News mode video on the Global channel (Curious Updater): real photos, breaking-news style. Online in about 25 minutes.</p>{% endif %}
 </div>
 """

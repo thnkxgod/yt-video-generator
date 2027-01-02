@@ -300,7 +300,7 @@ def _convert(content: bytes, out: Path) -> bool:
 
 
 def clean_photo(path: Path) -> bool:
-    """False when the photo carries a watermark, a website / channel / TV logo, or big text or a caption printed on it
+    """False when the photo carries a watermark or a website / channel / TV / organisation logo placed on it
     (a Gemini look at a small copy). When the check cannot be made, the photo is kept."""
     import base64
     import io
@@ -329,13 +329,13 @@ def clean_photo(path: Path) -> bool:
                 continue
             text = res.json()["candidates"][0]["content"]["parts"][0]["text"]
             found = json.loads(text[text.find("{"): text.rfind("}") + 1])
-            return not (found.get("watermark") or found.get("logo") or found.get("text"))
+            return not (found.get("watermark") or found.get("logo"))  # text on a graphic (a points table) is fine
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
             continue
     return True
 
 
-def download_photos(stories: list, job_dir: Path, aspect: str) -> list:
+def download_photos(stories: list, job_dir: Path, aspect: str, start: int = 0) -> list:
     """Saves up to MAX_PHOTOS news photos, fitted to the video's shape. Returns [{file, caption, story}]."""
     def one(item):
         n, story = item
@@ -372,7 +372,7 @@ def download_photos(stories: list, job_dir: Path, aspect: str) -> list:
                 raw.unlink(missing_ok=True)
         return None
 
-    readable = [(n, s) for n, s in enumerate(stories) if not s.get("headline_only")]
+    readable = [(n, s) for n, s in enumerate(stories, start) if not s.get("headline_only")]
     with ThreadPoolExecutor(max_workers=4) as pool:
         photos = [p for p in pool.map(one, readable) if p]
     seen, unique = set(), []
@@ -390,6 +390,27 @@ def _query(headline: str) -> str:
     text = re.split(r"\s+[|–-]\s+", text)[0]
     words = re.sub(r"[\"'‘’“”]", "", text).split()
     return " ".join(words[:9]) or headline
+
+
+def more_photos(topic: str, have: list, job_dir: Path, aspect: str, want: int) -> list:
+    """More real photos of the same news from other sites: the topic searched a few ways on Google and Bing News,
+    the pages not read yet opened for their own photo (each one checked for watermarks and logos)."""
+    query = _query(topic)
+    seen = {st.get("url") for st in have}
+    extra = []
+    for q in (query, f"{query} latest", f"{query} news today"):
+        for source in (_google, _bing):
+            try:
+                extra += [st for st in source(q) if st.get("url") not in seen and not st.get("headline_only")]
+            except (requests.RequestException, ValueError):
+                pass
+            seen |= {st.get("url") for st in extra}
+    extra = _fresh_unique(extra)[:10]
+    if not extra or want <= 0:
+        return []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        extra = list(pool.map(_read, extra))
+    return download_photos(extra, job_dir, aspect, start=100)[:want]
 
 
 def collect(topic: str, job_dir: Path, aspect: str, pick: dict = None) -> dict:
@@ -414,6 +435,9 @@ def collect(topic: str, job_dir: Path, aspect: str, pick: dict = None) -> dict:
     data = {"topic": topic, "searched": time.time(), "brief": brief(topic, stories[:MAX_STORIES + 4], picked=bool(pick)),
             "stories": [{k: s.get(k, "") for k in ("title", "url", "source", "time", "headline_only", "youtube")} for s in stories],
             "photos": download_photos(stories, job_dir, aspect)}
+    if len(data["photos"]) < MAX_PHOTOS:  # photos with a watermark or logo were left out: more sites on the same news
+        data["photos"] += more_photos(pick["title"] if pick and pick.get("title") else topic, stories, job_dir, aspect,
+                                      MAX_PHOTOS + 4 - len(data["photos"]))
     record.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     return data
 
