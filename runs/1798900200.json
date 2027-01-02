@@ -2,7 +2,14 @@
  "id": "1798900200",
  "slot_at": 1798900200.0,
  "slot": "02 Jan 20:00 IST",
- "started": 1798900237.884267,
- "status": "claimed",
- "run": "53310863447"
+ "started": 1798900275.7360532,
+ "status": "making",
+ "run": "53310863447",
+ "aspect": "9:16",
+ "length": 60,
+ "lang": "hi",
+ "channel": "neeraj",
+ "test": false,
+ "stage": "Picking a fresh topic from the channel's niche",
+ "stage_at": 1798900275.738219
 }
