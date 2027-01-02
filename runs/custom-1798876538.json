@@ -9,8 +9,8 @@
  "category": "Your topic",
  "slot": "Your video · 02 Jan 13:26 IST",
  "lang": "hi",
- "stage": "Rendering the video (Hugging Face)",
- "stage_at": 1798876835.2356122,
+ "stage": "Making the thumbnail",
+ "stage_at": 1798877360.39838,
  "job": "35266eeb18",
  "render_worker": {
   "used": true,
