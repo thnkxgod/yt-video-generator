@@ -9,6 +9,16 @@
  "category": "Your topic",
  "slot": "Your video · 02 Jan 13:26 IST",
  "lang": "hi",
- "stage": "Searching the latest news on your topic",
- "stage_at": 1798876604.1658876
+ "stage": "Writing the script",
+ "stage_at": 1798876607.1668477,
+ "job": "35266eeb18",
+ "render_worker": {
+  "used": true,
+  "ok": true,
+  "status": 200,
+  "cpu_count": 192,
+  "gpu": "CPU",
+  "free_disk_gb": 2074.1,
+  "sdk": "gradio-free"
+ }
 }
