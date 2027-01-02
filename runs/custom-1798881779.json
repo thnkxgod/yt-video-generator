@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798881844.0457742,
  "started": 1798881844.045775,
- "status": "uploading",
+ "status": "uploaded",
  "run": "53277920765",
  "story": "BGMI esports latest news",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 14:54 IST",
  "lang": "hi",
  "channel": "global",
- "stage": "Uploading to YouTube",
+ "stage": "Online on YouTube",
  "stage_at": 1798882642.4291875,
  "job": "ec787d35bd",
  "render_worker": {
@@ -26,5 +26,84 @@
  "description": "मधेपुरा Sports Season एक में भवानीपुर की धमाकेदार जीत! जानिए Final का पूरा हाल और Sports film की shooting का वो खतरनाक राज। \n\n#MadhepuraSports #SportsNews #FinalMatch #Bhawanipur #TournamentUpdates",
  "seconds": 31.7,
  "made": 1798882623.361704,
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/mgVsFU6IhTU"
+ },
+ "uploaded_at": 1798882753.0165122,
+ "finished": 1798882755.6217413,
+ "metrics": {
+  "machine": "GitHub Actions 1000001568",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 2.1,
+  "cpu_peak_pct": 93.9,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 1.97,
+  "app_peak_gb": 0.37,
+  "tools_peak_gb": 0.87,
+  "gpu": "none",
+  "disk_free_gb": 89.9,
+  "seconds": 912,
+  "steps": [
+   {
+    "name": "Search news",
+    "seconds": 3
+   },
+   {
+    "name": "Write script",
+    "seconds": 411
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 9
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 12
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 330
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 30
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 113
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798882723.0087805,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798882692.8277507,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798882269.1739435,
+   "level": "warning",
+   "area": "news",
+   "message": "No real photo for this news video: the plain news background is used",
+   "detail": ""
+  },
+  {
+   "time": 1798882114.553952,
+   "level": "warning",
+   "area": "gemini",
+   "message": "gemini-flash-latest did not answer in time; trying the next Gemini model",
+   "detail": ""
+  }
+ ]
 }
