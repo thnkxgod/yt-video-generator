@@ -2,9 +2,26 @@
  "id": "1798850880",
  "at": 1798850880.0,
  "kind": "fact",
- "status": "making",
+ "status": "posted",
  "started": 1798850743.3165758,
  "tries": 1,
  "slot": "02 Jan 06:18 IST",
- "run": "53224867212"
+ "run": "53224867212",
+ "topic": "The Baobab Tree Water Vault",
+ "angle": "Discover how the African Baobab tree acts as a massive natural water tank, storing up to 100,000 liters inside its trunk.",
+ "category": "Science Facts",
+ "text": "क्या आप जानते हैं कि अफ्रीका का विशालकाय बाओबाब पेड़ अपने तने में *100,000 लीटर* पानी जमा कर सकता है? यह अनोखा पेड़ भीषण सूखे से लड़ने के लिए ऐसा करता है।",
+ "caption": "अफ्रीका का यह चमत्कारी बाओबाब पेड़ अपनी स्पंजी और आग प्रतिरोधी लकड़ी में भारी मात्रा में पानी सुरक्षित रखता है। क्या आपने कभी इस पेड़ के बारे में सुना है? #BaobabTree #NatureFacts #AmazingTrees #WaterVault",
+ "photo": "https://en.wikipedia.org/wiki/Adansonia_digitata",
+ "wiki": [
+  "Adansonia digitata"
+ ],
+ "image": "/home/runner/work/_temp/data/posts/1798850880/post.jpg",
+ "made": 1798850806.4603226,
+ "url": "https://www.facebook.com/1568589849675502_122107771581595087",
+ "links": {
+  "facebook": "https://www.facebook.com/1568589849675502_122107771581595087",
+  "instagram": "https://www.instagram.com/p/DhrH4AoPoBd/"
+ },
+ "posted": 1798850819.0237942
 }
