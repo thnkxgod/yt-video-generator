@@ -1,9 +1,14 @@
 {
  "id": "custom-1798876538",
- "slot_at": 1798876558.4860597,
- "slot": "02 Jan 13:25 IST",
- "started": 1798876558.4861069,
- "status": "claimed",
  "kind": "custom",
- "run": "53268962106"
+ "slot_at": 1798876604.164789,
+ "started": 1798876604.1647892,
+ "status": "making",
+ "run": "53268962106",
+ "story": "BGMI esports",
+ "category": "Your topic",
+ "slot": "Your video · 02 Jan 13:26 IST",
+ "lang": "hi",
+ "stage": "Searching the latest news on your topic",
+ "stage_at": 1798876604.1658876
 }
