@@ -3,13 +3,13 @@
  "kind": "custom",
  "slot_at": 1798876604.164789,
  "started": 1798876604.1647892,
- "status": "making",
+ "status": "made",
  "run": "53268962106",
  "story": "BGMI esports",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 13:26 IST",
  "lang": "hi",
- "stage": "Making the thumbnail",
+ "stage": "Video ready (render complete)",
  "stage_at": 1798877360.39838,
  "job": "35266eeb18",
  "render_worker": {
@@ -20,5 +20,10 @@
   "gpu": "CPU",
   "free_disk_gb": 2074.1,
   "sdk": "gradio-free"
- }
+ },
+ "title": "BGMI चार point आठ update और MS Dhoni का जलवा!",
+ "description": "BGMI के नए update की तारीख आ गई है और साथ ही MS Dhoni ने Jonathan को revive करके इंटरनेट पर तहलका मचा दिया है। देखिए क्या है पूरी खबर।\n\n#BGMI #Esports #MSDhoni #GamingNews",
+ "seconds": 49.0,
+ "made": 1798877370.7013204,
+ "backup": true
 }
