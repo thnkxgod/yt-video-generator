@@ -3,15 +3,15 @@
  "slot_at": 1798889400.0,
  "slot": "02 Jan 17:00 IST",
  "started": 1798882283.0598686,
- "status": "making",
+ "status": "made",
  "run": "53278678862",
  "aspect": "16:9",
  "length": 90,
  "lang": "hi",
  "channel": "main",
  "test": false,
- "stage": "Making the thumbnail",
- "stage_at": 1798883777.4998415,
+ "stage": "Video ready (render complete)",
+ "stage_at": 1798883791.0429862,
  "story": "The Data Storage That Lasts 5 Billion Years",
  "story_url": "",
  "source": "",
@@ -27,5 +27,11 @@
   "gpu": "CPU",
   "free_disk_gb": 1941.6,
   "sdk": "gradio-free"
- }
+ },
+ "title": "पाँच अरब सालों तक safe: पाँच D Glass Storage का सच",
+ "description": "आपका सारा digital data delete हो सकता है, पर ये quartz glass technology उसे अरबों सालों तक save कर लेगी। University of Southampton के इस amazing पाँच D storage के बारे में जानिए।\n\n#technology #future #science #facts #space",
+ "seconds": 64.8,
+ "made": 1798883791.0429704,
+ "video": "/home/runner/work/_temp/data/jobs/de8cc127bf/video.mp4",
+ "backup": true
 }
