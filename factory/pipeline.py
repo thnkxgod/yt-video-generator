@@ -202,6 +202,27 @@ def _original_link(job_dir: Path) -> str:
     return f"\n\n▶ Original stream / video: {link}" if link else ""
 
 
+def _news_card(path: Path, aspect: str) -> bool:
+    """A plain news background made here (no AI, no logo: news videos go to the Global channel): a dark blue gradient,
+    faint broadcast lines and a red band."""
+    try:
+        from PIL import Image, ImageDraw
+        w, h = config.FRAMES.get(aspect, (1080, 1920))
+        img = Image.new("RGB", (w, h), "#070b16")
+        draw = ImageDraw.Draw(img)
+        for y in range(h):  # a soft vertical gradient
+            k = y / h
+            draw.line([(0, y), (w, y)], fill=(int(8 + 14 * k), int(12 + 20 * k), int(28 + 46 * (1 - abs(k - 0.5) * 2))))
+        for i in range(-h, w, 90):  # faint diagonal broadcast lines
+            draw.line([(i, 0), (i + h, h)], fill=(18, 28, 56), width=3)
+        band = int(h * 0.42)
+        draw.rectangle([0, band, w, band + int(h * 0.012)], fill="#e11d2e")
+        img.save(path, "JPEG", quality=92)
+        return True
+    except (ImportError, OSError, ValueError):
+        return False
+
+
 def _real_photos_everywhere(job: dict, script: dict, found: dict, job_dir: Path) -> bool:
     """Every pictured sentence of a news video gets a real photo: the stories' own photos first, then free Wikimedia
     photos of the topic, then the same real photos again (never the same one twice in a row). An AI picture is made
@@ -224,9 +245,12 @@ def _real_photos_everywhere(job: dict, script: dict, found: dict, job_dir: Path)
             name = f"wiki_{k}.jpg"
             if posts.real_photo([title], job_dir / name, search=False):
                 pool.append(name)
-    if not pool:
-        logs.add("news", "No real photo at all for this news video: AI pictures are used", level="warning", job=job["id"])
-        return False
+    if not pool:  # not one real photo: a plain news background, never an AI picture (the owner's rule)
+        if _news_card(job_dir / "news_card.jpg", job.get("aspect") or "9:16"):
+            pool = ["news_card.jpg"]
+            logs.add("news", "No real photo for this news video: the plain news background is used", level="warning", job=job["id"])
+        else:
+            return False
     used = [ln.get("photo") for ln in lines]
     k = 0
     for i in empty:
