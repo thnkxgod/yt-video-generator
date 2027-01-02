@@ -3,14 +3,14 @@
  "kind": "custom",
  "slot_at": 1798879601.6991096,
  "started": 1798879601.69911,
- "status": "uploading",
+ "status": "uploaded",
  "run": "53274070393",
  "story": "बिग बॉस 20 के स्काउट ओपी और काशवी का ब्रेकअप: 5-6 साल पुराना रिश्ता टूटा, गेमर बोले- मेरी गलतियां थीं; दावा...",
  "category": "Your topic",
  "slot": "Your video · 02 Jan 14:16 IST",
  "lang": "hi",
  "channel": "global",
- "stage": "Uploading to Facebook",
+ "stage": "Online on YouTube, Facebook",
  "stage_at": 1798880243.9003596,
  "job": "24ab159f27",
  "render_worker": {
@@ -26,5 +26,78 @@
  "description": "Scout OP ने Kaashvi के साथ अपने छह साल लंबे रिश्ते के खत्म होने की पुष्टि कर दी है। क्या Love Gill हैं इस breakup के पीछे की वजह? देखिए पूरी खबर।\n\n#ScoutOP #Kaashvi #BreakupNews #LoveGill #GamingNews",
  "seconds": 36.3,
  "made": 1798880118.8416889,
- "backup": true
+ "backup": true,
+ "links": {
+  "youtube": "https://youtu.be/PKR0aTLk6JU",
+  "facebook": "https://www.facebook.com/1579554388568799/videos/928741076967393"
+ },
+ "uploaded_at": 1798880251.5363982,
+ "finished": 1798880254.130301,
+ "metrics": {
+  "machine": "GitHub Actions 1000001549",
+  "os": "ubuntu26",
+  "cpu_count": 4,
+  "cpu_avg_pct": 3.6,
+  "cpu_peak_pct": 94.4,
+  "ram_total_gb": 15.61,
+  "ram_peak_used_gb": 2.1,
+  "app_peak_gb": 0.41,
+  "tools_peak_gb": 0.87,
+  "gpu": "none",
+  "disk_free_gb": 89.9,
+  "seconds": 652,
+  "steps": [
+   {
+    "name": "Write script",
+    "seconds": 69
+   },
+   {
+    "name": "Plan music & graphics",
+    "seconds": 6
+   },
+   {
+    "name": "Voice & pictures",
+    "seconds": 15
+   },
+   {
+    "name": "Render (Hugging Face)",
+    "seconds": 414
+   },
+   {
+    "name": "Thumbnail",
+    "seconds": 18
+   },
+   {
+    "name": "Upload YouTube",
+    "seconds": 117
+   },
+   {
+    "name": "Upload Facebook",
+    "seconds": 10
+   }
+  ]
+ },
+ "logs": [
+  {
+   "time": 1798880213.0909863,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798880182.5547998,
+   "level": "warning",
+   "area": "upload youtube",
+   "message": "YouTube did not take the thumbnail (403)",
+   "detail": "{\n  \"error\": {\n    \"code\": 403,\n    \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n    \"errors\": [\n      {\n        \"message\": \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\",\n        \"domain\": \"youtube.thumbnail\",\n        \"reason\": \"forbidden\",\n        \"location\": \"Authorization\",\n        \"locati"
+  },
+  {
+   "time": 1798879679.5819826,
+   "level": "warning",
+   "area": "news",
+   "message": "No real photo at all for this news video: AI pictures are used",
+   "detail": ""
+  }
+ ]
 }
