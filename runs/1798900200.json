@@ -3,15 +3,15 @@
  "slot_at": 1798900200.0,
  "slot": "02 Jan 20:00 IST",
  "started": 1798900275.7360532,
- "status": "made",
+ "status": "uploading",
  "run": "53310863447",
  "aspect": "9:16",
  "length": 60,
  "lang": "hi",
  "channel": "neeraj",
  "test": false,
- "stage": "Video ready (render complete)",
- "stage_at": 1798901569.7932768,
+ "stage": "Uploading",
+ "stage_at": 1798901576.0357232,
  "story": "The Real Sword Used in Baahubali That Weighed Over 30 Kilos",
  "story_url": "",
  "source": "",
@@ -33,5 +33,6 @@
  "seconds": 51.9,
  "made": 1798901569.7932656,
  "video": "/home/runner/work/_temp/data/jobs/cf4bd3ff3a/video.mp4",
- "backup": true
+ "backup": true,
+ "upload_at": 1798900200.0
 }
