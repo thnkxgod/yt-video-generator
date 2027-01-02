@@ -3,14 +3,14 @@
  "slot_at": 1798889400.0,
  "slot": "02 Jan 17:00 IST",
  "started": 1798888537.2905023,
- "status": "rescuing",
+ "status": "uploaded",
  "run": "53278678862",
  "aspect": "16:9",
  "length": 90,
  "lang": "hi",
  "channel": "main",
  "test": false,
- "stage": "Late: its run stopped, uploading the backup copy now",
+ "stage": "Online (late) on YouTube, Facebook, Instagram",
  "stage_at": 1798888588.1201277,
  "story": "The Data Storage That Lasts 5 Billion Years",
  "story_url": "",
@@ -36,74 +36,38 @@
  "backup": true,
  "links": {
   "youtube": "https://youtu.be/zJaNnOkUcmA",
-  "facebook": "https://www.facebook.com/1568589849675502/videos/1915661122949554"
+  "facebook": "https://www.facebook.com/1568589849675502/videos/1915661122949554",
+  "instagram": "https://www.instagram.com/reel/DhsP_PLo3zc/"
  },
- "later": [
-  "instagram"
- ],
+ "later": [],
  "scheduled_for": 1798889400.0,
- "uploaded_at": 1798889400.0,
- "finished": 1798883897.4848537,
+ "uploaded_at": 1798888672.8964796,
+ "finished": 1798888674.8764205,
  "metrics": {
-  "machine": "GitHub Actions 1000001570",
+  "machine": "GitHub Actions 1000001603",
   "os": "ubuntu26",
   "cpu_count": 4,
-  "cpu_avg_pct": 2.9,
-  "cpu_peak_pct": 96.7,
-  "ram_total_gb": 15.61,
-  "ram_peak_used_gb": 2.36,
-  "app_peak_gb": 1.18,
-  "tools_peak_gb": 1.18,
+  "cpu_avg_pct": 24.5,
+  "cpu_peak_pct": 95.9,
+  "ram_total_gb": 15.33,
+  "ram_peak_used_gb": 1.83,
+  "app_peak_gb": 0.13,
+  "tools_peak_gb": 0.43,
   "gpu": "none",
-  "disk_free_gb": 89.8,
-  "seconds": 1614,
-  "steps": [
-   {
-    "name": "Write script",
-    "seconds": 435
-   },
-   {
-    "name": "Plan music & graphics",
-    "seconds": 6
-   },
-   {
-    "name": "Voice & pictures",
-    "seconds": 24
-   },
-   {
-    "name": "Thumbnail",
-    "seconds": 42
-   },
-   {
-    "name": "Render (Hugging Face)",
-    "seconds": 1008
-   },
-   {
-    "name": "Upload YouTube",
-    "seconds": 75
-   },
-   {
-    "name": "Upload Facebook",
-    "seconds": 9
-   }
-  ]
+  "disk_free_gb": 94.3,
+  "seconds": 87,
+  "steps": []
  },
  "logs": [
   {
-   "time": 1798882592.19814,
+   "time": 1798888674.8759055,
    "level": "warning",
-   "area": "gemini",
-   "message": "gemini-3.7-flash did not answer in time; trying the next Gemini model",
-   "detail": ""
-  },
-  {
-   "time": 1798882291.4692996,
-   "level": "warning",
-   "area": "gemini",
-   "message": "gemini-3.5-flash-lite did not answer (503); using another model",
+   "area": "autopilot",
+   "message": "The 02 Jan 17:00 IST video went online -12 minutes late",
    "detail": ""
   }
  ],
  "rescue_run": "53289588751",
- "rescue_started": 1798888588.1201258
+ "rescue_started": 1798888588.1201258,
+ "rescued": true
 }
