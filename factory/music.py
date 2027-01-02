@@ -33,6 +33,44 @@ def _hz(semitone: float) -> float:
     return 110.0 * 2 ** (semitone / 12)
 
 
+def _news_loop() -> np.ndarray:
+    """A news bulletin bed made here (no licence needed): a ticking clock, a driving bass pulse, a kick on the beat
+    and a bright synth stab each bar, at 120 beats a minute in A minor. 8 seconds, repeated to fill the video."""
+    beat, bars = 0.5, 4
+    n = int(beat * 4 * bars * SR)
+    out = np.zeros(n, np.float32)
+    rng = np.random.default_rng(7)
+    def put(at, sound):
+        a = int(at * SR)
+        out[a: a + len(sound)] += sound[: max(0, n - a)]
+    def saw(freq, secs, bright=8):
+        t = np.arange(int(secs * SR)) / SR
+        return sum(np.sin(2 * np.pi * freq * k * t) / k for k in range(1, bright)) * 0.6
+    tick_t = np.arange(int(0.03 * SR)) / SR
+    tick = rng.standard_normal(len(tick_t)) * np.exp(-tick_t * 180)
+    kick_t = np.arange(int(0.22 * SR)) / SR
+    kick = np.sin(2 * np.pi * (48 + 110 * np.exp(-kick_t * 35)) * kick_t) * np.exp(-kick_t * 14)
+    roots = [0, 0, -4, -2]  # Am, Am, F, G
+    for bar in range(bars):
+        root = roots[bar]
+        for step in range(16):  # sixteenth notes
+            at = (bar * 4 + step / 4) * beat
+            put(at, tick * (0.55 if step % 4 == 0 else 0.25))
+            if step % 2 == 0:  # the driving eighth-note bass
+                secs = beat / 2 * 0.9
+                t = np.arange(int(secs * SR)) / SR
+                put(at, saw(_hz(root - 12), secs, 6) * np.exp(-t * 6) * 0.5)
+            if step % 8 == 0:
+                put(at, kick * 1.2)
+        stab_secs = 0.35
+        t = np.arange(int(stab_secs * SR)) / SR
+        chord = [root + 12, root + 15, root + 19]
+        put(bar * 4 * beat, sum(saw(_hz(c), stab_secs) for c in chord) / 3 * np.exp(-t * 7) * 0.55)
+    swell_t = np.arange(int(2 * beat * SR)) / SR  # a rising swell into the loop's start
+    put((bars * 4 - 2) * beat, rng.standard_normal(len(swell_t)) * (swell_t / swell_t[-1]) ** 2 * 0.12)
+    return (out / np.max(np.abs(out)) * 0.3).astype(np.float32)
+
+
 def _loop(mood: str) -> np.ndarray:
     """One round of the chord progression; it is repeated to fill the video."""
     chords, seconds, notes, beat, pad_level = STYLES[mood]
@@ -245,6 +283,9 @@ def make(mood: str, seconds: float, job_dir: Path, track_name: str = "") -> str:
         target = job_dir / f"music_own{song.suffix.lower()}"
         shutil.copyfile(song, target)
         return target.name
+    if mood == "news":  # no news songs added on the dashboard: the news bed made here
+        _write(job_dir / "music.wav", _bed_mix(_news_loop(), seconds))
+        return "music.wav"
     if mood not in STYLES:
         logs.add("music", f"Category '{mood}' has no music files yet; using calm music", level="warning")
         mood = "calm"

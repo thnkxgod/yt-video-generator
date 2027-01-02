@@ -309,6 +309,22 @@ Pacing: natural short pauses only between sentences; never restart the tone on a
 #### TRANSCRIPT
 """,
 }
+NEWS_DIRECTION = {  # news videos: a TV news anchor, not a storyteller
+    "hi": """# AUDIO PROFILE: A sharp Hindi TV news anchor reading breaking news
+## THE SCENE: A fast Indian news bulletin for YouTube Shorts.
+### DIRECTOR'S NOTES
+Style: confident, urgent and clear, like breaking news on TV; punch the names and numbers.
+Pacing: brisk and steady, short crisp pauses between sentences, never dramatic or slow.
+#### TRANSCRIPT
+""",
+    "en": """# AUDIO PROFILE: A sharp TV news anchor reading breaking news
+## THE SCENE: A fast news bulletin for YouTube Shorts.
+### DIRECTOR'S NOTES
+Style: confident, urgent and clear, like breaking news on TV; punch the names and numbers.
+Pacing: brisk and steady, short crisp pauses between sentences, never dramatic or slow.
+#### TRANSCRIPT
+""",
+}
 FEEL = {"mystery": "mysterious and dramatic", "sad": "emotional and heartfelt", "energetic": "excited and energetic",
         "calm": "warm and calm", "devotional": "reverent and awe-struck", "facts": "curious and surprising"}
 
@@ -446,7 +462,8 @@ def _narrate_whole(lines: list, job_dir: Path, s: dict, mood: str = ""):
     speak = _gemini_speaker({**s, "voice_speed": s["voice_speed"]})
     lang = "hi" if any(re.search(r"[\u0900-\u097F]", str(ln["say"])) for ln in lines) else "en"
     script = "\n".join(str(ln["say"]).strip() for ln in lines)
-    clip = _trim(speak(DIRECTION[lang].format(feel=FEEL.get(mood, "curious and dramatic")) + script, ""))
+    notes = NEWS_DIRECTION[lang] if mood == "news" else DIRECTION[lang].format(feel=FEEL.get(mood, "curious and dramatic"))
+    clip = _trim(speak(notes + script, ""))
     clip = (clip / (np.max(np.abs(clip)) or 1) * 0.92).astype(np.float32)
     lead = 0.15
     timings = _heard_timings(lines, _heard(clip, lang), lead, len(clip) / SR)  # the real moment of every word

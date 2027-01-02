@@ -18,6 +18,7 @@ export type Props = { frames: number; shots: Shot[]; thumbnailText: string; widt
   thumbHighlight?: string; thumbBadge?: string; thumbShot?: number; // the thumbnail's bright word, label and picture
   thumbImage?: string; // a picture made only for the thumbnail (content videos)
   thumbSubline?: string; // a short line under the big words that says what the video is about
+  look?: string; // "news": a breaking-news look (fast whip cuts, flashes, a BREAKING tag)
 };
 // A soft colour wash so that each mood also looks different.
 const TINTS: Record<string, string> = {
@@ -44,7 +45,7 @@ const Media: React.FC<{ shot: Shot; style?: React.CSSProperties; still?: boolean
   return <AbsoluteFill style={{ background: "radial-gradient(circle at 50% 35%, #5b2a86, #12081f 60%, #05030a)" }} />;
 };
 
-const Scene: React.FC<{ shot: Shot; index: number }> = ({ shot, index }) => {
+const Scene: React.FC<{ shot: Shot; index: number; news?: boolean }> = ({ shot, index, news }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const gentle = width > height ? 0.4 : 1; // a wide frame has little height to spare: big zooms cut heads off
@@ -68,7 +69,12 @@ const Scene: React.FC<{ shot: Shot; index: number }> = ({ shot, index }) => {
   const enter = index === 0 ? 1 : spring({ frame, fps, config: { damping: 200 }, durationInFrames: OVERLAP });
   // Smooth, classic light transitions: a soft dissolve out of blur, with a warm glow passing over the cut (LightLeak).
   const soft = (1 - enter) * 8;
-  const transition: React.CSSProperties = [
+  // News: a fast whip in from the side with motion blur, then a hard stop (the picture snaps into place).
+  const whip = index === 0 ? 1 : interpolate(frame, [0, 7], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const side = index % 2 ? -1 : 1;
+  const transition: React.CSSProperties = news
+    ? { translate: `${(1 - whip) * 100 * side}% 0`, filter: `blur(${(1 - whip) * 14}px)` }
+    : [
     { opacity: enter, filter: `blur(${soft}px) brightness(${1 + (1 - enter) * 0.35})`, scale: `${1.04 - 0.04 * enter}` },
     { opacity: enter, filter: `blur(${soft}px) brightness(${1 + (1 - enter) * 0.35})` },
     { opacity: enter, filter: `blur(${soft}px) brightness(${1 + (1 - enter) * 0.35})`, translate: `0 ${(1 - enter) * 2}%` },
@@ -157,9 +163,46 @@ const LightLeak: React.FC<{ index: number }> = ({ index }) => {
   );
 };
 
-export const Reel: React.FC<Props> = ({ frames, shots, music = "music.wav", musicMood = "" }) => {
+/** News: a white flash and a red band sweeping across on every cut. */
+const NewsFlash: React.FC<{ index: number }> = ({ index }) => {
+  const frame = useCurrentFrame();
+  const flash = interpolate(frame, [0, 2, 7], [0, 0.55, 0], clamp);
+  const band = interpolate(frame, [0, 10], [-30, 130], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const dir = index % 2 ? -1 : 1;
+  return (
+    <>
+      <AbsoluteFill style={{ background: "#fff", opacity: flash }} />
+      <div style={{ position: "absolute", top: "-10%", bottom: "-10%", width: "22%", left: `${dir > 0 ? band : 100 - band}%`,
+        background: "linear-gradient(90deg, transparent, rgba(220,20,40,0.85), transparent)", transform: "skewX(-14deg)",
+        opacity: interpolate(frame, [0, 3, 10], [0, 1, 0], clamp) }} />
+    </>
+  );
+};
+
+/** News: a red BREAKING NEWS tag with a blinking live dot, top left. */
+const NewsTag: React.FC = () => {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  const unit = Math.min(width, height) / 1080;
+  const enter = interpolate(frame, [0, 12], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.6)) });
+  const blink = Math.floor(frame / 15) % 2 ? 0.35 : 1;
+  return (
+    <div style={{ position: "absolute", top: height * 0.05, left: 36 * unit, display: "flex", alignItems: "center",
+      gap: 12 * unit, transform: `translateX(${(enter - 1) * 120}%)`, fontFamily: "'Segoe UI', 'Noto Sans', sans-serif",
+      fontWeight: 900, fontSize: 38 * unit, letterSpacing: 2 * unit, color: "#fff" }}>
+      <span style={{ background: "#e11d2e", padding: `${8 * unit}px ${18 * unit}px`, borderRadius: 8 * unit,
+        display: "flex", alignItems: "center", gap: 12 * unit, boxShadow: "0 6px 24px rgba(0,0,0,0.45)" }}>
+        <span style={{ width: 16 * unit, height: 16 * unit, borderRadius: "50%", background: "#fff", opacity: blink }} />
+        BREAKING NEWS
+      </span>
+    </div>
+  );
+};
+
+export const Reel: React.FC<Props> = ({ frames, shots, music = "music.wav", musicMood = "", look = "" }) => {
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
+  const news = look === "news";
   return (
     <AbsoluteFill style={{ background: "#05030a" }}>
       <Audio src={staticFile("narration.wav")} />
@@ -167,27 +210,30 @@ export const Reel: React.FC<Props> = ({ frames, shots, music = "music.wav", musi
       <Audio src={staticFile("sfx.wav")} volume={0.55} />
       {shots.map((shot, i) => (
         <Sequence key={i} from={shot.from} durationInFrames={shot.to - shot.from + OVERLAP}>
-          <Scene shot={shot} index={i} />
+          <Scene shot={shot} index={i} news={news} />
         </Sequence>
       ))}
       {shots.slice(1).map((shot, i) => (
-        <Sequence key={`l${i}`} from={Math.max(0, shot.from - 6)} durationInFrames={24}>
-          <LightLeak index={i} />
-        </Sequence>
+        news
+          ? <Sequence key={`n${i}`} from={shot.from} durationInFrames={12}><NewsFlash index={i} /></Sequence>
+          : <Sequence key={`l${i}`} from={Math.max(0, shot.from - 6)} durationInFrames={24}>
+              <LightLeak index={i} />
+            </Sequence>
       ))}
       <AbsoluteFill style={{ boxShadow: "inset 0 0 220px 40px rgba(0,0,0,0.55)" }} />
       {TINTS[musicMood] ? <AbsoluteFill style={{ background: TINTS[musicMood], opacity: 0.16, mixBlendMode: "soft-light" }} /> : null}
       <AbsoluteFill style={{ background: "linear-gradient(rgba(0,0,0,0.4), transparent 22%, transparent 55%, rgba(0,0,0,0.7))" }} />
       <Grain />
+      {news ? <NewsTag /> : null}
       <Captions words={shots.flatMap((s) => s.words)} />
-      <div style={{ position: "absolute", top: 0, left: 0, height: 12, background: YELLOW, width: (width * frame) / frames }} />
+      <div style={{ position: "absolute", top: 0, left: 0, height: 12, background: news ? "#e11d2e" : YELLOW, width: (width * frame) / frames }} />
     </AbsoluteFill>
   );
 };
 
 // Colours of the thumbnail's label and glow, per music mood.
 const BADGE: Record<string, string> = {
-  mystery: "#7c3aed", facts: "#e11d48", energetic: "#ef4444", calm: "#0ea5a4", sad: "#2563eb", devotional: "#f97316",
+  news: "#e11d2e", mystery: "#7c3aed", facts: "#e11d48", energetic: "#ef4444", calm: "#0ea5a4", sad: "#2563eb", devotional: "#f97316",
 };
 
 export const Thumbnail: React.FC<Props> = ({ shots, thumbnailText, thumbHighlight = "", thumbBadge = "", thumbShot, thumbImage = "", thumbSubline = "", musicMood = "" }) => {

@@ -190,6 +190,45 @@ def render(job_id: str) -> None:
                "--jpeg-quality=95", *shared])
 
 
+
+def _real_photos_everywhere(job: dict, script: dict, found: dict, job_dir: Path) -> bool:
+    """Every pictured sentence of a news video gets a real photo: the stories' own photos first, then free Wikimedia
+    photos of the topic, then the same real photos again (never the same one twice in a row). An AI picture is made
+    only when not one real photo exists. Returns True when sentences got photos."""
+    lines = script["lines"]
+    empty = [i for i, ln in enumerate(lines) if not ln.get("photo") and not ln.get("graphic")]
+    if not empty:
+        return False
+    pool = [ph["file"] for ph in found.get("photos") or [] if (job_dir / ph["file"]).is_file()]
+    if len(pool) < max(3, len(lines) // 3):  # few news photos: add Wikimedia's free photos of the subject
+        from . import posts
+        import requests
+        try:
+            hits = requests.get("https://en.wikipedia.org/w/rest.php/v1/search/page",
+                                params={"q": job["topic"], "limit": 6}, headers=posts.WIKI_HEADERS, timeout=20).json()
+            titles = [h["title"] for h in hits.get("pages") or [] if h.get("title")]
+        except Exception:
+            titles = []
+        for k, title in enumerate(titles):
+            name = f"wiki_{k}.jpg"
+            if posts.real_photo([title], job_dir / name, search=False):
+                pool.append(name)
+    if not pool:
+        logs.add("news", "No real photo at all for this news video: AI pictures are used", level="warning", job=job["id"])
+        return False
+    used = [ln.get("photo") for ln in lines]
+    k = 0
+    for i in empty:
+        before = used[i - 1] if i else None
+        choice = pool[k % len(pool)]
+        if choice == before and len(pool) > 1:
+            k += 1
+            choice = pool[k % len(pool)]
+        lines[i]["photo"] = used[i] = choice
+        k += 1
+    logs.add("news", f"Real photos on every sentence ({len(pool)} photos for {len(lines)} sentences)", level="info", job=job["id"])
+    return True
+
 def _finished(job: dict) -> str:
     """The status of a video that has a file: one already posted somewhere stays "uploaded"."""
     return "uploaded" if any(post.get("url") for post in posts(job).values()) else "review"
@@ -306,6 +345,12 @@ def _build(job_id: str) -> None:
         for i, p in writer.match_photos(script["lines"], found["photos"]).items():
             script["lines"][i]["photo"] = found["photos"][p]["file"]
         store.update_job(job_id, script=script)
+    if found and script.get("music") != "news":  # news: its own music bed and an anchor's voice (voice.DIRECTION)
+        script["music"], script["music_track"] = "news", ""
+        store.update_job(job_id, script=script)
+    if found and not job.get("short_of"):  # news: only real photos, never AI pictures (the owner's rule)
+        if _real_photos_everywhere(job, script, found, job_dir):
+            store.update_job(job_id, script=script)
     if not animate:
         script = {**script, "lines": [{k: v for k, v in ln.items() if k != "graphic"} for ln in script["lines"]]}
 
@@ -371,8 +416,10 @@ def _build(job_id: str) -> None:
     for i, shot in enumerate(shots):
         shot["to"] = shots[i + 1]["from"] if i + 1 < len(shots) else total_frames
 
-    events = [(shot["from"] / FPS, voice.CUTS[i % len(voice.CUTS)]) for i, shot in enumerate(shots[1:])]
-    if len(shots) > 4:  # the story beats: a hit when the story starts after the hook, tension rising before the turn
+    news_style = bool(job.get("news"))
+    events = [(shot["from"] / FPS, ("impact", "whoosh")[i % 2] if news_style else voice.CUTS[i % len(voice.CUTS)])
+              for i, shot in enumerate(shots[1:])]
+    if len(shots) > 4 and not news_style:  # the story beats: a hit when the story starts after the hook, tension rising before the turn
         events.append((shots[1]["from"] / FPS, "impact"))
         events.append((shots[int(len(shots) * 0.7)]["from"] / FPS, "riser"))
     for shot, line in zip(shots, script["lines"]):
@@ -397,7 +444,7 @@ def _build(job_id: str) -> None:
     # a sharp picture made only for the thumbnail (FLUX.2 / Lucid Origin at the thumbnail's own shape), for every video,
     # news too (the owner wants no real photos on thumbnails; the scene never shows real named people's faces);
     # "video" in the setting uses the video's own picture instead
-    if thumb.get("scene") and config.settings().get("thumb_picture") != "video":
+    if thumb.get("scene") and config.settings().get("thumb_picture") != "video" and not job.get("news"):
         _say(job_id, 96, "Making the thumbnail picture")
         if visuals.thumbnail_picture(job_id, thumb["scene"], job_dir / "thumb_bg.jpg", aspect):
             thumb_image = "thumb_bg.jpg"
@@ -406,7 +453,8 @@ def _build(job_id: str) -> None:
     props = {"music": track, "musicMood": mood, "width": width, "height": height, "frames": total_frames, "shots": shots,
              "thumbnailText": thumb.get("words") or script.get("thumbnail_text") or job["topic"],
              "thumbHighlight": thumb.get("highlight", ""), "thumbBadge": thumb.get("badge", ""), "thumbShot": thumb_shot,
-             "thumbImage": thumb_image, "thumbSubline": thumb.get("subline", "")}
+             "thumbImage": thumb_image, "thumbSubline": thumb.get("subline", ""),
+             "look": "news" if job.get("news") else ""}
     (job_dir / "props.json").write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
 
     render(job_id)

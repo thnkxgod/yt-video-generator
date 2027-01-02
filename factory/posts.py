@@ -196,12 +196,12 @@ Return JSON only: {{"text": "...", "caption": "...", "wiki": ["..."], "scene": "
             "scene": str(answer.get("scene") or subject["title"])[:600]}
 
 
-def real_photo(titles: list, path: Path) -> str:
+def real_photo(titles: list, path: Path, search: bool = True) -> str:
     """The main photo of the first Wikipedia article that has a free one (Wikimedia Commons). Returns its address."""
     import requests
     from PIL import Image
     names = list(titles)
-    for title in titles[:2]:  # a title that is not exact: the article Wikipedia's own search finds for it
+    for title in titles[:2] if search else []:  # a title that is not exact: the article Wikipedia's own search finds for it
         try:
             hits = requests.get("https://en.wikipedia.org/w/rest.php/v1/search/page", params={"q": title, "limit": 3},
                                 headers=WIKI_HEADERS, timeout=20).json().get("pages") or []

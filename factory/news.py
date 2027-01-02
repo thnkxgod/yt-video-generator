@@ -214,7 +214,10 @@ def brief(topic: str, stories: list, picked: bool = False) -> str:
   stories disagree or are unclear, say so plainly ("reports say ...") instead of choosing.
 - Pick the 2-4 developments that matter most to a viewer; you need not use every story. Leave out ads, menus and
   anything unrelated to the topic.
-- Hook with the single most surprising new development, then explain why it matters and what happens next.
+- BREAKING NEWS STYLE (this wins over any storytelling rule): line 1 is the headline, the single biggest hard fact
+  (who, what, a number) said like breaking news. The next lines give the next strongest facts, one hard fact per
+  line with its name, number or date, strongest first. Then why it matters to the viewer and what happens next.
+  Short, urgent anchor sentences of 5 to 12 words. No invented scenes, characters, suspense or slow build-up.
 - No made-up people, scenes, dialogue or examples: every sentence is reporting from these stories, or plain
   explanation of what it means.
 - Say when it happened in viewer terms (today, yesterday, this week). Do not read out source names or numbers in brackets.

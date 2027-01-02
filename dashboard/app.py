@@ -726,7 +726,8 @@ def _known(rid: str) -> dict:
 
 MUSIC_TAG = "music-library"
 MUSIC_CATS = {"mystery": "Mystery / suspense", "facts": "Facts / curious", "energetic": "Energetic / sports",
-              "calm": "Calm / inspiring", "sad": "Sad / emotional", "devotional": "Devotional / mythology"}
+              "calm": "Calm / inspiring", "sad": "Sad / emotional", "devotional": "Devotional / mythology",
+              "news": "News (used by every news video)"}
 
 
 def _music_release() -> dict:
@@ -1248,25 +1249,32 @@ SETTINGS_BODY = """
   </div>
   {% endif %}
   <h2 style="margin-top:18px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg> What the videos are about</h2>
-  <label class="opt"><input type="radio" name="mode" value="random" {% if s.mode != 'categories' %}checked{% endif %} onchange="mode()">
-    <span><b>Any top news</b><br><span class="mute">The biggest news in India right now, on any subject.</span></span></label>
-  <label class="opt"><input type="radio" name="mode" value="categories" {% if s.mode == 'categories' %}checked{% endif %} onchange="mode()">
-    <span><b>News on my subjects</b><br><span class="mute">Each video picks the hottest news from your subjects below.
-    Videos take turns between subjects. Write them with commas in between.</span></span></label>
-  <div id="cats" style="margin:8px 0 0 28px">
-    <input name="categories" id="catbox" value="{{ s.categories }}" maxlength="1300" placeholder="cricket, technology, space, human behavior" style="width:100%">
-    <div style="margin-top:8px">{% for c in ['cricket', 'IPL', 'esports', 'BGMI', 'football', 'Free Fire', 'Valorant', 'chess', 'technology', 'Bollywood', 'science', 'world news'] %}
-      <button type="button" class="alt chip" onclick="addCat('{{ c }}')">+ {{ c }}</button>{% endfor %}</div>
+  <div class="modes">
+  <label class="opt"><input type="radio" name="family" value="news" {% if s.mode != 'content' %}checked{% endif %} onchange="mode()">
+    <span><b>News mode</b><br><span class="mute">Real news: facts from news sites, real photos, breaking-news style, the news sound.</span></span></label>
+  <label class="opt"><input type="radio" name="family" value="content" {% if s.mode == 'content' %}checked{% endif %} onchange="mode()">
+    <span><b>Facts &amp; stories mode</b><br><span class="mute">Fresh facts, stories and mysteries, told like a story with AI pictures.</span></span></label>
   </div>
-  <div style="margin:12px 0 0 28px"><b>News from</b>
-   <div style="display:grid;gap:6px;margin-top:6px">{% for k, v in NEWS_WHEN.items() %}<label class="opt" style="margin:0">
-    <input type="radio" name="when" value="{{ k }}" {% if s.when == k %}checked{% endif %}><span><b>{{ v[0] }}</b><br><span class="mute">{{ v[1] }}</span></span></label>{% endfor %}</div></div>
-  <label class="opt"><input type="radio" name="mode" value="content" {% if s.mode == 'content' %}checked{% endif %} onchange="mode()">
-    <span><b>Facts and stories</b> (not news)<br><span class="mute">Each video is a fresh fact, story or mystery from your
-    subjects below. A topic is never used twice.</span></span></label>
-  <div style="margin:8px 0 0 28px">
-    <input name="content" id="contentbox" value="{{ s.content }}" maxlength="1300" placeholder="mythology, amazing facts, science, technology, AI" style="width:100%"
-      oninput="document.querySelector('input[name=mode][value=content]').checked=true;mode()">
+  <div id="newsopts" class="sub">
+    <b>Which news</b>
+    <label class="opt"><input type="radio" name="mode" value="random" {% if s.mode not in ('categories', 'content') %}checked{% endif %} onchange="mode()">
+      <span><b>Any top news</b><br><span class="mute">The biggest news in India right now, on any subject.</span></span></label>
+    <label class="opt"><input type="radio" name="mode" value="categories" {% if s.mode == 'categories' %}checked{% endif %} onchange="mode()">
+      <span><b>News on my subjects</b><br><span class="mute">Each video picks the hottest news from your subjects below.
+      Videos take turns between subjects. Write them with commas in between.</span></span></label>
+    <div id="cats" style="margin:8px 0 0 28px">
+      <input name="categories" id="catbox" value="{{ s.categories }}" maxlength="1300" placeholder="cricket, technology, space, human behavior" style="width:100%">
+      <div style="margin-top:8px">{% for c in ['cricket', 'IPL', 'esports', 'BGMI', 'football', 'Free Fire', 'Valorant', 'chess', 'technology', 'Bollywood', 'science', 'world news'] %}
+        <button type="button" class="alt chip" onclick="addCat('{{ c }}')">+ {{ c }}</button>{% endfor %}</div>
+    </div>
+    <div style="margin-top:12px"><b>News from</b>
+     <div style="display:grid;gap:6px;margin-top:6px">{% for k, v in NEWS_WHEN.items() %}<label class="opt" style="margin:0">
+      <input type="radio" name="when" value="{{ k }}" {% if s.when == k %}checked{% endif %}><span><b>{{ v[0] }}</b><br><span class="mute">{{ v[1] }}</span></span></label>{% endfor %}</div></div>
+  </div>
+  <div id="contentopts" class="sub">
+    <input type="radio" name="mode" value="content" {% if s.mode == 'content' %}checked{% endif %} hidden>
+    <b>Your subjects</b> <span class="mute">A topic is never used twice.</span>
+    <input name="content" id="contentbox" value="{{ s.content }}" maxlength="1300" placeholder="mythology, amazing facts, science, technology, AI" style="width:100%;margin-top:6px">
   </div>
   <details style="margin-top:18px"><summary><b>More settings</b> <span class="mute">(you can leave these as they are)</span></summary>
   <h2 style="margin-top:14px">How early to make each video</h2>
@@ -1285,11 +1293,12 @@ SETTINGS_BODY = """
   <button class="alt" {% if not s.editable %}disabled{% endif %}>Clean up now</button>
 </form></details>
 <script>
-function useCats(){document.querySelector('input[name=mode][value=categories]').checked=true;mode()}
-function mode(){const on=document.querySelector('input[name=mode][value=categories]').checked;
- document.getElementById('cats').style.opacity=on?1:.6;
- const c=document.querySelector('input[name=mode][value=content]').checked;
- document.getElementById('contentbox').parentNode.style.opacity=c?1:.6}
+function useCats(){document.querySelector('input[name=family][value=news]').checked=true;document.querySelector('input[name=mode][value=categories]').checked=true;mode()}
+function mode(){const news=document.querySelector('input[name=family][value=news]').checked;
+ document.getElementById('newsopts').hidden=!news;document.getElementById('contentopts').hidden=news;
+ const content=document.querySelector('input[name=mode][value=content]');
+ if(!news)content.checked=true;else if(content.checked)document.querySelector('input[name=mode][value=random]').checked=true;
+ document.getElementById('cats').style.opacity=document.querySelector('input[name=mode][value=categories]').checked?1:.6}
 function addCat(c){const b=document.getElementById('catbox');useCats();
  const have=b.value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
  if(!have.includes(c.toLowerCase()))b.value=(b.value.trim()?b.value.trim().replace(/,$/,'')+', ':'')+c;b.focus()}
@@ -1341,7 +1350,7 @@ button,.btn{background:linear-gradient(135deg,var(--accent),var(--accent2));colo
 button.alt,.btn.alt{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:500}button.danger{background:transparent;color:var(--red);border:1px solid var(--red)}
 button:disabled{opacity:.45;cursor:default}input[type=time]{width:140px}
 .opt{display:flex;gap:10px;align-items:flex-start;margin:10px 0;cursor:pointer}.opt input{margin-top:5px}
-.chip{padding:4px 10px;font-size:13px;margin:0 4px 6px 0;border-radius:999px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}.row.slotrow{flex-wrap:wrap}.ok{color:var(--green)}.bad{color:var(--red)}.note{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);margin-top:12px}
+.chip{padding:4px 10px;font-size:13px;margin:0 4px 6px 0;border-radius:999px}.row{display:flex;gap:8px;align-items:center;margin:6px 0}.sub{margin:6px 0 4px 28px;padding:10px 12px;border-left:3px solid var(--line);display:grid;gap:4px}.sub[hidden]{display:none}.row.slotrow{flex-wrap:wrap}.ok{color:var(--green)}.bad{color:var(--red)}.note{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);margin-top:12px}
 @media (max-width:720px){
  body{font-size:15px;padding-bottom:76px}main{padding:12px 12px}h1{font-size:22px}
  nav a.tab{display:none}.navin{padding:0 12px}.brand{font-size:16px}
@@ -1436,9 +1445,9 @@ CREATE = """
 <form method="post" class="card" style="max-width:760px">
   <h2>What is it about?</h2>
   <input name="topic" required maxlength="300" placeholder="e.g. Virat Kohli's best match ever" style="width:100%">
-  <h2 style="margin-top:16px">Type</h2>
-  <label class="opt"><input type="radio" name="kind" value="content" checked><span><b>Facts or story</b><br><span class="mute">Interesting facts or a story about it.</span></span></label>
-  <label class="opt"><input type="radio" name="kind" value="news"><span><b>Latest news</b><br><span class="mute">What happened in the last few days, with news photos.</span></span></label>
+  <h2 style="margin-top:16px">Mode</h2>
+  <label class="opt"><input type="radio" name="kind" value="content" checked><span><b>Facts &amp; stories mode</b><br><span class="mute">Interesting facts or a story about it, told like a story with AI pictures.</span></span></label>
+  <label class="opt"><input type="radio" name="kind" value="news"><span><b>News mode</b><br><span class="mute">The latest news on it: facts from news sites, real photos only, breaking-news style and sound.</span></span></label>
   <h2 style="margin-top:16px">Language</h2>
   <label class="opt"><input type="radio" name="lang" value="hi" checked><span><b>Hindi</b><br><span class="mute">Main channel, Facebook and Instagram.</span></span></label>
   <label class="opt"><input type="radio" name="lang" value="en"><span><b>English</b><br><span class="mute">Everything in English, on the English channel (Curious With Why Global), and the English Facebook Page and Instagram once they are connected.</span></span></label>
